@@ -10,6 +10,7 @@ import type { PartnerKort } from "@/components/admin/klantenbord/bits";
 import { mailReady } from "@/lib/mail";
 import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
 import { werkrij } from "@/lib/werkrij";
+import { belPortie, belrij, type LeadKern } from "@/lib/belrij";
 import { alsWnKlant, dekkingPil, wieNeemtWaar, type DekkingPil } from "@/lib/waarneming";
 import { haalDekking } from "@/lib/waarnemingDb";
 import { LuDatabase } from "react-icons/lu";
@@ -44,7 +45,8 @@ export default async function KlantenbordPagina({ searchParams }: { searchParams
     // `soort` bestaat pas sinds 0033; daarvoor is elk contract een basiscontract.
     leesContracten(sb, true).then((r) => (r.error && (r.error.code === "42703" || r.error.code === "PGRST204") ? leesContracten(sb, false) : r)),
     sb.from("onboardings").select("id, nummer, status, bedrijf, documenten, taken, bekeken_at, verstuurd_at, afgerond_at, created_at").neq("status", "ingetrokken").order("created_at", { ascending: false }).limit(1000),
-    sb.from("leads").select("id, name, company, status, follow_up_on").limit(2000),
+    // Voor de koppeling op de kaart én de teller op de knop Vandaag (de beloften op de bellijst, lib/belrij.ts).
+    sb.from("leads").select("id, name, company, status, follow_up_on, last_called_at, source, created_at").limit(3000),
     metBezoek ? fetchPageViews(sb, sinds, "path, referrer_host, visitor_hash, created_at, company, company_domain, company_source, is_company", { onlyCompanies: true }).catch(() => [] as PageView[]) : Promise.resolve([] as PageView[]),
     metBezoek ? sb.from("company_profiles").select("key, name, domain, ignored, lead_id") : Promise.resolve({ data: null }),
     // Voor de teller op de knop Vandaag: dezelfde signalen als de werkrij.
@@ -78,7 +80,8 @@ export default async function KlantenbordPagina({ searchParams }: { searchParams
     : [];
   const bezoek: Record<string, Bezoek> = bezoekPerKlant(klanten, bedrijvenOpSite);
   const signalen = verkoop ? verkoopOverzicht(verkoop, bedrijvenOpSite.map((c) => ({ naam: c.name, domein: c.domain, laatst: c.lastSeen, paginas: c.views })), nu).signalen : [];
-  const teDoen = werkrij(klanten, signalen, bezoek, vandaag, nu).length;
+  // De klanten in de werkrij plus wie op de bellijst beloofde terug te bellen; de voorraad telt niet mee.
+  const teDoen = werkrij(klanten, signalen, bezoek, vandaag, nu).length + belPortie(belrij(((lRes.data as unknown as LeadKern[] | null) || []), klanten, vandaag)).beloofd;
 
   const partners = (((paRes as { data: PartnerKort[] | null }).data) || []).map((x) => ({ ...x, model: x.model === "reseller" ? "reseller" as const : "aanbreng" as const }));
   // Waarneming (0060): bij een klant van wie de casemanager er nu (of straks) niet is, staat op de kaart wie waarneemt. Vóór de migratie: niets.

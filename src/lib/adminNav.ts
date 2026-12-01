@@ -59,7 +59,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Postvak IN", href: "/admin/postvak-in", icon: LuInbox, badge: "inbox", keywords: "inbox berichten sollicitaties inzendingen" },
   { label: "Bellijst", href: "/admin/bellijst", icon: LuPhone, badge: "leads", keywords: "leads bellen crm terugbellen" },
   { label: "Klantenbord", href: "/admin/klantenbord", icon: LuLayoutGrid, keywords: "whiteboard klanten leads bord kanban status laatste gesprek volgende stap pijplijn klantlijst importeren crm" },
-  { label: "Vandaag: wie bel ik", href: "/admin/klantenbord/vandaag", icon: LuPhone, keywords: "werkrij vandaag bellen te laat opvolgen warm klantenbord", paletteOnly: true },
+  { label: "Vandaag: wie bel ik", href: "/admin/klantenbord/vandaag", icon: LuPhone, keywords: "werkrij vandaag bellen te laat opvolgen warm klantenbord bellijst beloofd voorraad", paletteOnly: true },
   // De klantenlijst met stamkaart (0048): alle klanten onder elkaar, per klant de bedrijfsgegevens, documenten en tariefafspraken.
   { label: "Alle klanten: stamkaarten", href: "/admin/klanten", icon: LuIdCard, keywords: "klantenlijst klanten stamkaart bedrijfsgegevens kvk iban documenten tariefafspraken tarieven adres contactpersoon factuur", paletteOnly: true },
   // Documenten: één ingang voor alles wat naar een klant gaat (offertes, contracten, onboarding, brochures, klantevaluaties); de soorten zelf staan in het palet.

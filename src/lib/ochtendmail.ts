@@ -2,8 +2,9 @@
  * De ochtendmail (api/cron/klantenbord): elke werkdag één mail per collega
  * met het salesrecht: wat vandaag moet en te laat is (eerst wat van jou is),
  * wat klanten gisteren deden (een offerte bekeken, getekend, onderdelen
- * gekozen) en wat er volgens de modules opgevolgd moet worden. Puur: de cron
- * haalt de rijen op en mailt (lib/mail.ts); dit bepaalt de inhoud.
+ * gekozen), wat er volgens de modules opgevolgd moet worden en wie op de
+ * bellijst beloofde terug te bellen. Puur: de cron haalt de rijen op en mailt
+ * (lib/mail.ts); dit bepaalt de inhoud.
  *
  * Eigenaar is vrije tekst op de kaart ("Cindy", "Rens van Eyck"); van wie iets
  * is weten we door de eerste naam tegen het e-mailadres van de collega te
@@ -26,6 +27,8 @@ export type OchtendInvoer = {
   vandaag: string;
   /** Waar de links naartoe gaan, zonder slash aan het eind. */
   basis: string;
+  /** De bellijst (lib/belrij.ts): wie beloofde deze week terug te bellen, en hoeveel er in de voorraad ligt. */
+  bellijst?: { beloofd: number; voorraad: number } | null;
 };
 
 /** Van wie is deze kaart: de eerste naam van de eigenaar staat in het e-mailadres van de collega. */
@@ -93,6 +96,19 @@ export function ochtendmail(i: OchtendInvoer, ontvanger: string): Ochtendmail | 
   if (gisteren.length) delen.push({ kop: "Gisteren bij klanten", regels: gisteren });
   if (opvolgen.length) delen.push({ kop: "Opvolgen volgens de modules", regels: opvolgen });
   if (rest.length) delen.push({ kop: mijn.length ? "Rest van het team" : "Het team", regels: rest.map((x) => x.regel) });
+  // De beloften op de bellijst zijn werk voor vandaag; de voorraad ligt er altijd en is geen nieuws.
+  if (i.bellijst && i.bellijst.beloofd > 0) {
+    const b = i.bellijst;
+    delen.push({
+      kop: "Bellijst",
+      regels: [{
+        bedrijf: `${b.beloofd} ${b.beloofd === 1 ? "bedrijf vroeg" : "bedrijven vroegen"} om deze week teruggebeld te worden`,
+        tekst: "Ze staan in Vandaag, onder de werkrij.",
+        sub: b.voorraad ? `Daarna nog ${b.voorraad} in de voorraad` : null,
+        href: `${i.basis}/admin/klantenbord/vandaag#bellijst`,
+      }],
+    });
+  }
   if (!delen.length) return null;
 
   const acties = teDoen.length;

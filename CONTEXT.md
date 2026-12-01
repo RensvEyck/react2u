@@ -27,7 +27,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Footerdocument** (`documents`) | Link onderaan elke pagina, vrije lijst van `{label, href}`. |
 | **Certificaat** (`certificates`) | Keurmerk op de site, vrije lijst van `{image, alt, href}`. De lijst bepaalt welke keurmerken er staan (voet, dienstpagina's, Over React2u, Certificeringen, offerte, brochure, onboarding, pdf's, de voet van de klantmails); SBCA, ISO 9001, ISO 27001, ISO 27701 en OVAL krijgen het logo van de site ([`lib/keurmerken.ts`](src/lib/keurmerken.ts)). `href` mag leeg — dan geen doorklik. |
 | **Lead** (`leads`) | Iemand die gebeld moet worden, met belstatus, notities en een terugbeldatum. Staat op `/admin/bellijst`. Handmatig toe te voegen of vanuit het Postvak IN — zie *Van Postvak IN naar bellijst*. Interne data, zie de RLS-uitzondering hieronder. |
-| **Te bellen** | Wat vandaag op de bellijst staat: status `te_bellen`, of `terugbellen` waarvan de datum is bereikt of ontbreekt. Bepaald door `needsCall()` in [`src/lib/leads.ts`](src/lib/leads.ts). |
+| **Te bellen** | Wat vandaag op de bellijst staat: status `te_bellen` of `terugbellen` waarvan de datum is bereikt of ontbreekt, en `niet_bereikt` met een bereikte datum. Bepaald door `needsCall()` in [`src/lib/leads.ts`](src/lib/leads.ts). De werkrij op *Vandaag* deelt dit op in beloften en voorraad — zie *De bellijst in de werkrij* onder Klantenbord. |
 | **Bezoek** (`page_views`) | Eén paginaweergave. Bevat géén IP-adres: alleen de afgeleide organisatie en een bezoekershash die dagelijks roteert. Zie `/admin/bezoek`. |
 | **Bedrijfsbezoek** | Een bezoek waarvan het IP naar een organisatie herleidt (`is_company`), via de netwerkeigenaar of reverse DNS. Providers en datacenters vallen af — zie [`src/lib/companies.ts`](src/lib/companies.ts). Zie *Bedrijfsbezoek*. |
 | **Warm / lauw / koud** | Interesse-score van een herkend bedrijf, uit bezoeken, terugkomen en welke pagina's (contact en diensten zwaar, vacatures niet). Zie `score()` in `companies.ts`. |
@@ -2672,6 +2672,33 @@ met de laatste stand en soms een contactpersoon.
     de volgende stap weg, of slaat een rij die alleen op een signaal staat
     over) en het toetsenbord: pijltjes of J/K, Enter of G, N, M, D, S. Een
     afgehandelde rij verdwijnt; de teller telt op tot de rij leeg is.
+  - **De bellijst in de werkrij** (Rens, 1 dec 2026: "bouw de bellijst", toen
+    bleek dat er ruim driehonderd leads met een terugbelafspraak lagen die
+    niemand zag): onder de klanten staat op *Vandaag* een blok *Bellijst*
+    ([`lib/belrij.ts`](src/lib/belrij.ts), `belrij`, `belPortie`). Wie
+    beloofde terug te bellen (status terugbellen of niet bereikt met een datum
+    van vandaag tot een week geleden) staat er altijd; de rest is voorraad en
+    komt in porties van tien (`?bellijst=20` voor meer): eerst de afspraken
+    van het afgelopen kwartaal, dan de adressen die nog nooit gebeld zijn, dan
+    oudere afspraken, dan wie niet opnam. Een datum in de toekomst wacht; een
+    lead van een bedrijf dat al op het bord staat (dezelfde sleutel, of de
+    kaart wijst via `klanten.lead_id` naar de lead) doet niet mee. Per rij:
+    *Gesproken* (tekst en een terugbeldatum: met datum komt hij die dag
+    terug, zonder is hij afgehandeld), *Niet bereikt* (morgen opnieuw, de
+    tweede keer over drie dagen, daarna een week; `uitstelNaNietBereikt`),
+    *Morgen*, *Geen interesse* en *Naar het bord* (een kaart in *In gesprek*
+    met de contactpersoon, herkomst *belbureau* uit de bron, de notities, de
+    lead gekoppeld en het gesprek als eerste regel; bestaat de kaart al, dan
+    komt het gesprek daarop). Toetsen als bij de klanten, plus X en B. Elke
+    uitkomst zet een gedateerde regel bovenaan de notities van de lead
+    (`notitieRegel`: "1 december 2026 · Cindy: Niet bereikt"); de acties staan
+    in [`belrijActions.ts`](src/app/admin/belrijActions.ts). De knop
+    *Vandaag* op het bord telt de beloften mee; de ochtendmail krijgt een deel
+    *Bellijst* zodra er beloften zijn. `needsCall()` op de bellijst zelf telt
+    sindsdien ook *niet bereikt* met een bereikte datum, en *te bellen* pas
+    als een gezette datum er is. Tests: `lib/belrij.test.ts`; de browsertest
+    doet een belofte van gisteren en een nieuw adres (N, dan Enter en *Naar
+    het bord*).
   - **Bellen legt zichzelf vast** ([`lib/belAfloop.ts`](src/lib/belAfloop.ts),
     [`BelAfloop.tsx`](src/components/admin/klantenbord/BelAfloop.tsx)): tik je
     op een telefoonnummer op het bord, in het paneel of in de werkrij, dan

@@ -2,11 +2,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LuArrowLeft, LuCheck, LuChevronRight, LuCircleCheck, LuCircleAlert, LuExternalLink, LuMail, LuPhone, LuPhoneOff, LuSunrise, LuUserRound } from "react-icons/lu";
+import {
+  LuArrowLeft, LuCheck, LuChevronRight, LuCircleCheck, LuCircleAlert, LuExternalLink, LuKanban, LuListPlus, LuMail, LuPhone, LuPhoneCall, LuPhoneOff, LuSunrise, LuThumbsDown, LuUserRound,
+} from "react-icons/lu";
 import { KLANT_STATUS, relatief, type Gesprek, type Klant, type KlantStatus } from "@/lib/klanten";
 import { morgen, type WerkRij } from "@/lib/werkrij";
+import { leadNaam, plusDagen, PORTIE, type BelOverzicht, type BelRij, type LeadRij } from "@/lib/belrij";
+import { LEAD_STATUS } from "@/lib/leads";
+import { datumLang } from "@/lib/offertes";
 import { noteerBel } from "@/lib/belAfloop";
 import { voegGesprekToe, wijzigKlant } from "@/app/admin/klantenActions";
+import { belUitkomst, leadNaarBord } from "@/app/admin/belrijActions";
 import { StatusPill } from "./bits";
 import BelAfloop from "./BelAfloop";
 
@@ -16,6 +22,10 @@ import BelAfloop from "./BelAfloop";
  * toetsenbord doorheen: pijltjes of J/K, Enter of G voor gesproken, N voor
  * niet bereikt, M voor morgen, D voor klaar, S om over te slaan. Een
  * afgehandelde rij verdwijnt; wat je overslaat blijft staan.
+ *
+ * Onder de klanten staat de bellijst (lib/belrij.ts): wie beloofde terug te
+ * bellen en een portie uit de voorraad, met dezelfde toetsen plus X voor geen
+ * interesse en B om de lead als kaart op het bord te zetten.
  */
 
 const TOON: Record<string, string> = {
@@ -26,10 +36,25 @@ const TOON: Record<string, string> = {
 
 const kbd = (t: string) => <kbd className="akbd ml-1 hidden sm:inline-flex">{t}</kbd>;
 
-export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkRij[]; vandaag: string; tabel: boolean }) {
+type Item = { soort: "klant"; id: string; rij: WerkRij } | { soort: "lead"; id: string; rij: BelRij<LeadRij> };
+type KlantItem = Extract<Item, { soort: "klant" }>;
+type LeadItem = Extract<Item, { soort: "lead" }>;
+
+type Uitkomst = { ok: boolean; fout?: string };
+
+/** "morgen", "over 3 dagen", anders "op 8 december 2026": voor in de melding. */
+function wanneer(datum: string, vandaag: string): string {
+  const r = relatief(datum, vandaag);
+  return r === "morgen" || r.startsWith("over ") ? r : `op ${datumLang(datum)}`;
+}
+
+export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel }: { rijen: WerkRij[]; bellijst: BelOverzicht<LeadRij>; portie: number; vandaag: string; tabel: boolean }) {
   const router = useRouter();
   const [bezig, start] = useTransition();
-  const [rijen, setRijen] = useState(begin);
+  const [items, setItems] = useState<Item[]>(() => [
+    ...begin.map((r): Item => ({ soort: "klant", id: r.klant.id, rij: r })),
+    ...bellijst.tonen.map((r): Item => ({ soort: "lead", id: r.lead.id, rij: r })),
+  ]);
   const [cursor, setCursor] = useState(0);
   const [gedaan, setGedaan] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
@@ -38,9 +63,17 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
   const [vervolgOp, setVervolgOp] = useState("");
   const [naar, setNaar] = useState<KlantStatus | "">("");
   const [melding, setMelding] = useState<{ ok: boolean; tekst: string; n: number } | null>(null);
-  const lijst = useRef<HTMLOListElement>(null);
-  const totaal = begin.length;
-  const huidig = rijen[cursor] || null;
+  const lijst = useRef<HTMLDivElement>(null);
+  const klantenBegin = begin.length;
+  const leadsBegin = bellijst.tonen.length;
+  const totaal = klantenBegin + leadsBegin;
+  const huidig = items[cursor] || null;
+  const genummerd = items.map((it, i) => [it, i] as const);
+  const klantItems = genummerd.filter((x): x is readonly [KlantItem, number] => x[0].soort === "klant");
+  const leadItems = genummerd.filter((x): x is readonly [LeadItem, number] => x[0].soort === "lead");
+  /** Wat er in de voorraad ligt maar nu niet getoond wordt. */
+  const restVoorraad = Math.max(0, bellijst.voorraad - bellijst.tonen.filter((r) => r.groep !== "beloofd").length);
+  const meerHref = `/admin/klantenbord/vandaag?bellijst=${portie + PORTIE}#bellijst`;
 
   const meld = (ok: boolean, t: string) => setMelding((m) => ({ ok, tekst: t, n: (m?.n ?? 0) + 1 }));
   useEffect(() => {
@@ -51,23 +84,32 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
 
   useEffect(() => {
     lijst.current?.querySelector<HTMLElement>(`[data-rij="${cursor}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [cursor, rijen.length]);
+  }, [cursor, items.length]);
 
-  const weg = (id: string) => {
-    setRijen((l) => {
-      const nieuw = l.filter((r) => r.klant.id !== id);
-      setCursor((c) => Math.min(c, Math.max(0, nieuw.length - 1)));
-      return nieuw;
-    });
-    setGedaan((g) => g + 1);
+  const leegmaken = () => {
     setOpen(null);
     setTekst("");
     setVervolg("");
     setVervolgOp("");
     setNaar("");
   };
+  const weg = (id: string) => {
+    setItems((l) => {
+      const nieuw = l.filter((it) => it.id !== id);
+      setCursor((c) => Math.min(c, Math.max(0, nieuw.length - 1)));
+      return nieuw;
+    });
+    setGedaan((g) => g + 1);
+    leegmaken();
+  };
+  const openen = (id: string) => {
+    setOpen((o) => (o === id ? null : id));
+    setVervolgOp((v) => v || plusDagen(vandaag, 7));
+  };
 
-  const doe = (k: Klant, fn: () => Promise<{ ok: boolean; fout?: string; gesprek?: Gesprek | null }>, tekstOk: string) =>
+  /* ---------- klanten ---------- */
+
+  const doe = (k: Klant, fn: () => Promise<Uitkomst & { gesprek?: Gesprek | null }>, tekstOk: string) =>
     start(async () => {
       const r = await fn();
       if (!r.ok) return meld(false, r.fout || "Er ging iets mis.");
@@ -92,7 +134,27 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
       () => voegGesprekToe(k.id, { soort: "gesprek", tekst, volgende_actie: vervolg || null, volgende_actie_op: vervolgOp || null, ...(naar ? { status: naar } : {}) }),
       `${k.bedrijf}: vastgelegd.`,
     );
-  const overslaan = () => setCursor((c) => (rijen.length ? (c + 1) % rijen.length : 0));
+
+  /* ---------- leads van de bellijst ---------- */
+
+  type LeadAntwoord = Uitkomst & { lead?: { follow_up_on: string | null } };
+  const leadDoe = (l: LeadRij, fn: () => Promise<LeadAntwoord>, tekstOk: (r: LeadAntwoord) => string) =>
+    start(async () => {
+      const r = await fn();
+      if (!r.ok) return meld(false, r.fout || "Er ging iets mis.");
+      weg(l.id);
+      meld(true, tekstOk(r));
+    });
+
+  const leadNietBereikt = (l: LeadRij) =>
+    leadDoe(l, () => belUitkomst(l.id, { uitkomst: "niet_bereikt" }), (r) => `${leadNaam(l)}: niet bereikt, opnieuw ${r.lead?.follow_up_on ? wanneer(r.lead.follow_up_on, vandaag) : "later"}.`);
+  const leadMorgen = (l: LeadRij) => leadDoe(l, () => belUitkomst(l.id, { uitkomst: "morgen" }), () => `${leadNaam(l)}: morgen.`);
+  const leadGeenInteresse = (l: LeadRij) => leadDoe(l, () => belUitkomst(l.id, { uitkomst: "geen_interesse", tekst }), () => `${leadNaam(l)}: geen interesse.`);
+  const leadGesproken = (l: LeadRij) =>
+    leadDoe(l, () => belUitkomst(l.id, { uitkomst: "gesproken", tekst, terugbellenOp: vervolgOp || null }), () => `${leadNaam(l)}: vastgelegd${vervolgOp ? `, terugbellen ${wanneer(vervolgOp, vandaag)}` : ""}.`);
+  const leadBord = (l: LeadRij) => leadDoe(l, () => leadNaarBord(l.id, { tekst, terugbellenOp: vervolgOp || null }), () => `${leadNaam(l)}: op het bord gezet, in gesprek.`);
+
+  const overslaan = () => setCursor((c) => (items.length ? (c + 1) % items.length : 0));
 
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
@@ -103,26 +165,41 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
       }
       if (!huidig || bezig) return;
       const k = e.key.toLowerCase();
-      if (k === "arrowdown" || k === "j") { e.preventDefault(); setCursor((c) => Math.min(c + 1, rijen.length - 1)); }
-      else if (k === "arrowup" || k === "k") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
-      else if (k === "enter" || k === "g") { e.preventDefault(); setOpen(huidig.klant.id); setVervolgOp((v) => v || plusDagen(vandaag, 7)); }
-      else if (k === "n") { e.preventDefault(); nietBereikt(huidig.klant); }
-      else if (k === "m") { e.preventDefault(); naarMorgen(huidig.klant); }
-      else if (k === "d") { e.preventDefault(); klaar(huidig.klant, huidig); }
-      else if (k === "s" || k === "escape") { e.preventDefault(); overslaan(); }
+      if (k === "arrowdown" || k === "j") { e.preventDefault(); setCursor((c) => Math.min(c + 1, items.length - 1)); return; }
+      if (k === "arrowup" || k === "k") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); return; }
+      if (k === "s" || k === "escape") { e.preventDefault(); overslaan(); return; }
+      if (huidig.soort === "klant") {
+        const kl = huidig.rij.klant;
+        if (k === "enter" || k === "g") { e.preventDefault(); openen(kl.id); }
+        else if (k === "n") { e.preventDefault(); nietBereikt(kl); }
+        else if (k === "m") { e.preventDefault(); naarMorgen(kl); }
+        else if (k === "d") { e.preventDefault(); klaar(kl, huidig.rij); }
+      } else {
+        const l = huidig.rij.lead;
+        if (k === "enter" || k === "g") { e.preventDefault(); openen(l.id); }
+        else if (k === "n") { e.preventDefault(); leadNietBereikt(l); }
+        else if (k === "m") { e.preventDefault(); leadMorgen(l); }
+        else if (k === "x") { e.preventDefault(); leadGeenInteresse(l); }
+        else if (k === "b") { e.preventDefault(); leadBord(l); }
+        else if (k === "d") { e.preventDefault(); overslaan(); }
+      }
     };
     window.addEventListener("keydown", toets);
     return () => window.removeEventListener("keydown", toets);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [huidig, rijen.length, bezig, tekst, vervolg, vervolgOp, naar]);
+  }, [huidig, items.length, bezig, tekst, vervolg, vervolgOp, naar]);
+
+  const knop = "!px-3 !py-1.5 !text-[13px]";
+  const nummer = "rounded-full bg-black/[0.05] px-2 py-px text-[11.5px] font-bold tabular-nums text-black/45";
+  const rijKlasse = (aan: boolean) => `acard p-5 transition ${aan ? "!border-[#312e82] ring-1 ring-[#312e82]" : "opacity-90 hover:opacity-100"}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={lijst}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/admin/klantenbord" className="mb-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-black/50 hover:text-[#312e82]"><LuArrowLeft className="text-[13px]" /> Klantenbord</Link>
           <h1 className="font-heading text-[26px] font-bold text-[#312e82]">Vandaag</h1>
-          <p className="text-[14.5px] text-black/50">Wie bel ik nu? Warmste eerst: wat klanten net deden, dan wat te laat is, dan wat vandaag moet. Werk de rij af met het toetsenbord.</p>
+          <p className="text-[14.5px] text-black/50">Wie bel ik nu? Warmste eerst: wat klanten net deden, dan wat te laat is, dan wat vandaag moet. Daaronder de bellijst. Werk de rij af met het toetsenbord.</p>
         </div>
         <div className="acard flex items-center gap-4 px-5 py-3">
           <div>
@@ -137,33 +214,40 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
         <div className="acard p-6 text-[14px] text-black/55">Het klantenbord staat nog niet aan: voer eerst de migraties 0040 en 0041 uit in Supabase.</div>
       )}
 
-      {rijen.length === 0 ? (
-        <div className="acard flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e3f6ed] text-[26px] text-[#0a7a4b]">{totaal ? <LuCircleCheck /> : <LuSunrise />}</span>
-          <p className="text-[17px] font-bold text-[#1c1a4e]">{totaal ? "De rij is leeg. Mooi werk." : "Niets te doen vandaag"}</p>
-          <p className="max-w-[460px] text-[13.5px] text-black/50">{totaal ? "Alles van vandaag is afgehandeld. Morgen staat er weer een verse rij klaar." : "Geen signalen uit de modules, niets te laat en niets voor vandaag. Zet op het bord een volgende stap bij wie je wilt spreken."}</p>
-          <div className="mt-2 flex gap-2">
-            <Link href="/admin/klantenbord" className="abtn-ghost">Naar het bord</Link>
-            {totaal > 0 && <button type="button" className="abtn-ghost" onClick={() => router.refresh()}>Opnieuw laden</button>}
+      {klantItems.length === 0 ? (
+        klantenBegin === 0 && leadsBegin > 0 ? (
+          <div className="acard flex items-center gap-3 px-5 py-4 text-[13.5px] text-black/55">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e3f6ed] text-[17px] text-[#0a7a4b]"><LuCircleCheck /></span>
+            Geen klanten in de rij: niets te laat, niets voor vandaag en geen signalen uit de modules. De bellijst staat hieronder.
           </div>
-        </div>
+        ) : (
+          <div className={`acard flex flex-col items-center gap-3 px-6 text-center ${leadItems.length ? "py-10" : "py-16"}`}>
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e3f6ed] text-[26px] text-[#0a7a4b]">{klantenBegin ? <LuCircleCheck /> : <LuSunrise />}</span>
+            <p className="text-[17px] font-bold text-[#1c1a4e]">{klantenBegin ? "De rij is leeg. Mooi werk." : "Niets te doen vandaag"}</p>
+            <p className="max-w-[460px] text-[13.5px] text-black/50">
+              {klantenBegin
+                ? leadItems.length ? "Alle klanten van vandaag zijn afgehandeld. Nog tijd? De bellijst staat hieronder." : "Alles van vandaag is afgehandeld. Morgen staat er weer een verse rij klaar."
+                : "Geen signalen uit de modules, niets te laat en niets voor vandaag. Zet op het bord een volgende stap bij wie je wilt spreken."}
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Link href="/admin/klantenbord" className="abtn-ghost">Naar het bord</Link>
+              {klantenBegin > 0 && <button type="button" className="abtn-ghost" onClick={() => router.refresh()}>Opnieuw laden</button>}
+            </div>
+          </div>
+        )
       ) : (
-        <ol ref={lijst} className="space-y-3" aria-label="Werkrij">
-          {rijen.map((r, i) => {
+        <ol className="space-y-3" aria-label="Werkrij">
+          {klantItems.map(([it, i]) => {
+            const r = it.rij;
             const k = r.klant;
             const aan = i === cursor;
             const vorm = open === k.id;
             return (
-              <li
-                key={k.id}
-                data-rij={i}
-                onClick={() => setCursor(i)}
-                className={`acard p-5 transition ${aan ? "!border-[#312e82] ring-1 ring-[#312e82]" : "opacity-90 hover:opacity-100"}`}
-              >
+              <li key={k.id} data-rij={i} onClick={() => setCursor(i)} className={rijKlasse(aan)}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-black/[0.05] px-2 py-px text-[11.5px] font-bold tabular-nums text-black/45">{i + 1}</span>
+                      <span className={nummer}>{i + 1}</span>
                       <Link href={`/admin/klantenbord#klant-${k.id}`} className="text-[16px] font-bold text-[#1c1a4e] hover:text-[#312e82]">{k.bedrijf}</Link>
                       <StatusPill status={k.status} klein />
                       {r.redenen.map((x, n) => (
@@ -192,10 +276,10 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); setOpen(vorm ? null : k.id); setVervolgOp((v) => v || plusDagen(vandaag, 7)); }} className="abtn !px-3 !py-1.5 !text-[13px]"><LuPhone /> Gesproken{kbd("G")}</button>
-                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); nietBereikt(k); }} className="abtn-ghost !px-3 !py-1.5 !text-[13px]"><LuPhoneOff /> Niet bereikt{kbd("N")}</button>
-                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); naarMorgen(k); }} className="abtn-ghost !px-3 !py-1.5 !text-[13px]">Morgen{kbd("M")}</button>
-                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); klaar(k, r); }} className="abtn-ghost !px-3 !py-1.5 !text-[13px]"><LuCheck /> Klaar{kbd("D")}</button>
+                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); openen(k.id); }} className={`abtn ${knop}`}><LuPhone /> Gesproken{kbd("G")}</button>
+                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); nietBereikt(k); }} className={`abtn-ghost ${knop}`}><LuPhoneOff /> Niet bereikt{kbd("N")}</button>
+                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); naarMorgen(k); }} className={`abtn-ghost ${knop}`}>Morgen{kbd("M")}</button>
+                    <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); klaar(k, r); }} className={`abtn-ghost ${knop}`}><LuCheck /> Klaar{kbd("D")}</button>
                   </div>
                 </div>
 
@@ -236,9 +320,118 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
         </ol>
       )}
 
-      {rijen.length > 0 && (
+      {(leadsBegin > 0 || bellijst.beloofd > 0 || bellijst.voorraad > 0) && (
+        <section id="bellijst" aria-labelledby="bellijst-kop" className="scroll-mt-24 space-y-3 border-t border-black/[0.06] pt-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="bellijst-kop" className="inline-flex items-center gap-2 font-heading text-[20px] font-bold text-[#312e82]"><LuPhoneCall className="text-[18px]" /> Bellijst</h2>
+              <p className="max-w-[720px] text-[13.5px] text-black/50">Wie beloofde terug te bellen staat er altijd; daaronder een portie uit de voorraad: eerst de afspraken van het afgelopen kwartaal, dan nieuwe adressen, dan oudere afspraken en wie niet opnam. Wat je afhandelt verdwijnt; morgen staat de volgende klaar.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`apill ${TOON.warm}`}>{bellijst.beloofd} beloofd</span>
+              <span className="apill bg-black/[0.05] text-black/55">{bellijst.voorraad} in de voorraad</span>
+              <Link href="/admin/bellijst" className="apill border border-black/10 bg-white text-[#312e82] hover:border-[#312e82]">Hele bellijst</Link>
+            </div>
+          </div>
+
+          {leadItems.length === 0 ? (
+            <div className="acard flex flex-col items-center gap-2 px-6 py-8 text-center">
+              <p className="text-[15px] font-bold text-[#1c1a4e]">{leadsBegin ? "De bellijst is bij voor nu." : "Niets op de bellijst dat vandaag aan de beurt is."}</p>
+              {restVoorraad > 0 ? (
+                <Link href={meerHref} className="abtn-ghost mt-1"><LuListPlus /> Nog {Math.min(PORTIE, restVoorraad)} uit de voorraad <span className="text-black/40">({restVoorraad} over)</span></Link>
+              ) : (
+                <p className="text-[13px] text-black/50">De voorraad is leeg. Nieuwe leads komen uit het Postvak IN of met de hand op de bellijst.</p>
+              )}
+            </div>
+          ) : (
+            <ol className="space-y-3" aria-label="Bellijst">
+              {leadItems.map(([it, i]) => {
+                const r = it.rij;
+                const l = r.lead;
+                const aan = i === cursor;
+                const vorm = open === l.id;
+                const st = LEAD_STATUS[l.status] || LEAD_STATUS.te_bellen;
+                return (
+                  <li key={l.id} data-rij={i} onClick={() => setCursor(i)} className={rijKlasse(aan)}>
+                    {/* Vijf knoppen naast de tekst drukken de notitie in een smalle kolom; bij een lead staan ze eronder. */}
+                    <div className="flex flex-col gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={nummer}>{i + 1}</span>
+                          <Link href={`/admin/bellijst?filter=alles&q=${encodeURIComponent(leadNaam(l))}#lead-${l.id}`} className="text-[16px] font-bold text-[#1c1a4e] hover:text-[#312e82]">{leadNaam(l)}</Link>
+                          <span className={`apill !px-2 !py-0.5 !text-[11.5px] ${st.cls}`}>{st.label}</span>
+                          <span className={`apill !py-0.5 text-[11.5px] ${TOON[r.toon]}`} title={r.details || undefined}>{r.tekst}</span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-black/60">
+                          {l.company && l.name && <span className="inline-flex items-center gap-1"><LuUserRound className="text-[12px] text-black/35" />{l.name}</span>}
+                          {l.phone && (
+                            <a href={`tel:${l.phone.replace(/\s/g, "")}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 font-semibold text-[#e75387] hover:underline">
+                              <LuPhone className="text-[12px]" />{l.phone}
+                            </a>
+                          )}
+                          {l.email && <a href={`mailto:${l.email}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuMail className="text-[12px]" />{l.email}</a>}
+                          {r.details && <span className="text-black/45">{r.details}</span>}
+                        </div>
+                        {l.notes && <p className="mt-1.5 max-w-[860px] text-[13px] leading-snug text-black/50">{l.notes}</p>}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); openen(l.id); }} className={`abtn ${knop}`}><LuPhone /> Gesproken{kbd("G")}</button>
+                        <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); leadNietBereikt(l); }} className={`abtn-ghost ${knop}`}><LuPhoneOff /> Niet bereikt{kbd("N")}</button>
+                        <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); leadMorgen(l); }} className={`abtn-ghost ${knop}`}>Morgen{kbd("M")}</button>
+                        <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); leadGeenInteresse(l); }} className={`abtn-ghost ${knop}`}><LuThumbsDown /> Geen interesse{kbd("X")}</button>
+                        <button type="button" disabled={bezig} onClick={(e) => { e.stopPropagation(); setCursor(i); leadBord(l); }} className={`abtn-ghost ${knop}`}><LuKanban /> Naar het bord{kbd("B")}</button>
+                      </div>
+                    </div>
+
+                    {vorm && (
+                      <form
+                        className="mt-4 space-y-3 border-t border-black/[0.06] pt-4"
+                        onClick={(e) => e.stopPropagation()}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (tekst.trim() || vervolgOp) leadGesproken(l);
+                        }}
+                      >
+                        <textarea
+                          className="ainput !py-2 font-sans !text-[14px]"
+                          rows={2}
+                          value={tekst}
+                          onChange={(e) => setTekst(e.target.value)}
+                          placeholder="Wat is er afgesproken?"
+                          autoFocus
+                          onKeyDown={(e) => {
+                            if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && (tekst.trim() || vervolgOp)) leadGesproken(l);
+                          }}
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-2 text-[13px] text-black/55">
+                            Terugbellen op
+                            <input className="ainput !w-auto !py-2 !text-[14px]" type="date" value={vervolgOp} onChange={(e) => setVervolgOp(e.target.value)} aria-label="Terugbellen op" />
+                          </label>
+                          <button className="abtn !py-2 !text-[13.5px] disabled:opacity-40" disabled={bezig || (!tekst.trim() && !vervolgOp)}>Vastleggen <LuChevronRight /></button>
+                          <button type="button" className="abtn-ghost !py-2 !text-[13.5px]" disabled={bezig} onClick={() => leadBord(l)}><LuKanban /> Naar het bord</button>
+                        </div>
+                        <p className="text-[12.5px] text-black/40">Met een datum komt de lead op die dag terug in de rij; zonder datum is hij afgehandeld. <em>Naar het bord</em> maakt een kaart in <em>In gesprek</em> met dit gesprek erbij.</p>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {leadItems.length > 0 && restVoorraad > 0 && (
+            <div className="flex justify-center pt-1">
+              <Link href={meerHref} className="abtn-ghost"><LuListPlus /> Nog {Math.min(PORTIE, restVoorraad)} uit de voorraad <span className="text-black/40">({restVoorraad} over)</span></Link>
+            </div>
+          )}
+        </section>
+      )}
+
+      {items.length > 0 && (
         <p className="hidden text-[12.5px] text-black/40 sm:block">
           Toetsen: <kbd className="akbd">↓</kbd> <kbd className="akbd">↑</kbd> of <kbd className="akbd">J</kbd> <kbd className="akbd">K</kbd> door de rij · <kbd className="akbd">Enter</kbd> gesproken · <kbd className="akbd">N</kbd> niet bereikt · <kbd className="akbd">M</kbd> morgen · <kbd className="akbd">D</kbd> klaar · <kbd className="akbd">S</kbd> overslaan
+          {leadItems.length > 0 && <> · op de bellijst ook <kbd className="akbd">X</kbd> geen interesse · <kbd className="akbd">B</kbd> naar het bord</>}
         </p>
       )}
 
@@ -254,10 +447,4 @@ export default function Werkrij({ rijen: begin, vandaag, tabel }: { rijen: WerkR
       )}
     </div>
   );
-}
-
-function plusDagen(vandaag: string, n: number): string {
-  const d = new Date(`${vandaag}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
 }

@@ -9,7 +9,7 @@ import {
   LEAD_STATUS, LEAD_STATUS_OPTIONS, sortLeads, needsCall, countToCall, today, searchLeads, pagineer,
 } from "@/lib/leads";
 import {
-  LuPlus, LuPhone, LuMail, LuTrash2, LuBuilding, LuCalendar, LuSearch, LuX, LuChevronLeft, LuChevronRight,
+  LuPlus, LuPhone, LuPhoneCall, LuMail, LuTrash2, LuBuilding, LuCalendar, LuSearch, LuX, LuChevronLeft, LuChevronRight,
 } from "react-icons/lu";
 
 const FILTERS = [
@@ -81,6 +81,9 @@ export default async function BellijstAdmin({
         <p className="text-[14.5px] text-black/50">
           Leads met belstatus en notities. Wat vandaag terugmoet staat bovenaan.
         </p>
+        <Link href="/admin/klantenbord/vandaag#bellijst" className="mt-2 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[#e75387] hover:underline">
+          <LuPhoneCall className="text-[13px]" /> Bellen vanuit Vandaag: wie beloofde terug te bellen, plus een portie uit de voorraad
+        </Link>
       </div>
 
       <Uitklap id="nieuw" label="Lead toevoegen">
@@ -243,7 +246,7 @@ function Bladeren({ filter, q, pagina, paginas }: { filter: Filter; q: string; p
 }
 
 function LeadCard({ l, day, terug }: { l: Lead; day: string; terug: string }) {
-  const overdue = l.status === "terugbellen" && l.follow_up_on && l.follow_up_on <= day;
+  const overdue = (l.status === "terugbellen" || l.status === "niet_bereikt") && l.follow_up_on && l.follow_up_on <= day;
   const meta = LEAD_STATUS[l.status as LeadStatus] || LEAD_STATUS.te_bellen;
 
   return (
