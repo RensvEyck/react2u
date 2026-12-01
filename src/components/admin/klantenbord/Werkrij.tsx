@@ -64,15 +64,24 @@ export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel
   const [naar, setNaar] = useState<KlantStatus | "">("");
   const [melding, setMelding] = useState<{ ok: boolean; tekst: string; n: number } | null>(null);
   const lijst = useRef<HTMLDivElement>(null);
-  const klantenBegin = begin.length;
-  const leadsBegin = bellijst.tonen.length;
+  // De stand van het begin. Na een actie of de bel-afloop ververst de pagina (router.refresh, revalidatePath) en komen
+  // er nieuwe props met wat er dán nog ligt; de rij en de tellers blijven rekenen met wat er bij het laden stond.
+  const [beginStand] = useState(() => ({
+    klanten: begin.length,
+    leads: bellijst.tonen.length,
+    beloofd: bellijst.beloofd,
+    voorraad: bellijst.voorraad,
+    /** Wat er in de voorraad ligt maar nu niet getoond wordt. */
+    rest: Math.max(0, bellijst.voorraad - bellijst.tonen.filter((r) => r.groep !== "beloofd").length),
+  }));
+  const klantenBegin = beginStand.klanten;
+  const leadsBegin = beginStand.leads;
+  const restVoorraad = beginStand.rest;
   const totaal = klantenBegin + leadsBegin;
   const huidig = items[cursor] || null;
   const genummerd = items.map((it, i) => [it, i] as const);
   const klantItems = genummerd.filter((x): x is readonly [KlantItem, number] => x[0].soort === "klant");
   const leadItems = genummerd.filter((x): x is readonly [LeadItem, number] => x[0].soort === "lead");
-  /** Wat er in de voorraad ligt maar nu niet getoond wordt. */
-  const restVoorraad = Math.max(0, bellijst.voorraad - bellijst.tonen.filter((r) => r.groep !== "beloofd").length);
   const meerHref = `/admin/klantenbord/vandaag?bellijst=${portie + PORTIE}#bellijst`;
 
   const meld = (ok: boolean, t: string) => setMelding((m) => ({ ok, tekst: t, n: (m?.n ?? 0) + 1 }));
@@ -320,7 +329,7 @@ export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel
         </ol>
       )}
 
-      {(leadsBegin > 0 || bellijst.beloofd > 0 || bellijst.voorraad > 0) && (
+      {(leadsBegin > 0 || beginStand.beloofd > 0 || beginStand.voorraad > 0) && (
         <section id="bellijst" aria-labelledby="bellijst-kop" className="scroll-mt-24 space-y-3 border-t border-black/[0.06] pt-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -328,8 +337,8 @@ export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel
               <p className="max-w-[720px] text-[13.5px] text-black/50">Wie beloofde terug te bellen staat er altijd; daaronder een portie uit de voorraad: eerst de afspraken van het afgelopen kwartaal, dan nieuwe adressen, dan oudere afspraken en wie niet opnam. Wat je afhandelt verdwijnt; morgen staat de volgende klaar.</p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className={`apill ${TOON.warm}`}>{bellijst.beloofd} beloofd</span>
-              <span className="apill bg-black/[0.05] text-black/55">{bellijst.voorraad} in de voorraad</span>
+              <span className={`apill ${TOON.warm}`}>{beginStand.beloofd} beloofd</span>
+              <span className="apill bg-black/[0.05] text-black/55">{beginStand.voorraad} in de voorraad</span>
               <Link href="/admin/bellijst" className="apill border border-black/10 bg-white text-[#312e82] hover:border-[#312e82]">Hele bellijst</Link>
             </div>
           </div>

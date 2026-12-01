@@ -27,10 +27,10 @@ async function laad(sb: Sb, id: string): Promise<Lead | null> {
   return (data as Lead | null) ?? null;
 }
 
+// Niet de werkrij zelf: die werkt zichzelf bij en rekent door op de stand van het begin.
 const ververs = () => {
   revalidatePath("/admin/bellijst");
   revalidatePath("/admin/klantenbord");
-  revalidatePath("/admin/klantenbord/vandaag");
 };
 
 /**
