@@ -236,6 +236,7 @@ export const en: Woordenboek = {
       sollicitatieAlgemeen: "Something went wrong while sending. Please try again later.",
       offerteVerplicht: "Please fill in your name, company name, email address, phone number and the number of employees.",
       partnerVerplicht: "Please fill in your name, firm, email address and phone number, and agree to the privacy statement.",
+      bedrijfsartsVerplicht: "Please fill in your name, email address, phone number and region, and agree to the privacy statement.",
     },
   },
 
@@ -311,6 +312,9 @@ export const en: Woordenboek = {
     openKaartKop: "Open application",
     openKaartTekst: "Tell us who you are and what you are looking for. We will always get in touch.",
     openKaartLink: "Send your application",
+    collectiefKop: "Occupational physician and self-employed?",
+    collectiefTekst: "Join our collective: your own clients and schedule, we take care of the rest.",
+    collectiefLink: "See how it works",
     procesEyebrow: "Application process",
     procesKop: "How to apply",
     procesTekst: "Clear and personal. You know where you stand at every step.",

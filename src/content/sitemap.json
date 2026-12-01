@@ -24,6 +24,10 @@
                 "href": "/werkgevers"
               },
               {
+                "label": "Snel een bedrijfsarts",
+                "href": "/snel-een-bedrijfsarts"
+              },
+              {
                 "label": "Werknemers",
                 "href": "/werknemers"
               },
@@ -34,6 +38,10 @@
               {
                 "label": "Werken bij",
                 "href": "/vacatures"
+              },
+              {
+                "label": "Voor bedrijfsartsen",
+                "href": "/zelfstandig-bedrijfsarts"
               },
               {
                 "label": "Kennisbank",

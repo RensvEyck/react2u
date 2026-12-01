@@ -29,6 +29,8 @@ import { auteurVoorNaam } from "@/lib/auteurs";
 import { bijgewerktOp, gidsAnker, gidsWoorden } from "@/lib/gidsen";
 import { organisatieRef, WEBSITE_ID } from "@/lib/organisatie";
 import { PtKop, PtRekenhulp, PtQuotes, PtAanmelden } from "./Partners";
+import { BcBelofte, BcGezichten, BcVerdeling, BcPunten, BcWoord, BcStrook, BcAanmelden } from "./Collectief";
+import type { BelofteSettings } from "@/lib/collectief";
 import { KlantenStrook, KlantenAanHetWoord, Keurmerken } from "./Gedeeld";
 import {
   WgSplit, WgWaarom, WgDiensten, WgWerkwijze, WgErd, WgStarten, WgTarieven, WgBewijs, WgVragen, WgOfferte,
@@ -80,6 +82,8 @@ export type BlockCtx = {
   gids?: GidsCtx;
   /** De laatste wijziging van de pagina in de database (JJJJ-MM-DD), voor "bijgewerkt op" en dateModified van een gids. */
   bijgewerkt?: string | null;
+  /** De gemeten wachttijd uit Instellingen, voor de meter op /snel-een-bedrijfsarts (lib/collectief.ts). */
+  belofte?: BelofteSettings;
 };
 
 type BlockProps = {
@@ -1182,6 +1186,13 @@ const REGISTRY: Record<string, (p: BlockProps) => React.ReactNode> = {
   ptRekenhulp: PtRekenhulp,
   ptQuotes: PtQuotes,
   ptAanmelden: PtAanmelden,
+  bcBelofte: BcBelofte,
+  bcGezichten: BcGezichten,
+  bcVerdeling: BcVerdeling,
+  bcPunten: BcPunten,
+  bcWoord: BcWoord,
+  bcStrook: BcStrook,
+  bcAanmelden: BcAanmelden,
   klantenStrook: ({ d, ctx }: BlockProps) => <KlantenStrook label={d?.label} taal={ctx?.lang} />,
   klantenAanHetWoord: ({ d, ctx }: BlockProps) => <KlantenAanHetWoord eyebrow={d?.eyebrow} heading={d?.heading} bg={d?.bg} taal={ctx?.lang} />,
   keurmerken: ({ ctx }: BlockProps) => <Keurmerken taal={ctx?.lang} certificaten={ctx?.certificaten} />,
@@ -1223,7 +1234,7 @@ const HEADING_BLOCKS = new Set([
   "hero", "intro", "imageText", "ctaBanner", "subSections",
   "twoColumnLists", "contactFaq", "faqAccordion", "richText", "contactDetails",
   "heroStatement", "audienceChoice", "steps", "pillars", "method", "values", "valueCards", "tarieven",
-  "homeSplit", "wgSplit", "wnSplit", "contactSimpel", "dienstLabel", "overReact2u", "kennismaken", "wnKop", "inloggen", "juridischeDocumenten", "sitemapOverzicht", "dgKop", "dgTarieven", "dgCertificeringen", "ptKop", "gidsKop",
+  "homeSplit", "wgSplit", "wnSplit", "contactSimpel", "dienstLabel", "overReact2u", "kennismaken", "wnKop", "inloggen", "juridischeDocumenten", "sitemapOverzicht", "dgKop", "dgTarieven", "dgCertificeringen", "ptKop", "gidsKop", "bcBelofte",
 ]);
 
 // `latestPosts` staat er bewust niet in: dat blok verdwijnt zonder artikelen,
@@ -1340,6 +1351,11 @@ export function needsTarieven(blocks: Block[]): boolean {
 /** Of een pagina keurmerken toont, en dus de certificaten uit de instellingen nodig heeft (lib/keurmerken.ts). */
 export function needsKeurmerken(blocks: Block[]): boolean {
   return blocks.some((b) => b.type === "keurmerken" || b.type === "overReact2u" || b.type === "dienstLabel" || b.type === "dgCertificeringen");
+}
+
+/** Of een pagina de meter van de belofte toont, en dus de gemeten wachttijd uit de instellingen nodig heeft (lib/collectief.ts). */
+export function needsBelofte(blocks: Block[]): boolean {
+  return blocks.some((b) => b.type === "bcBelofte");
 }
 
 export default function BlockRenderer({ blocks, ctx = {} }: { blocks: Block[]; ctx?: BlockCtx }) {

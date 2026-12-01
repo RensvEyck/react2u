@@ -13,10 +13,13 @@ describe("reserve-inhoud", () => {
     expect(MIGRATIE_RESERVE).not.toContain("contact");
   });
 
-  it("houdt geen gids meer als reserve: 0060 en 0061 staan op productie, alle gidsen komen uit de database", () => {
-    // Tussen de merge van PR #115 en migratie 0060 stonden de eerste vijf hier, tussen PR #117 en 0061
-    // de tweede reeks, zodat de 301 van een oud blogartikel niet op een 404 uitkwam. Sinds 25 november 2026 leeg.
-    expect(MIGRATIE_RESERVE).toEqual([]);
+  it("houdt alleen de twee pagina's van het bedrijfsartsencollectief als reserve, tot migratie 0063 draait", () => {
+    // Tussen de merge van PR #115 en migratie 0060 stonden de eerste vijf gidsen hier, tussen PR #117 en 0061
+    // de tweede reeks, zodat de 301 van een oud blogartikel niet op een 404 uitkwam. De gidsen komen nu
+    // allemaal uit de database; de twee pagina's van het collectief (lib/collectief.ts) staan hier tot 0063.
+    expect(MIGRATIE_RESERVE).toEqual(["snel-een-bedrijfsarts", "zelfstandig-bedrijfsarts"]);
+    expect(reserveConcept("snel-een-bedrijfsarts")?.blocks[0]?.type).toBe("bcBelofte");
+    expect(reserveConcept("zelfstandig-bedrijfsarts")?.title).toBe("Zelfstandig bedrijfsarts");
     expect(EERSTE_REEKS.length).toBeLessThan(GIDSEN.length);
     for (const g of GIDSEN) expect(reserveConcept(g.slug)).toBeNull();
   });

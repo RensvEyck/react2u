@@ -2,13 +2,13 @@ import Link from "next/link";
 import { requirePerm } from "@/lib/admin";
 import {
   saveContactSettings, saveDocumentsSettings, saveCertificatesSettings, saveMaintenanceSettings,
-  saveTrackingSettings, saveTarievenSettings,
-} from "@/app/admin/actions";
+  saveTrackingSettings, saveTarievenSettings, saveBelofteSettings } from "@/app/admin/actions";
 import { CONTACT_FALLBACK, type ContactInfo } from "@/lib/content";
 import { normalizeDocs, normalizeCertificates } from "@/lib/nav";
 import { normalizeMaintenance, MAINTENANCE_DEFAULT_MESSAGE } from "@/lib/maintenance";
 import { normalizeTracking } from "@/lib/tracking";
 import { normalizeTarieven } from "@/lib/tarieven";
+import { BELOFTE_WERKDAGEN, normalizeBelofte } from "@/lib/collectief";
 import ListEditor from "@/components/admin/ListEditor";
 import TestMail from "@/components/admin/TestMail";
 import { domeinStatus, mailStatus, type DomeinStatus } from "@/lib/mail";
@@ -27,13 +27,14 @@ const FIELDS: { name: keyof ContactInfo; label: string }[] = [
 
 export default async function SettingsAdmin() {
   const { sb, admin } = await requirePerm("instellingen");
-  const [{ data }, { data: docsData }, { data: certsData }, { data: maintenanceData }, { data: trackingData }, { data: tarievenData }] = await Promise.all([
+  const [{ data }, { data: docsData }, { data: certsData }, { data: maintenanceData }, { data: trackingData }, { data: tarievenData }, { data: belofteData }] = await Promise.all([
     sb.from("site_settings").select("value").eq("key", "contact").maybeSingle(),
     sb.from("site_settings").select("value").eq("key", "documents").maybeSingle(),
     sb.from("site_settings").select("value").eq("key", "certificates").maybeSingle(),
     sb.from("site_settings").select("value").eq("key", "maintenance").maybeSingle(),
     sb.from("site_settings").select("value").eq("key", "tracking").maybeSingle(),
     sb.from("site_settings").select("value").eq("key", "tarieven").maybeSingle(),
+    sb.from("site_settings").select("value").eq("key", "belofte").maybeSingle(),
   ]);
   const contact = { ...CONTACT_FALLBACK, ...((data?.value as Partial<ContactInfo>) || {}) };
   const docs = normalizeDocs(docsData?.value);
@@ -41,6 +42,7 @@ export default async function SettingsAdmin() {
   const maintenance = normalizeMaintenance(maintenanceData?.value);
   const tracking = normalizeTracking(trackingData?.value);
   const tarieven = normalizeTarieven(tarievenData?.value);
+  const belofte = normalizeBelofte(belofteData?.value);
   const ipinfoAan = Boolean(process.env.IPINFO_TOKEN);
   const mail = mailStatus();
   const domein = await domeinStatus();
@@ -134,6 +136,32 @@ export default async function SettingsAdmin() {
           <div>
             <label className="alabel">Geldig tot en met</label>
             <input className="ainput" name="geldigTot" defaultValue={tarieven.geldigTot} placeholder={`31 december ${tarieven.jaar}`} />
+          </div>
+        </div>
+        <div className="mt-5 flex justify-end">
+          <button className="abtn">Opslaan</button>
+        </div>
+      </form>
+
+      <form action={saveBelofteSettings} id="belofte" className="acard scroll-mt-24 p-6">
+        <h2 className="mb-1 font-heading text-[16px] font-bold text-[#312e82]">Belofte: gemeten wachttijd</h2>
+        <p className="mb-4 text-[13px] text-black/45">
+          De pagina <em>Snel een bedrijfsarts</em> belooft een eerste spreekuur binnen {BELOFTE_WERKDAGEN} werkdagen en toont daarnaast de gemeten wachttijd.
+          Vul elke maand het gemiddelde in: de werkdagen tussen de ziekmelding bij de casemanager en het eerste spreekuur, over alle eerste spreekuren van die maand.
+          Leeg laten betekent: nog geen meting, de pagina zegt dan dat de eerste meting volgt.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="alabel">Gemiddelde wachttijd (werkdagen)</label>
+            <input className="ainput" name="wachttijd" inputMode="decimal" pattern="[0-9]{1,2}([,.][0-9])?" defaultValue={belofte.wachttijd} placeholder="3,4" />
+          </div>
+          <div>
+            <label className="alabel">Periode</label>
+            <input className="ainput" name="periode" defaultValue={belofte.periode} placeholder="januari 2027" maxLength={60} />
+          </div>
+          <div>
+            <label className="alabel">Aantal eerste spreekuren</label>
+            <input className="ainput" name="aantal" inputMode="numeric" pattern="[0-9]{1,5}" defaultValue={belofte.aantal} placeholder="27" />
           </div>
         </div>
         <div className="mt-5 flex justify-end">

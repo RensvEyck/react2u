@@ -9,6 +9,7 @@ import { leadFromApplication, leadFromMessage, type NewLead } from "@/lib/leads"
 import { removeCvs } from "@/lib/cvs";
 import { normalizeTracking } from "@/lib/tracking";
 import { normalizeTarieven } from "@/lib/tarieven";
+import { normalizeBelofte } from "@/lib/collectief";
 import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
 import type { Verzonden } from "@/lib/mail";
 import type { Application } from "@/lib/types";
@@ -543,6 +544,22 @@ export async function saveTrackingSettings(formData: FormData) {
 }
 
 /** Het tarievenjaar en de geldigheid (lib/tarieven.ts); de tariefblokken lezen dit. */
+/**
+ * De gemeten wachttijd voor de belofte op /snel-een-bedrijfsarts (lib/collectief.ts):
+ * het team vult elke maand het gemiddelde in; de pagina toont het naast de belofte.
+ */
+export async function saveBelofteSettings(formData: FormData) {
+  const { sb } = await requirePerm("instellingen");
+  const value = normalizeBelofte({
+    wachttijd: String(formData.get("wachttijd") || ""),
+    periode: String(formData.get("periode") || ""),
+    aantal: String(formData.get("aantal") || ""),
+  });
+  await sb.from("site_settings").upsert({ key: "belofte", value });
+  revalidateSite();
+  redirect("/admin/instellingen?opgeslagen=1#belofte");
+}
+
 export async function saveTarievenSettings(formData: FormData) {
   const { sb } = await requirePerm("instellingen");
   const value = normalizeTarieven({ jaar: String(formData.get("jaar") || ""), geldigTot: String(formData.get("geldigTot") || "") });

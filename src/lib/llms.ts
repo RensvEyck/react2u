@@ -26,10 +26,12 @@ const SECTIES: { kop: string; slugs: string[] }[] = [
     kop: "Diensten",
     slugs: ["diensten", "resist", "recover", "restart", "reflex", "ready", "reward", "verzuimabonnementen"],
   },
-  { kop: "Voor werkgevers", slugs: ["werkgevers", "kennismaken", "partners"] },
+  { kop: "Voor werkgevers", slugs: ["werkgevers", "snel-een-bedrijfsarts", "kennismaken", "partners"] },
   // De gidsen (lib/gidsen.ts): één vraag van een werkgever, volledig beantwoord.
   { kop: "Gidsen", slugs: GIDSEN.map((g) => g.slug) },
   { kop: "Voor werknemers", slugs: ["werknemers", "verzuimprotocol", "je-casemanager", "je-rechten-en-privacy"] },
+  // Het bedrijfsartsencollectief (lib/collectief.ts): aansluiten als zelfstandig bedrijfsarts.
+  { kop: "Voor bedrijfsartsen", slugs: ["zelfstandig-bedrijfsarts"] },
   { kop: "Over React2u", slugs: ["over-react2u", "certificeringen", "contact"] },
 ];
 

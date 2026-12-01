@@ -1,0 +1,211 @@
+{
+  "_uitleg": "De werkgeversbelofte van het bedrijfsartsencollectief: binnen vijf werkdagen bij de bedrijfsarts, openbaar gemeten. Blokken bc* in components/blocks/Collectief.tsx; de meting komt uit Instellingen (site_settings.belofte). Teksten met _beslissing zijn aannames die Rens bevestigt vóór de livegang. Zie CONTEXT.md, *Bedrijfsartsencollectief*.",
+  "slug": "snel-een-bedrijfsarts",
+  "title": "Snel een bedrijfsarts",
+  "seo_title": "Binnen vijf werkdagen bij de bedrijfsarts • React2u",
+  "seo_description": "Bij React2u zit je medewerker binnen vijf werkdagen bij de bedrijfsarts: in Eindhoven, op locatie of online. Een vaste bedrijfsarts met naam, een open prijslijst en een wachttijd die we elke maand openbaar meten.",
+  "blocks": [
+    {
+      "type": "bcBelofte",
+      "label": "De belofte, met de gemeten wachttijd",
+      "data": {
+        "eyebrow": "Onze belofte aan werkgevers",
+        "heading": "Binnen vijf werkdagen\nbij de bedrijfsarts.",
+        "text": "Een zieke medewerker wacht bij veel arbodiensten weken op een eerste spreekuur. Bij React2u staat de afspraak binnen vijf werkdagen: in Eindhoven, bij jou op locatie of online. Dat beloven we, en we meten het openbaar.",
+        "buttons": [
+          { "label": "Kennismaken", "href": "/kennismaken" },
+          { "label": "Zo werkt het", "href": "#zo-werkt-het" }
+        ],
+        "image": "/beeld/werkgevers/persoonlijk-gesprek.webp",
+        "alt": "Een bedrijfsarts in gesprek met een medewerker aan tafel",
+        "focus": "55% 30%",
+        "meter": {
+          "kop": "Gemeten wachttijd",
+          "belofteLabel": "Onze belofte",
+          "belofteWaarde": "binnen 5 werkdagen",
+          "gemetenLabel": "Gemeten in {periode}",
+          "gemetenWaarde": "{wachttijd} werkdagen",
+          "gemetenSub": "gemiddeld, over {aantal} eerste spreekuren",
+          "leeg": "De eerste meting staat hier na de eerste maand van de pilot. Ook als hij tegenvalt.",
+          "uitleg": "We tellen de werkdagen tussen de ziekmelding bij je casemanager en het eerste spreekuur bij de bedrijfsarts of de taakgedelegeerde, over alle eerste spreekuren van de maand."
+        },
+        "feiten": [
+          {
+            "getal": "6",
+            "eenheid": "weken",
+            "tekst": "Dan moet de probleemanalyse van de bedrijfsarts er zijn. Wie weken wacht op het eerste spreekuur, haalt dat niet."
+          },
+          {
+            "getal": "52",
+            "eenheid": "weken",
+            "tekst": "Zo lang kan UWV je loondoorbetaling verlengen als het re-integratiedossier tekortschiet: de loonsanctie."
+          },
+          {
+            "getal": "1",
+            "eenheid": "vaste bedrijfsarts",
+            "tekst": "Dezelfde arts bij elk spreekuur, die je organisatie en je medewerker kent."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bcGezichten",
+      "label": "Gezichten: je vaste bedrijfsarts",
+      "data": {
+        "eyebrow": "Gezichten, geen nummers",
+        "heading": "Je krijgt een vaste bedrijfsarts, met naam",
+        "text": "Grote arbodiensten wisselen hun artsen per spreekuur. Bij React2u hoort bij jouw organisatie één bedrijfsarts, net zoals je één casemanager hebt. Die kent je bedrijf, je mensen en de vorige gesprekken.",
+        "rol": "Bedrijfsarts, BIG-geregistreerd",
+        "sindsLabel": "Bij React2u sinds",
+        "regioLabel": "Regio",
+        "_beslissing": "De namen, foto's en regio's vult Rens in zodra de eerste bedrijfsartsen van de pilot zijn aangesloten. Een arts staat pas live met bevestigd: true; tot die tijd toont alleen staging de kaart, met het label Concept.",
+        "artsen": [
+          { "naam": "", "regio": "Zuidoost-Brabant", "sinds": "", "foto": "", "bevestigd": false },
+          { "naam": "", "regio": "Limburg", "sinds": "", "foto": "", "bevestigd": false },
+          { "naam": "", "regio": "Online, heel Nederland", "sinds": "", "foto": "", "bevestigd": false }
+        ],
+        "conceptLabel": "Concept, naam volgt",
+        "leegKop": "Wie jouw bedrijfsarts wordt, hoor je bij de kennismaking",
+        "leegTekst": "We koppelen je aan de bedrijfsarts in jouw regio, met naam en gezicht. Vanaf dat moment ziet die arts al je medewerkers.",
+        "toelichting": "Elke bedrijfsarts in ons collectief is BIG-geregistreerd als bedrijfsarts en werkt volgens de richtlijnen van de NVAB.",
+        "punten": [
+          "Dezelfde bedrijfsarts bij elk spreekuur",
+          "In Eindhoven, bij jou op locatie of online",
+          "Een taakgedelegeerde onder supervisie voor snel contact tussendoor",
+          "Open spreekuur en second opinion standaard in het basiscontract"
+        ]
+      }
+    },
+    {
+      "type": "dgStarten",
+      "label": "Zo werkt het, van ziekmelding tot spreekuur",
+      "data": {
+        "anchor": "zo-werkt-het",
+        "eyebrow": "Zo werkt het",
+        "heading": "Van ziekmelding tot spreekuur in vier stappen",
+        "text": "Je casemanager en je bedrijfsarts werken als één team. Jij hoeft niets te bewaken.",
+        "steps": [
+          {
+            "title": "Je meldt de ziekmelding",
+            "text": "Bij je vaste casemanager, telefonisch of in het portaal. Binnen één werkdag is er contact met jou en je medewerker."
+          },
+          {
+            "title": "De casemanager plant het spreekuur",
+            "text": "Binnen vijf werkdagen, bij jouw vaste bedrijfsarts. Je medewerker kiest: Eindhoven, op locatie of online."
+          },
+          {
+            "title": "De bedrijfsarts ziet je medewerker",
+            "text": "Het advies over mogelijkheden en beperkingen heb je dezelfde dag. Medische informatie blijft bij de arts."
+          },
+          {
+            "title": "Jij weet waar je staat",
+            "text": "De poortwachtertermijnen bewaakt je casemanager, het dossier is compleet voor UWV. Jij krijgt alleen wat je nodig hebt."
+          }
+        ],
+        "button": { "label": "Kennismaken", "href": "/kennismaken" },
+        "call": { "label": "Of bel", "value": "085 620 58 00", "href": "tel:+31856205800" }
+      }
+    },
+    {
+      "type": "bcPunten",
+      "label": "Wat de belofte precies inhoudt",
+      "data": {
+        "eyebrow": "Eerlijk over de belofte",
+        "heading": "Wat de belofte precies inhoudt",
+        "text": "Een belofte zonder kleine lettertjes heeft wel spelregels. Dit zijn ze, allemaal.",
+        "bg": "#F6F5FB",
+        "_beslissing": "Punt 4 (het eerste spreekuur is gratis als we de vijf werkdagen niet halen) is een aanname; Rens bevestigt de consequentie vóór de livegang.",
+        "items": [
+          {
+            "titel": "Vijf werkdagen vanaf de melding",
+            "tekst": "We tellen vanaf het moment dat je casemanager de ziekmelding heeft. Weekenden en feestdagen tellen niet mee."
+          },
+          {
+            "titel": "Het eerste spreekuur",
+            "tekst": "De belofte geldt voor het eerste spreekuur bij de bedrijfsarts of bij de taakgedelegeerde onder supervisie. Vervolgafspraken plannen we in het tempo dat het herstel vraagt."
+          },
+          {
+            "titel": "Eindhoven, op locatie of online",
+            "tekst": "Je medewerker kiest waar. Online telt mee: het is een volwaardig spreekuur met dezelfde bedrijfsarts."
+          },
+          {
+            "titel": "Halen we het niet",
+            "tekst": "Dan hoor je dat van ons vóór de vijfde werkdag, met een nieuwe datum, en betaal je voor dat eerste spreekuur niets."
+          },
+          {
+            "titel": "We meten openbaar",
+            "tekst": "Elke maand zetten we de gemiddelde wachttijd bovenaan deze pagina. Ook als hij tegenvalt."
+          },
+          {
+            "titel": "Geen bonus op snelheid",
+            "tekst": "De bedrijfsarts krijgt geen vergoeding die van de uitkomst of de duur van het verzuim afhangt. Zo blijft het oordeel onafhankelijk."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bcStrook",
+      "label": "Strook: prijslijst",
+      "data": {
+        "heading": "Wat kost dit voor jouw organisatie?",
+        "text": "Alle tarieven staan open op de prijslijst: het abonnement per medewerker, de bedrijfsarts per uur en de onderzoeken per stuk. Geldig voor het hele jaar.",
+        "label": "Bekijk de prijslijst",
+        "href": "/verzuimabonnementen"
+      }
+    },
+    {
+      "type": "dgVragen",
+      "label": "Veelgestelde vragen",
+      "data": {
+        "eyebrow": "Veelgestelde vragen",
+        "heading": "Vragen over de belofte",
+        "text": "Staat je vraag er niet bij? Bel ons gerust, ook als je nog geen klant bent.",
+        "phone": "085 620 58 00",
+        "items": [
+          {
+            "question": "Geldt de belofte ook voor het open spreekuur en de second opinion?",
+            "answer": "De belofte geldt voor het eerste verzuimspreekuur. Het open spreekuur voor medewerkers zonder ziekmelding plannen we net zo snel. Een second opinion verloopt via een bedrijfsarts buiten ons collectief en heeft daardoor een eigen doorlooptijd."
+          },
+          {
+            "question": "Mag een taakgedelegeerde het eerste spreekuur doen?",
+            "answer": "Ja. De NVAB staat toe dat een bedrijfsarts taken overdraagt aan een gekwalificeerde ondersteuner, onder supervisie. De bedrijfsarts blijft verantwoordelijk, bekijkt elk dossier en neemt de medische beslissingen. Voor jou betekent dat snellere afspraken tegen een lager tarief."
+          },
+          {
+            "question": "Werken jullie ook buiten Brabant en Limburg?",
+            "answer": "Ja. Online spreekuren plannen we voor werkgevers in heel Nederland. Voor spreekuren op locatie groeit ons collectief van bedrijfsartsen per regio; vraag bij de kennismaking wat er in jouw regio kan."
+          },
+          {
+            "question": "Wat kost een spreekuur?",
+            "answer": "De bedrijfsarts rekenen we per uur, de taakgedelegeerde tegen een lager tarief. Beide staan op de prijslijst en gelden voor het hele jaar, zonder opslag voor snelheid."
+          },
+          {
+            "question": "Krijg ik te horen wat mijn medewerker heeft?",
+            "answer": "Nee. Medische informatie blijft bij de bedrijfsarts, onder het beroepsgeheim. Jij krijgt het advies over mogelijkheden, beperkingen en de weg terug naar werk."
+          },
+          {
+            "question": "Hoe weet ik of jullie de belofte halen?",
+            "answer": "Door te kijken. De gemeten wachttijd van de afgelopen maand staat bovenaan deze pagina, en je casemanager meldt het je elke keer dat een afspraak niet binnen vijf werkdagen lukte."
+          }
+        ]
+      }
+    },
+    {
+      "type": "homeContact",
+      "label": "Contact",
+      "data": {
+        "eyebrow": "Contact",
+        "heading": "Een vraag?\nBel gewoon even.",
+        "text": "Bel van maandag tot en met vrijdag tussen 9.00 en 17.00 uur, dan neemt een van ons op.",
+        "image": "/beeld/home/even-bellen.webp",
+        "alt": "Een vrouw belt ontspannen met React2u",
+        "focus": "52% 22%",
+        "routes": [
+          { "icon": "phone", "label": "Bellen · ma t/m vr 9.00 tot 17.00 uur", "value": "085 620 58 00", "href": "tel:+31856205800" },
+          { "icon": "mail", "label": "Mailen", "value": "info@react2u.nl", "href": "mailto:info@react2u.nl" },
+          { "icon": "clock", "label": "Liever teruggebeld?", "value": "Plan een terugbelmoment", "href": "/contact" }
+        ],
+        "bg": "#ffffff"
+      }
+    }
+  ]
+}

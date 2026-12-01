@@ -59,6 +59,17 @@ describe("llmsTekst", () => {
     expect(t).toContain("## Optional\n\n- [Sitemap](https://react2u.nl/sitemap)");
   });
 
+  it("zet de belofte onder Voor werkgevers en de aansluitpagina onder een eigen kopje Voor bedrijfsartsen", () => {
+    const t = tekst({
+      pages: [
+        pagina("snel-een-bedrijfsarts", "Snel een bedrijfsarts", "Binnen vijf werkdagen bij de bedrijfsarts."),
+        pagina("zelfstandig-bedrijfsarts", "Zelfstandig bedrijfsarts", "Sluit je aan bij het collectief."),
+      ],
+    });
+    expect(t).toContain("## Voor werkgevers\n\n- [Snel een bedrijfsarts](https://react2u.nl/snel-een-bedrijfsarts): Binnen vijf werkdagen bij de bedrijfsarts.");
+    expect(t).toContain("## Voor bedrijfsartsen\n\n- [Zelfstandig bedrijfsarts](https://react2u.nl/zelfstandig-bedrijfsarts): Sluit je aan bij het collectief.");
+  });
+
   it("noemt artikelen en vacatures met hun eigen adres", () => {
     const t = tekst({
       posts: [{ slug: "loonsanctie-uwv", title: "Loonsanctie UWV", seo_description: null, excerpt: "Wat is het?" } as Post],

@@ -623,6 +623,28 @@ export async function notifyPartner(p: {
 }
 
 /**
+ * Een bedrijfsarts die wil kennismaken over het collectief (/zelfstandig-bedrijfsarts).
+ * Naar NOTIFY_BEDRIJFSARTS_TO als dat gezet is (de bestuurder volgt deze
+ * aanmeldingen zelf op), anders naar het adres van de offertes.
+ */
+export async function notifyBedrijfsarts(p: {
+  name: string; email: string; phone: string; situatie: string; regio: string; beschikbaarheid: string | null; toelichting: string | null; path: string;
+}) {
+  await send(
+    `Bedrijfsarts wil kennismaken: ${p.name}`,
+    render("Een bedrijfsarts wil kennismaken", `Via ${p.path}. Wil een gesprek over aansluiten bij het bedrijfsartsencollectief.`, [
+      { label: "Naam", value: p.name },
+      { label: "Situatie", value: p.situatie },
+      { label: "Regio", value: p.regio },
+      { label: "Beschikbaarheid", value: p.beschikbaarheid },
+      { label: "E-mail", value: p.email },
+      { label: "Telefoon", value: p.phone },
+    ], p.toelichting),
+    process.env.NOTIFY_BEDRIJFSARTS_TO || process.env.NOTIFY_OFFERTE_TO || "sales@react2u.nl"
+  );
+}
+
+/**
  * Bevestiging aan de sollicitant zelf, in de taal waarin hij solliciteerde.
  * Snel en persoonlijk reageren is waar kandidaten op afhaken; deze mail
  * overbrugt de tijd tot het eerste telefoontje. Gaat naar het adres van de

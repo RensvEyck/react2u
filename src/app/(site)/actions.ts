@@ -1,10 +1,11 @@
 "use server";
 import { headers } from "next/headers";
 import { supabasePublic } from "@/lib/supabase/public";
-import { notifyContactMessage, notifyApplication, bevestigSollicitatie, notifyOfferte, notifyTerugbel, notifyPartner, mailChecklist, mailReady, notifyChecklist } from "@/lib/mail";
+import { notifyContactMessage, notifyApplication, bevestigSollicitatie, notifyOfferte, notifyTerugbel, notifyPartner, notifyBedrijfsarts, mailChecklist, mailReady, notifyChecklist } from "@/lib/mail";
 import { checklistPoortwachterPdf } from "@/lib/checklistPdf";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import { normaliseerPartnercode, PARTNER_OMVANG, PARTNER_SOORTEN } from "@/lib/partners";
+import { BEDRIJFSARTS_BESCHIKBAARHEID, BEDRIJFSARTS_REGIOS, BEDRIJFSARTS_SITUATIES } from "@/lib/collectief";
 import { withinLimit, requestIp, type Throttle } from "@/lib/rateLimit";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { uploadCv, MAX_CV_BYTES, CV_TYPES } from "@/lib/cvs";
@@ -411,6 +412,54 @@ export async function submitPartner(_prev: FormState, formData: FormData): Promi
   await Promise.all([
     recordConversion("terugbel", path, h.conversie),
     notifyPartner({ name, company, email, phone, soort, omvang, path }),
+  ]);
+  return { ok: true };
+}
+
+/**
+ * Kennismaken als bedrijfsarts (/zelfstandig-bedrijfsarts, lib/collectief.ts).
+ * Een zelfstandige bedrijfsarts vraagt om een gesprek over aansluiten bij het
+ * collectief; net als de partneraanmelding telt dat als terugbelverzoek in de
+ * conversies en de limiet. In het Postvak IN staat hij als "Bedrijfsarts wil
+ * kennismaken", per mail gaat hij naar NOTIFY_BEDRIJFSARTS_TO (anders naar
+ * het adres van de offertes). Geen BIG-nummer, geen cv: dat komt pas in het gesprek.
+ */
+export async function submitBedrijfsarts(_prev: FormState, formData: FormData): Promise<FormState> {
+  const taal = taalUit(formData);
+  const fout = woordenboek(taal).formulier.fouten;
+  const stop = await poort(formData, "terugbel", fout);
+  if (stop) return stop;
+  const name = veld(formData, "name");
+  const email = veld(formData, "email");
+  const phone = veld(formData, "phone");
+  const situatieKeuze = veld(formData, "situatie");
+  const situatie = (BEDRIJFSARTS_SITUATIES as readonly string[]).includes(situatieKeuze) ? situatieKeuze : "Onbekend";
+  const regioKeuze = veld(formData, "regio");
+  const regio = (BEDRIJFSARTS_REGIOS as readonly string[]).includes(regioKeuze) ? regioKeuze : null;
+  const beschikbaarKeuze = veld(formData, "beschikbaarheid");
+  const beschikbaarheid = (BEDRIJFSARTS_BESCHIKBAARHEID as readonly string[]).includes(beschikbaarKeuze) ? beschikbaarKeuze : null;
+  const toelichting = veld(formData, "toelichting").slice(0, 2000);
+  if (!name || !email || !phone || !regio || !formData.get("privacy")) return { ok: false, error: fout.bedrijfsartsVerplicht };
+  if (!geldigEmail(email)) return { ok: false, error: fout.emailOngeldig };
+  if (phone.replace(/\D/g, "").length < 8) return { ok: false, error: fout.telefoonOngeldig };
+
+  const path = await paginaPad();
+  const message = [
+    `Situatie: ${situatie}`,
+    `Regio: ${regio}`,
+    beschikbaarheid ? `Beschikbaarheid: ${beschikbaarheid}` : "",
+    "Wil kennismaken over aansluiten bij het bedrijfsartsencollectief.",
+    toelichting ? `\n${toelichting}` : "",
+  ].filter(Boolean).join("\n");
+  const h = await herkomstVoor(formData);
+
+  const error = await insertMetExtra("contact_messages", {
+    name, email, phone, subject: `Bedrijfsarts wil kennismaken: ${name}`, message,
+  }, { lang: taal, ...h.bericht });
+  if (error) return { ok: false, error: fout.terugbelAlgemeen };
+  await Promise.all([
+    recordConversion("terugbel", path, h.conversie),
+    notifyBedrijfsarts({ name, email, phone, situatie, regio, beschikbaarheid, toelichting: toelichting || null, path }),
   ]);
   return { ok: true };
 }
