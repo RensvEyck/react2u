@@ -52,6 +52,18 @@ describe("ochtendmail", () => {
     expect(ochtendmail({ ...invoer, klanten: [], gisteren: [], signalen: [] }, "rens@react2u.nl")).toBeNull();
   });
 
+  it("zet de bellijst erbij als er beloften zijn, en laat hem weg zonder", () => {
+    const m = ochtendmail({ ...invoer, bellijst: { beloofd: 36, voorraad: 430 } }, "cindy.faro@react2u.nl")!;
+    expect(m.delen.at(-1)).toEqual({
+      kop: "Bellijst",
+      regels: [{ bedrijf: "36 bedrijven vroegen om deze week teruggebeld te worden", tekst: "Ze staan in Vandaag, onder de werkrij.", sub: "Daarna nog 430 in de voorraad", href: "https://react2u.nl/admin/klantenbord/vandaag#bellijst" }],
+    });
+    expect(ochtendmail({ ...invoer, bellijst: { beloofd: 0, voorraad: 430 } }, "cindy.faro@react2u.nl")!.delen.map((d) => d.kop)).not.toContain("Bellijst");
+    const alleen = ochtendmail({ ...invoer, klanten: [], gisteren: [], signalen: [], bellijst: { beloofd: 1, voorraad: 0 } }, "rens@react2u.nl")!;
+    expect(alleen.delen).toHaveLength(1);
+    expect(alleen.delen[0].regels[0]).toMatchObject({ bedrijf: "1 bedrijf vroeg om deze week teruggebeld te worden", sub: null });
+  });
+
   it("vertaalt wat de klant deed naar gewone taal", () => {
     expect(watDeedDeKlant("Offerte 2026-0012 getekend door Fatima El Amrani")).toBe("tekende de offerte");
     expect(watDeedDeKlant("Koos zelf onderdelen in offerte 2026-0012")).toBe("koos onderdelen in de offerte");

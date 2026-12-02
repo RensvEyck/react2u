@@ -21,23 +21,28 @@ export function today(now = new Date()): string {
 /**
  * Staat deze lead vandaag op de lijst?
  *
- * "Te bellen" altijd. "Terugbellen" pas zodra de afgesproken datum er is —
- * een lead die je pas volgende maand hoeft te spreken hoort niet in het
- * aantal van vandaag, anders wordt die teller betekenisloos. Staat er geen
- * datum bij, dan is er niets om op te wachten en telt hij wel mee.
+ * "Te bellen" en "terugbellen" zodra de afgesproken datum er is — een lead
+ * die je pas volgende maand hoeft te spreken hoort niet in het aantal van
+ * vandaag, anders wordt die teller betekenisloos. Staat er geen datum bij,
+ * dan is er niets om op te wachten en telt hij wel mee. "Niet bereikt" telt
+ * alleen met een datum (de werkrij zet die; zie lib/belrij.ts).
  */
 export function needsCall(lead: Pick<Lead, "status" | "follow_up_on">, day = today()): boolean {
-  if (lead.status === "te_bellen") return true;
+  // "Morgen" in de werkrij zet ook bij een nieuwe lead een datum; tot die dag wacht hij.
+  if (lead.status === "te_bellen") return !lead.follow_up_on || lead.follow_up_on <= day;
   if (lead.status === "terugbellen") return !lead.follow_up_on || lead.follow_up_on <= day;
+  // Niet bereikt vanuit de werkrij krijgt een datum om het opnieuw te proberen; zonder datum blijft hij geparkeerd.
+  if (lead.status === "niet_bereikt") return Boolean(lead.follow_up_on && lead.follow_up_on <= day);
   return false;
 }
 
 // Lager = hoger in de lijst. Bepaalt de volgorde van het belwerk.
 function bucket(lead: Lead, day: string): number {
-  if (lead.status === "terugbellen" && lead.follow_up_on && lead.follow_up_on <= day) return 0;
+  const bereikt = Boolean(lead.follow_up_on && lead.follow_up_on <= day);
+  if ((lead.status === "terugbellen" || lead.status === "niet_bereikt") && bereikt) return 0;
   if (lead.status === "terugbellen" && !lead.follow_up_on) return 1;
-  if (lead.status === "te_bellen") return 2;
-  if (lead.status === "terugbellen") return 3; // staat in de toekomst
+  if (lead.status === "te_bellen") return lead.follow_up_on && !bereikt ? 3 : 2;
+  if (lead.status === "terugbellen" || (lead.status === "niet_bereikt" && lead.follow_up_on)) return 3; // staat in de toekomst
   if (lead.status === "niet_bereikt") return 4;
   if (lead.status === "gebeld") return 5;
   return 6; // klant, geen_interesse — afgehandeld

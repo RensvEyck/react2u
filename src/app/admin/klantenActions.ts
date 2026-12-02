@@ -48,6 +48,8 @@ export type KlantInvoer = {
   bron?: string | null;
   /** De reseller of partner (0052): het id uit de partnermodule, of null. */
   partner_id?: string | null;
+  /** De lead op de bellijst waar deze kaart uit komt (werkrij, lib/belrij.ts), of null. */
+  lead_id?: string | null;
   /** Hoe de klant ons vond, een sleutel uit lib/herkomst.ts (migratie 0047); verplicht bij een nieuwe kaart. */
   herkomst?: string | null;
   herkomst_toelichting?: string | null;
@@ -108,6 +110,11 @@ function schoon(invoer: KlantInvoer): { velden: Partial<Klant>; fout?: string } 
     const pid = tekst(invoer.partner_id, 36);
     if (pid && !/^[0-9a-f-]{36}$/i.test(pid)) return { velden: v, fout: "Onbekende partner." };
     v.partner_id = pid;
+  }
+  if ("lead_id" in invoer) {
+    const lid = tekst(invoer.lead_id, 36);
+    if (lid && !/^[0-9a-f-]{36}$/i.test(lid)) return { velden: v, fout: "Onbekende lead." };
+    v.lead_id = lid;
   }
   if ("herkomst" in invoer) {
     const h = tekst(invoer.herkomst, 40);

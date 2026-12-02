@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
 import { vandaagNL, type Gesprek, type Klant } from "@/lib/klanten";
 import { ochtendmail } from "@/lib/ochtendmail";
+import { belPortie, belrij, type LeadKern } from "@/lib/belrij";
 import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
 import { sendOchtendmail, siteBasis } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
@@ -45,10 +46,12 @@ export async function GET(req: NextRequest) {
 
   const sb = supabaseAdmin();
   const gisteren = new Date(nu.getTime() - 30 * 3_600_000).toISOString();
-  const [kRes, gRes, aRes] = await Promise.all([
+  const [kRes, gRes, aRes, lRes] = await Promise.all([
     sb.from("klanten").select("*").limit(2000),
     sb.from("klant_gesprekken").select("*").eq("soort", "systeem").eq("contact", true).gte("created_at", gisteren).order("created_at", { ascending: false }).limit(500),
     sb.from("admins").select("email, roles(permissions)"),
+    // De bellijst (lib/belrij.ts): wie beloofde deze week terug te bellen.
+    sb.from("leads").select("id, name, company, status, follow_up_on, last_called_at, source, created_at").limit(3000),
   ]);
   if (kRes.error) {
     if (kRes.error.code === "PGRST205" || kRes.error.code === "42P01") return NextResponse.json({ ok: true, reden: "geen klantenbord", verstuurd: 0 });
@@ -61,6 +64,10 @@ export async function GET(req: NextRequest) {
   const verkoop = await haalVerkoop(sb as unknown as Parameters<typeof haalVerkoop>[0], nu).catch(() => null);
   const signalen = verkoop ? verkoopOverzicht(verkoop, [], nu).signalen : [];
   const basis = siteBasis();
+  const bellijst = lRes.error ? null : (() => {
+    const o = belPortie(belrij(((lRes.data as unknown as LeadKern[] | null) || []), klanten, vandaag));
+    return { beloofd: o.beloofd, voorraad: o.voorraad };
+  })();
   const ontvangers = ((aRes.data as unknown as Ontvanger[] | null) || []).filter((a) => {
     const rol = Array.isArray(a.roles) ? a.roles[0] : a.roles;
     return a.email && (rol?.permissions || []).includes("bellijst");
@@ -71,7 +78,7 @@ export async function GET(req: NextRequest) {
   let verstuurd = 0;
   const mislukt: string[] = [];
   for (const o of ontvangers) {
-    const m = ochtendmail({ klanten, gisteren: gisterenRijen, signalen, vandaag, basis }, o.email);
+    const m = ochtendmail({ klanten, gisteren: gisterenRijen, signalen, vandaag, basis, bellijst }, o.email);
     if (!m) continue;
     plannen.push({ aan: o.email, onderwerp: m.onderwerp, delen: m.delen.length });
     if (dry) continue;
