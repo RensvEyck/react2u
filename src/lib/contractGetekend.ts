@@ -3,6 +3,8 @@ import { supabasePublic } from "./supabase/public";
 import { contractUrl, type Bijlage } from "./mail";
 import { offerteHuisstijl } from "./offerteHuisstijl";
 import { contractPdf } from "./contractPdf";
+import { versiePdfBijlage } from "./contractVersieBestand";
+import type { ContractVersiePubliek } from "./contractVersies";
 import { contractPdfNaam, normaliseerOpdrachtgever, soortVan, type Contract, type ContractCertificaat, type ContractPubliek, type GetekendContract } from "./contracten";
 
 /**
@@ -51,4 +53,21 @@ export async function conceptContractPdf(
   };
   const content = await contractPdf({ inhoud, hash: "", handtekening: null, certificaat: null, contact: huis.contact, certificaten: huis.certificaten, link, concept: true });
   return { filename: contractPdfNaam(c, "concept"), content };
+}
+
+/**
+ * De pdf van een aangekondigde tekst (0064) via het token: alleen bij een
+ * getekend contract en alleen een aankondiging die niet is ingetrokken; anders
+ * null (404). De klantroute en de mail maken zo dezelfde pdf.
+ */
+export async function versieContractPdf(token: string, versieId: string): Promise<Bijlage | null> {
+  const sb = supabasePublic();
+  const [{ data: c }, { data: versies }] = await Promise.all([
+    sb.rpc("contract_bekijken", { p_token: token, p_tel: false }),
+    sb.rpc("contract_versies_bekijken", { p_token: token }),
+  ]);
+  const contract = c as ContractPubliek | null;
+  const versie = ((versies as ContractVersiePubliek[] | null) || []).find((v) => v.id === versieId);
+  if (!contract || contract.status !== "getekend" || !contract.getekend_inhoud || !versie) return null;
+  return versiePdfBijlage(contract.getekend_inhoud, versie, contractUrl(token));
 }

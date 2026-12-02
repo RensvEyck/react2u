@@ -265,6 +265,24 @@ Een bedrijfsarts die bekend is met het uitvoeren van Second Opinion en werkzaam 
 /** De eerdere standaardteksten van het basiscontract, nieuwste eerst (versieVan()). */
 export const CONTRACT_EERDER: { versie: string; tekst: string }[] = [{ versie: "november 2026", tekst: CONTRACT_NOVEMBER_2026 }];
 
+/**
+ * De kern van het wijzigingsbeding (8.4 in de versie van december 2026): de
+ * zin waarmee een aangepaste tekst zonder nieuwe handtekening gaat gelden. De
+ * database kijkt naar dezelfde zin (migratie 0064, contract_versie_bewaken).
+ */
+export const WIJZIGINGSBEDING_KERN = "zonder nadere ondertekening deel uit van deze overeenkomst";
+
+/**
+ * Wat er per versie van de standaardtekst veranderde, in de woorden voor de
+ * klant: het begin van de toelichting bij het aankondigen van een aangepaste
+ * tekst (lib/contractVersies.ts). Voor een versie zonder regel hier maakt
+ * standaardToelichting() een algemene zin met de gewijzigde onderdelen.
+ */
+export const CONTRACT_TOELICHTING: Record<string, string> = {
+  "december 2026":
+    "In overweging B en in artikel 4.3 verwijst de tekst nu naar artikel 14 van de Arbeidsomstandighedenwet: de kerntaken van de arbodienst en het recht op een second opinion, zoals de certificatieregeling arbodiensten vraagt. Artikel 5.3.6 noemt de wettelijke bewaartermijnen voor medische gegevens, artikel 7.4 verduidelijkt de betaaltermijn en artikel 8.4 regelt hoe we de tekst aanpassen aan gewijzigde wet- en regelgeving. De overige bepalingen zijn verduidelijkt zonder de strekking te wijzigen. De looptijd, de tarieven en de opzegtermijn veranderen niet.",
+};
+
 /** De zin boven de handtekeningen, zoals in het Word-bestand. */
 export const CONTRACT_SLOT = "Aldus overeengekomen en ondertekend op de data en plaatsen zoals hierna vermeld.";
 
@@ -558,6 +576,21 @@ export function versieVan(tekst: string | null | undefined, soort: ContractSoort
 export function wijktAf(tekst: string | null | undefined, soort: ContractSoort = "basiscontract"): boolean {
   return versieVan(tekst, soort) === null;
 }
+
+/**
+ * Het nummer van het wijzigingsbeding in een tekst ("8.4"), of null als de tekst
+ * er geen heeft (de versie van november 2026): dan geldt een nieuwe tekst pas
+ * na instemming van de klant, of na aanzegging bij de verlenging.
+ */
+export function wijzigingsbeding(tekst: string | null | undefined): string | null {
+  for (const a of contractStructuur(tekst || "").artikelen) {
+    const b = a.bepalingen.find((b) => b.alineas.some((t) => t.includes(WIJZIGINGSBEDING_KERN)));
+    if (b) return b.nr || a.nr;
+  }
+  return null;
+}
+
+export const heeftWijzigingsbeding = (tekst: string | null | undefined): boolean => wijzigingsbeding(tekst) !== null;
 
 /** Of de tekst een eerdere standaard is: niet aangepast, maar er is een nieuwere versie. */
 export function isVerouderd(tekst: string | null | undefined, soort: ContractSoort = "basiscontract"): boolean {

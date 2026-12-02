@@ -6,9 +6,10 @@ import type { ContactInfo } from "./content";
 import type { Certificate } from "./nav";
 import { PdfKeurmerken } from "./pdfKeurmerken";
 import { resellerVergoeding } from "./contractTekst";
+import { bedingArtikel, type ContractVersiePubliek } from "./contractVersies";
 import {
   CONTRACT_SOORT, comparities, contractInhoud, contractTijdlijn, plaatsUit, react2uPartij, soortVan, versieTekst,
-  type ContractCertificaat, type ContractSoort, type GetekendContract,
+  type ContractCertificaat, type ContractSoort, type GetekendContract, type Opdrachtgever,
 } from "./contracten";
 import { DOCUMENTEN } from "./documenten";
 import { inlineDelen } from "./mdInline";
@@ -25,6 +26,9 @@ import { apparaatUit, datumLang, momentLang, momentPrecies } from "./offertes";
  * Getekend: alles uit de vastgelegde versie (`getekend_inhoud`), met achterin
  * het ondertekeningscertificaat. Concept: met het watermerk, open plekken waar
  * de klant nog iets invult en de link om online te tekenen.
+ * Aangepaste tekst (0064, `versie`): de nieuwe tekst op de kop en de partijen van
+ * het getekende contract, met waarom en vanaf wanneer hij geldt, zonder
+ * handtekeningen en certificaat (die staan in de getekende versie).
  */
 
 const BEELD = path.join(process.cwd(), "public");
@@ -79,7 +83,7 @@ function Vink({ kleur = TEAL, maat = 9 }: { kleur?: string; maat?: number }) {
   );
 }
 
-function Voet({ contact, nummer, soort, concept = false }: { contact: ContactInfo; nummer: string; soort: ContractSoort; concept?: boolean }) {
+function Voet({ contact, nummer, soort, concept = false, versie }: { contact: ContactInfo; nummer: string; soort: ContractSoort; concept?: boolean; versie?: string }) {
   return (
     <>
       <View style={s.voet} fixed>
@@ -88,7 +92,7 @@ function Voet({ contact, nummer, soort, concept = false }: { contact: ContactInf
       <Text
         style={s.paginanummer}
         fixed
-        render={({ pageNumber, totalPages }) => `${CONTRACT_SOORT[soort].naam} ${nummer}${concept ? " (concept)" : ""}, pagina ${pageNumber} van ${totalPages}`}
+        render={({ pageNumber, totalPages }) => `${CONTRACT_SOORT[soort].naam} ${nummer}${concept ? " (concept)" : versie ? `, tekst ${versie}` : ""}, pagina ${pageNumber} van ${totalPages}`}
       />
     </>
   );
@@ -116,15 +120,17 @@ export type ContractPdfInvoer = {
   /** De persoonlijke link, waar dezelfde versie en hetzelfde kenmerk online staan. */
   link: string;
   concept?: boolean;
+  /** De aangepaste tekst (0064): dan dit document in plaats van de getekende versie of het concept. */
+  versie?: ContractVersiePubliek;
 };
 
-function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, certificaten, link, concept = false }: ContractPdfInvoer) {
+function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, certificaten, link, concept = false, versie }: ContractPdfInvoer) {
   const basis = new URL(link).origin;
   const soort = soortVan(inhoud);
   const reseller = soort === "reseller";
   const sd = CONTRACT_SOORT[soort];
   const dp = sd.dubbelepunt ? ":" : "";
-  const s1 = contractInhoud(inhoud);
+  const s1 = contractInhoud(versie ? { ...inhoud, tekst: versie.tekst } : inhoud);
   const og = inhoud.opdrachtgever || {};
   const pct = reseller ? resellerVergoeding(inhoud.tekst) : null;
   const meta: [string, string][] = reseller
@@ -145,17 +151,17 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
 
   return (
     <Document
-      title={`${sd.titel} ${inhoud.nummer} ${inhoud.bedrijf}${concept ? " (concept)" : ""}`}
+      title={`${sd.titel} ${inhoud.nummer} ${inhoud.bedrijf}${concept ? " (concept)" : versie ? ` (tekst ${versie.tekst_versie})` : ""}`}
       author="React2u"
       subject={sd.titel}
-      keywords={concept ? `${trefwoorden}, concept` : `${trefwoorden}, getekend, ondertekeningscertificaat`}
+      keywords={concept ? `${trefwoorden}, concept` : versie ? `${trefwoorden}, aangepaste tekst` : `${trefwoorden}, getekend, ondertekeningscertificaat`}
       creator="React2u"
       producer="React2u"
       language="nl-NL"
     >
       <Page size="A4" style={s.pagina}>
         {concept && <Watermerk />}
-        <Voet contact={contact} nummer={inhoud.nummer} soort={soort} concept={concept} />
+        <Voet contact={contact} nummer={inhoud.nummer} soort={soort} concept={concept} versie={versie?.tekst_versie} />
 
         {/* Briefhoofd */}
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingBottom: 16, borderBottomWidth: 0.6, borderBottomColor: LIJN }}>
@@ -192,6 +198,8 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
               </Text>
               <Link src={link} style={{ fontSize: 8, color: "#7A4A06", marginTop: 2 }}>{link}</Link>
             </View>
+          ) : versie ? (
+            <Versiekop versie={versie} inhoud={inhoud} />
           ) : (
             <View style={{ flexDirection: "row", alignItems: "center", marginTop: 18, backgroundColor: "#E5F6F4", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 }}>
               <Vink kleur="#08716B" maat={11} />
@@ -276,36 +284,42 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
 
         {/* Ondertekening, zoals onderaan het Word-bestand */}
         <View style={s.sectie} wrap={false}>
-          <Text style={{ marginBottom: 12, color: INKT }}>{sd.slot}</Text>
-          <View style={{ flexDirection: "row", gap: 24 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.label}>{sd.rollen[0]}</Text>
-              <Text style={{ fontSize: 9, color: BODY, marginTop: 3 }}>Te {plaatsUit(inhoud.opdrachtnemer)}, {datumLang(inhoud.verstuurd_at || new Date().toISOString())}</Text>
-              <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{react2uPartij(soort, inhoud.opdrachtnemer, inhoud.tekst_versie)}</Text>
-              <View style={{ height: 62, justifyContent: "flex-end", alignItems: "flex-start" }}>
-                {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf kent geen alt */}
-                <Image src={path.join(BEELD, ONDERTEKENAAR.handtekening)} style={{ height: 56, width: 74, objectFit: "contain", marginBottom: 2 }} />
+          {versie ? (
+            <Geldigheid versie={versie} inhoud={inhoud} og={og} />
+          ) : (
+            <>
+              <Text style={{ marginBottom: 12, color: INKT }}>{sd.slot}</Text>
+              <View style={{ flexDirection: "row", gap: 24 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.label}>{sd.rollen[0]}</Text>
+                  <Text style={{ fontSize: 9, color: BODY, marginTop: 3 }}>Te {plaatsUit(inhoud.opdrachtnemer)}, {datumLang(inhoud.verstuurd_at || new Date().toISOString())}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{react2uPartij(soort, inhoud.opdrachtnemer, inhoud.tekst_versie)}</Text>
+                  <View style={{ height: 62, justifyContent: "flex-end", alignItems: "flex-start" }}>
+                    {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf kent geen alt */}
+                    <Image src={path.join(BEELD, ONDERTEKENAAR.handtekening)} style={{ height: 56, width: 74, objectFit: "contain", marginBottom: 2 }} />
+                  </View>
+                  <Text style={{ fontSize: 8.5, color: MUTE, borderTopWidth: 0.6, borderTopColor: "#D9D4CA", paddingTop: 4 }}>
+                    Ondergetekende: {ONDERTEKENAAR.naam}, {ONDERTEKENAAR.functie.toLowerCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.label}>{sd.rollen[1]}</Text>
+                  <Text style={{ fontSize: 9, color: BODY, marginTop: 3 }}>
+                    {concept ? "Te ..........................., ..........................." : `Te ${inhoud.getekend_plaats}, ${datumLang(inhoud.getekend_at)}`}
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{og.naam || inhoud.bedrijf}</Text>
+                  <View style={{ height: 62, justifyContent: "flex-end" }}>
+                    {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf kent geen alt */}
+                    {handtekening ? <Image src={handtekening} style={{ width: 170, height: 51 }} /> : null}
+                  </View>
+                  <Text style={{ fontSize: 8.5, color: MUTE, borderTopWidth: 0.6, borderTopColor: "#D9D4CA", paddingTop: 4 }}>
+                    {concept ? "Ondergetekende: naam en functie" : `Ondergetekende: ${inhoud.getekend_naam}, ${inhoud.getekend_functie}`}
+                  </Text>
+                </View>
               </View>
-              <Text style={{ fontSize: 8.5, color: MUTE, borderTopWidth: 0.6, borderTopColor: "#D9D4CA", paddingTop: 4 }}>
-                Ondergetekende: {ONDERTEKENAAR.naam}, {ONDERTEKENAAR.functie.toLowerCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.label}>{sd.rollen[1]}</Text>
-              <Text style={{ fontSize: 9, color: BODY, marginTop: 3 }}>
-                {concept ? "Te ..........................., ..........................." : `Te ${inhoud.getekend_plaats}, ${datumLang(inhoud.getekend_at)}`}
-              </Text>
-              <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{og.naam || inhoud.bedrijf}</Text>
-              <View style={{ height: 62, justifyContent: "flex-end" }}>
-                {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf kent geen alt */}
-                {handtekening ? <Image src={handtekening} style={{ width: 170, height: 51 }} /> : null}
-              </View>
-              <Text style={{ fontSize: 8.5, color: MUTE, borderTopWidth: 0.6, borderTopColor: "#D9D4CA", paddingTop: 4 }}>
-                {concept ? "Ondergetekende: naam en functie" : `Ondergetekende: ${inhoud.getekend_naam}, ${inhoud.getekend_functie}`}
-              </Text>
-            </View>
-          </View>
 
+            </>
+          )}
           {concept && (
             <View style={{ marginTop: 16, backgroundColor: ZACHT, borderRadius: 8, padding: 12 }}>
               <Text style={{ fontWeight: 600, color: INKT }}>Ondertekenen gaat online</Text>
@@ -330,13 +344,60 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
 
           <View style={{ flexDirection: "row", alignItems: "center", marginTop: 18, gap: 16 }}>
             <PdfKeurmerken certificaten={certificaten} kleur={MUTE} />
-            <Text style={{ fontSize: 7.5, color: MUTE, flex: 1, textAlign: "right" }}>Tekst {versieTekst(inhoud.tekst_versie, soort)}</Text>
+            <Text style={{ fontSize: 7.5, color: MUTE, flex: 1, textAlign: "right" }}>
+              Tekst {versieTekst(versie?.tekst_versie ?? inhoud.tekst_versie, soort)}{versie ? `, geldt vanaf ${datumLang(versie.vanaf)}` : ""}
+            </Text>
           </View>
         </View>
       </Page>
 
-      {!concept && <Certificaat inhoud={inhoud} hash={hash} certificaat={certificaat} contact={contact} link={link} />}
+      {!concept && !versie && <Certificaat inhoud={inhoud} hash={hash} certificaat={certificaat} contact={contact} link={link} />}
     </Document>
+  );
+}
+
+/* ---------- de aangepaste tekst (0064) ---------- */
+
+const alineas = (t: string | null | undefined) => (t || "").split(/\n\s*\n/).map((a) => a.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+
+/** Op de omslag, in plaats van "Ondertekend" of "Concept": wat dit document is, en de toelichting uit de mail. */
+function Versiekop({ versie, inhoud }: { versie: ContractVersiePubliek; inhoud: GetekendContract }) {
+  const toelichting = alineas(versie.toelichting);
+  return (
+    <>
+      <View style={{ marginTop: 18, backgroundColor: "#EEF0FF", borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 }}>
+        <Text style={{ fontSize: 9.5, color: NAVY }}>
+          <Text style={{ fontWeight: 600 }}>Aangepaste tekst, versie {versie.tekst_versie}.</Text> Geldt vanaf {datumLang(versie.vanaf)} op grond van {bedingArtikel(inhoud.tekst)} van
+          het contract dat {inhoud.getekend_naam} op {datumLang(inhoud.getekend_at)} ondertekende; aangekondigd per e-mail op {datumLang(versie.aangekondigd_at)}. De
+          getekende versie (tekst {versieTekst(inhoud.tekst_versie)}) blijft vastgelegd en staat op de contractpagina.
+        </Text>
+      </View>
+      {toelichting.length > 0 && (
+        <View style={{ marginTop: 12 }}>
+          <Text style={s.label}>Wat er verandert</Text>
+          {toelichting.map((a, i) => <Text key={i} style={{ marginTop: 3 }}>{a}</Text>)}
+        </View>
+      )}
+    </>
+  );
+}
+
+/** Onder de tekst, in plaats van de handtekeningen: wie tekende, en dat deze tekst vanaf de ingangsdatum deel uitmaakt van dat contract. */
+function Geldigheid({ versie, inhoud, og }: { versie: ContractVersiePubliek; inhoud: GetekendContract; og: Partial<Opdrachtgever> }) {
+  return (
+    <View>
+      <Text style={{ fontWeight: 600, color: INKT, marginBottom: 6 }}>Ondertekening en geldigheid</Text>
+      <Text>
+        Het contract is op {datumLang(inhoud.getekend_at)} te {inhoud.getekend_plaats} ondertekend door {inhoud.getekend_naam} ({inhoud.getekend_functie}) namens{" "}
+        {og.naam || inhoud.bedrijf}, en namens React2u door {ONDERTEKENAAR.naam}, {ONDERTEKENAAR.functie.toLowerCase()}. Deze aangepaste tekst maakt vanaf{" "}
+        {datumLang(versie.vanaf)} zonder nadere ondertekening deel uit van dat contract ({bedingArtikel(inhoud.tekst)}). De handtekeningen en het
+        ondertekeningscertificaat staan in de getekende versie.
+      </Text>
+      <View style={[s.rij, { marginTop: 10, paddingVertical: 4 }]} wrap={false}>
+        <Text style={s.celLabel}>Kenmerk van deze tekst</Text>
+        <Text style={[s.celWaarde, { fontFamily: "Courier", fontSize: 7.5, flex: 1 }]}>{versie.hash}</Text>
+      </View>
+    </View>
   );
 }
 

@@ -20,14 +20,14 @@ import type { Taal } from "./taal";
 import { SAMENVATTING_LABELS, type CvSamenvatting } from "./cvSamenvatting";
 import type { ContactInfo } from "./content";
 import type { Certificate } from "./nav";
-import type { Vorm } from "./offertes";
+import { datumLang, type Vorm } from "./offertes";
 import type { Notulen } from "./overleg";
 import { merkVoorVorm } from "./offerteMerk";
 import { FONT, FONT_KOP, KLEUR, offerteCodeHtml, offerteGetekendHtml, offerteMailHtml, omhulsel, p, vak, type MailAfzender, type OfferteMail, eyebrow, knop, linkAlsTekst } from "./offerteMail";
 import { brochureMailHtml, type MailDienst } from "./brochureMail";
 import { doorgestuurdHtml, machtigingGetekendHtml, machtigingMailHtml, onboardingKlantHtml, onboardingMailHtml, overdrachtMailHtml, type MachtigingMail, type MailDocument, type OnboardingKlantMail } from "./onboardingMail";
 import { evaluatieIngevuldHtml, evaluatieMailHtml, type EvaluatieIngevuldMail, type EvaluatieMail } from "./evaluatieMail";
-import { contractChecklistHtml, contractCodeHtml, contractGetekendHtml, contractMailHtml, type ContractMail } from "./contractMail";
+import { contractChecklistHtml, contractCodeHtml, contractGetekendHtml, contractMailHtml, contractVersieHtml, type ContractMail, type ContractVersieMail } from "./contractMail";
 import { CHECKLIST_NAAM } from "./contractChecklist";
 import { CONTRACT_SOORT, soortVan, type ContractSoort } from "./contracten";
 
@@ -991,6 +991,13 @@ export async function sendContract(c: Omit<ContractMail, "basis"> & { to: string
   const naam = CONTRACT_SOORT[soortVan(c)].naam;
   const onderwerp = `${c.herinnering ? `Herinnering: ${naam.toLowerCase()}` : naam} ${c.nummer} voor ${c.bedrijf}`;
   return verstuur([to], onderwerp, html, c.afzender.email || undefined, bijlagen?.length ? bijlagen : undefined);
+}
+
+/** De aankondiging van een aangepaste contracttekst (0064, artikel 8.4), met de nieuwe tekst als pdf in de bijlage. */
+export async function sendContractVersie(v: Omit<ContractVersieMail, "basis"> & { to: string; pdf: Bijlage }): Promise<Verzonden> {
+  const { to, pdf, ...rest } = v;
+  const html = contractVersieHtml({ basis: siteBasis(), ...rest });
+  return verstuur([to], `Aangepaste tekst van je basiscontract ${v.nummer}, geldt vanaf ${datumLang(v.vanaf)}`, html, v.afzender.email || undefined, [pdf]);
 }
 
 /** De code waarmee wie tekent zijn e-mailadres bevestigt; vooraan in het onderwerp, net als bij offertes. */

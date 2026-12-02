@@ -180,7 +180,8 @@ export type ContractPubliek = Pick<
 export type ContractGebeurtenis = {
   id: number;
   contract_id: string;
-  soort: "aangemaakt" | "gewijzigd" | "verstuurd" | "herinnering" | "bekeken" | "code" | "getekend" | "ingetrokken" | "heropend" | "checklist";
+  /** `versie`: een aangepaste tekst aangekondigd of die aankondiging ingetrokken (0064). */
+  soort: "aangemaakt" | "gewijzigd" | "verstuurd" | "herinnering" | "bekeken" | "code" | "getekend" | "ingetrokken" | "heropend" | "checklist" | "versie";
   door: string | null;
   details: Record<string, string | number | boolean> | null;
   at: string;

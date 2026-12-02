@@ -1740,8 +1740,8 @@ organisatie in en tekent online met een code per mail.
   minste 30 dagen later, tenzij de wet eerder eist), en vanaf die datum geldt hij
   zonder nieuwe handtekening; tegen een aanpassing die niet uit de wet volgt kan de
   klant binnen 30 dagen bezwaar maken. Zo hoeft niet elk jaar opnieuw getekend te
-  worden; het mailen van de nieuwe tekst aan alle klanten is nog handwerk (geen
-  knop in het beheer). Contracten van vóór 8.4 (de novemberversie) hebben dit
+  worden; het aankondigen gaat vanuit het beheer (zie *Een aangepaste tekst
+  aankondigen* hieronder). Contracten van vóór 8.4 (de novemberversie) hebben dit
   beding niet; daar geldt een nieuwe tekst pas na instemming of aanzegging bij de
   verlenging. Elk contract krijgt bij het aanmaken een
   **kopie** (kolom `tekst`, met `tekst_versie`), zodat een verstuurd contract niet
@@ -1758,6 +1758,45 @@ organisatie in en tekent online met een code per mail.
   vóór 2 december 2026; wat er in december veranderde staat bij
   `CONTRACT_NOVEMBER_2026`. *Aanvullende afspraken* (`aanvullend`) worden het
   laatste artikel (9).
+- **Een aangepaste tekst aankondigen** (migratie
+  [0064](supabase/migrations/0064_contract_versies.sql); 0063 is in gebruik op de
+  branch bedrijfsartsencollectief). De knop *Tekst aankondigen* in het register
+  opent `/admin/contracten/versie`; het register toont er een balk bij zodra een
+  getekend basiscontract een oudere tekst mét het beding heeft. Op het paneel
+  staan die contracten (`aankondigbaar()` in
+  [`lib/contractVersies.ts`](src/lib/contractVersies.ts), puur en getest): kies
+  ze, de ingangsdatum (standaard vandaag plus 30 dagen; eerder alleen met het
+  vinkje *de wet schrijft een eerdere datum voor*) en de toelichting (voorgesteld
+  uit `wijzigingen()`, dat per bepaling ziet wat gewijzigd, nieuw of vervallen is,
+  plus `CONTRACT_TOELICHTING` per versie). *Aankondigen en mailen*
+  (`kondigVersieAan` in `contractActions.ts`) schrijft per contract een rij in
+  `contract_versies` (de volledige nieuwe tekst, `tekst_versie`, hash, `vanaf`,
+  toelichting, `wettelijk`, aan wie) en mailt de klant op het adres waarmee hij
+  tekende (`sendContractVersie`, opmaak `contractVersieHtml`) met de nieuwe tekst
+  als pdf (`versiePdfBijlage`: het contract op de getekende kop, zonder
+  handtekeningen en certificaat, met vooraan het kader *Aangepaste tekst* en
+  achterin *Ondertekening en geldigheid* met het kenmerk). Komt de mail niet weg,
+  dan trekt de actie de rij meteen weer in (`ingetrokken_door` "mail mislukt"):
+  er geldt niets wat de klant nooit kreeg. De getekende inhoud en hash blijven
+  onaangeroerd; `contract_versies` staat er los naast en `geldendeVersie()`
+  rekent op de datum uit wat geldt, zonder cron. De database bewaakt het
+  (trigger `contract_versie_bewaken`): alleen bij een getekend basiscontract
+  waarvan de getekende tekst het beding bevat (de zin "zonder nadere ondertekening
+  deel uit van deze overeenkomst", `WIJZIGINGSBEDING_KERN`), ten minste 30 dagen
+  termijn tenzij `wettelijk`, één actieve aankondiging per versie, rijen
+  onveranderlijk behalve intrekken, en intrekken alleen zolang `vanaf` in de
+  toekomst ligt. Intrekken (`trekVersieIn`) mailt de klant niet; dat doe je zelf,
+  met uitleg. De klant ziet op zijn contractpagina de band *Aangepaste tekst*
+  (`VersieBand` in `ContractPagina`, gevoed door `contract_versies_bekijken(p_token)`)
+  met de toelichting, de ingangsdatum, het kenmerk en de pdf
+  (`/contract/<token>/versie/<id>/pdf`); de contractkaart in het beheer heeft de
+  kaart *Tekst van het contract* (`components/admin/TekstVanHetContract.tsx`) en
+  de tijdlijn de gebeurtenis `versie`. Voorbeelden zonder te mailen:
+  `/admin/contractvoorbeeld/<id>/versie` (pdf) en `…/versie/mail`, met
+  `?vanaf=&toelichting=` voor een voorstel of `?v=<id>` voor een bestaande
+  aankondiging. Contracten van vóór 8.4 staan op het paneel onder *Zonder
+  wijzigingsbeding* met de uiterste aanzegdatum: daar geldt een nieuwe tekst pas
+  na instemming of een nieuw contract bij de verlenging.
 - **De partijen** ("De ondergetekenden") maakt de code, in de bewoording van het
   Word-bestand (`comparitieOpdrachtnemer()`/`comparitieOpdrachtgever()` in
   [`lib/contracten.ts`](src/lib/contracten.ts)). React2u komt uit Instellingen

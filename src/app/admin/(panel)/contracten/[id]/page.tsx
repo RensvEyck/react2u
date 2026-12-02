@@ -15,6 +15,8 @@ import {
 } from "@/lib/contracten";
 import { actieSleutel, CHECKLIST_KOP, CHECKLIST_NAAM, CHECKLIST_VRAGEN, checklistVoortgang, datumSleutel, heeftChecklist, type ChecklistStand } from "@/lib/contractChecklist";
 import { isVerouderd, resellerVergoeding, standaardVersie, versieVan, wijktAf } from "@/lib/contractTekst";
+import TekstVanHetContract from "@/components/admin/TekstVanHetContract";
+import type { ContractVersie } from "@/lib/contractVersies";
 import { apparaatUit, datumLang, datumOver, momentLang } from "@/lib/offertes";
 import {
   LuArrowLeft, LuEye, LuBan, LuTrash2, LuRotateCcw, LuLink, LuSend, LuBellRing, LuFilePlus, LuPencil, LuSignature, LuMailCheck,
@@ -33,7 +35,7 @@ import {
 
 const ICONEN: Record<ContractGebeurtenis["soort"], React.ComponentType<{ className?: string }>> = {
   aangemaakt: LuFilePlus, gewijzigd: LuPencil, verstuurd: LuSend, herinnering: LuBellRing, bekeken: LuEye, code: LuMailCheck,
-  getekend: LuSignature, ingetrokken: LuBan, heropend: LuRotateCcw, checklist: LuClipboardList,
+  getekend: LuSignature, ingetrokken: LuBan, heropend: LuRotateCcw, checklist: LuClipboardList, versie: LuHistory,
 };
 
 function zin(g: ContractGebeurtenis): string {
@@ -50,21 +52,27 @@ function zin(g: ContractGebeurtenis): string {
     case "ingetrokken": return `Ingetrokken${door}`;
     case "heropend": return `Heropend${door}`;
     case "checklist": return `${CHECKLIST_NAAM} ${d.opnieuw ? "bijgewerkt" : "ingevuld"}${door}`;
+    case "versie":
+      return d.ingetrokken
+        ? `Aankondiging van de tekst ${d.versie} ingetrokken${d.reden === "mail mislukt" ? ": de mail kwam niet weg" : door}`
+        : `Tekst ${d.versie} aangekondigd aan ${d.aan}${door}, geldt vanaf ${datumLang(String(d.vanaf))}${d.wettelijk ? " (wettelijk, korter dan dertig dagen)" : ""}`;
   }
 }
 
 export default async function ContractAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { sb } = await requirePerm("bellijst");
-  const [contractRes, tijdlijnRes, checklistRes, offertes, partners] = await Promise.all([
+  const [contractRes, tijdlijnRes, checklistRes, versieRes, offertes, partners] = await Promise.all([
     sb.from("contracten").select("*").eq("id", id).maybeSingle(),
     sb.from("contract_gebeurtenissen").select("*").eq("contract_id", id).order("at", { ascending: false }).limit(200),
     sb.from("contract_checklists").select("*").eq("contract_id", id).maybeSingle(),
+    sb.from("contract_versies").select("*").eq("contract_id", id).order("vanaf", { ascending: false }).order("aangekondigd_at", { ascending: false }),
     offerteKeuzes(sb),
     partnerKeuzes(sb),
   ]);
   if (!contractRes.data) notFound();
   const c = contractRes.data as Contract;
+  const versies = (versieRes.data as ContractVersie[] | null) || [];
   const checklist = (checklistRes.data as ChecklistStand | null) ?? null;
   const soort = soortVan(c);
   const reseller = soort === "reseller";
@@ -142,7 +150,10 @@ export default async function ContractAdmin({ params }: { params: Promise<{ id: 
       </div>
 
       {getekend ? (
-        <Getekend c={c} />
+        <>
+          <Getekend c={c} />
+          {!reseller && <TekstVanHetContract c={c} versies={versies} />}
+        </>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="acard p-6">
@@ -390,3 +401,4 @@ function Getekend({ c }: { c: Contract }) {
     </div>
   );
 }
+

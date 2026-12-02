@@ -12,6 +12,7 @@ import {
 } from "@/lib/contracten";
 import { CHECKLIST_NAAM, CHECKLIST_TITEL, CHECKLIST_UITLEG, CHECKLIST_VRAGEN, checklistVoortgang, heeftChecklist, onderdeelBeantwoord, type ChecklistStand } from "@/lib/contractChecklist";
 import type { ContractStructuur } from "@/lib/contractTekst";
+import { BEZWAAR_TERMIJN, bedingArtikel, geldendeVersie, versieStand, type ContractVersiePubliek } from "@/lib/contractVersies";
 import type { ContactInfo } from "@/lib/content";
 import { DOCUMENTEN } from "@/lib/documenten";
 import { inlineDelen } from "@/lib/mdInline";
@@ -236,7 +237,7 @@ function useVandaag() {
 /* ---------- de pagina ---------- */
 
 export default function ContractPagina({
-  contract, token, modus, contact, vers = false, checklist = null,
+  contract, token, modus, contact, vers = false, checklist = null, versies = [],
 }: {
   contract: ContractPubliek;
   token?: string;
@@ -246,13 +247,15 @@ export default function ContractPagina({
   vers?: boolean;
   /** De Checklist arbeidsomstandigheden (0042): wat de klant al invulde, of null. */
   checklist?: ChecklistStand | null;
+  /** Aangekondigde teksten op grond van het wijzigingsbeding (0064), zonder de ingetrokken. */
+  versies?: ContractVersiePubliek[];
 }) {
   const huis: Huis = { contact };
   return (
     <div className={`hv ${outfit.variable} contract-doc min-h-screen bg-white`}>
       <style>{PAGINA_CSS}</style>
       {contract.status === "getekend" && contract.getekend_inhoud ? (
-        <Getekend contract={contract} token={token} modus={modus} vers={vers} huis={huis} checklist={checklist} />
+        <Getekend contract={contract} token={token} modus={modus} vers={vers} huis={huis} checklist={checklist} versies={versies} />
       ) : (
         <Ondertekenen contract={contract} token={token} modus={modus} huis={huis} checklist={checklist} />
       )}
@@ -267,6 +270,76 @@ export function checklistLinks(contract: Pick<ContractPubliek, "id">, token?: st
 }
 
 /* ---------- de checklist arbeidsomstandigheden (0042) ---------- */
+
+/** De links naar de pdf van een aangekondigde tekst: via het token voor de klant, via het beheer in het voorbeeld. */
+export function versieLinks(contract: Pick<ContractPubliek, "id">, versieId: string, token?: string) {
+  const pdf = token ? `/contract/${token}/versie/${versieId}/pdf` : `/admin/contractvoorbeeld/${contract.id}/versie?v=${versieId}`;
+  return { pdf, download: token ? `${pdf}?download=1` : `${pdf}&download=1` };
+}
+
+/**
+ * De band "Aangepaste tekst" (0064): welke tekst sinds of vanaf wanneer geldt op
+ * grond van het wijzigingsbeding, met de toelichting uit de aankondigingsmail
+ * en de pdf per versie. Alleen bij een getekend basiscontract met zo'n beding.
+ */
+function VersieBand({ contract, versies, token, getekendeTekst }: { contract: ContractPubliek; versies: ContractVersiePubliek[]; token?: string; getekendeTekst: string }) {
+  const geldend = geldendeVersie(versies);
+  const beding = bedingArtikel(getekendeTekst);
+  // Nieuwste bovenaan: eerst wat komt, dan wat geldt, dan wat al is vervangen.
+  const lijst = [...versies].sort((a, b) => (a.vanaf < b.vanaf ? 1 : a.vanaf > b.vanaf ? -1 : 0));
+  const eerste = lijst[0];
+  const titel = geldend
+    ? `Sinds ${datumLang(geldend.vanaf)} geldt een aangepaste tekst`
+    : `Vanaf ${datumLang(eerste.vanaf)} geldt een aangepaste tekst`;
+  return (
+    <section id="versie" aria-label="Aangepaste tekst" className="scroll-mt-[96px]" style={{ background: SOFT }}>
+      <div className={`${BREED} flex flex-col gap-10 py-16 md:gap-14 md:py-[112px]`}>
+        <SectieKop
+          eyebrow="Aangepaste tekst"
+          titel={titel}
+          tekst={`Volgens ${beding} van het contract past React2u de tekst aan als wet- en regelgeving of de certificatieregeling dat vragen. Je krijgt de nieuwe tekst dan per mail, met uitleg en de ingangsdatum. De tekst maakt vanaf die datum zonder nadere ondertekening deel uit van het contract; de getekende versie hieronder blijft zoals hij is.`}
+        />
+        <ol className="m-0 flex list-none flex-col gap-5 p-0">
+          {lijst.map((v) => {
+            const stand = versieStand(v, versies);
+            const links = versieLinks(contract, v.id, token);
+            const geldt = stand === "geldt";
+            const alineas = (v.toelichting || "").split(/\n{2,}/).map((t) => t.trim()).filter(Boolean);
+            return (
+              <li key={v.id} className="rounded-[28px] border bg-white p-6 md:p-10" style={{ borderColor: LINE, opacity: stand === "vervangen" ? 0.72 : 1 }}>
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Label>Versie {v.tekst_versie}</Label>
+                      <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[13.5px] font-bold" style={geldt ? { background: "#E3F6ED", color: "#0A7A4B" } : stand === "komt" ? { background: LAV, color: NAVY } : { background: "#F1F0F7", color: MUTE }}>
+                        {geldt && <Vink size={13} dik={3} />}
+                        {geldt ? `Geldt sinds ${datumLang(v.vanaf)}` : stand === "komt" ? `Geldt vanaf ${datumLang(v.vanaf)}` : `Gold van ${datumLang(v.vanaf)} tot de volgende versie`}
+                      </span>
+                    </div>
+                    <p className={`${kop} m-0 mt-3 text-[24px] leading-[1.2] tracking-[-0.4px] md:text-[28px]`} style={{ color: NAVY }}>Wat er verandert</p>
+                    <div className="mt-3 flex flex-col gap-3 text-[16px] leading-[1.7]" style={{ color: BODY }}>
+                      {alineas.length > 0 ? alineas.map((t, i) => <p key={i} className="m-0">{t}</p>) : <p className="m-0">Een aangepaste tekst van het basiscontract, aangekondigd per e-mail.</p>}
+                    </div>
+                    <div className="geen-print mt-7 flex flex-wrap gap-3">
+                      <a href={links.download} className={knop.roze}><Icoon d={DOWNLOAD} size={15} /> Download de aangepaste tekst</a>
+                      <a href={links.pdf} target="_blank" rel="noopener" className={knop.rand}>Bekijk de pdf<Pijl /></a>
+                    </div>
+                  </div>
+                  <dl className="m-0 grid gap-4 rounded-[20px] p-5 text-[15px]" style={{ background: SOFT }}>
+                    <div><dt className="text-[13px]" style={{ color: MUTE }}>Aangekondigd per e-mail</dt><dd className="m-0 font-bold" style={{ color: NAVY }}>{datumLang(v.aangekondigd_at)}</dd></div>
+                    <div><dt className="text-[13px]" style={{ color: MUTE }}>Geldt vanaf</dt><dd className="m-0 font-bold" style={{ color: NAVY }}>{datumLang(v.vanaf)}</dd></div>
+                    <div><dt className="text-[13px]" style={{ color: MUTE }}>Vragen of bezwaar</dt><dd className="m-0 leading-[1.55]" style={{ color: BODY }}>Binnen {BEZWAAR_TERMIJN} dagen na de mail, bij je contactpersoon bij React2u.</dd></div>
+                    <div><dt className="text-[13px]" style={{ color: MUTE }}>Kenmerk van de tekst</dt><dd className="m-0 break-all font-mono text-[12px] leading-[1.5]" style={{ color: MUTE }}>{v.hash}</dd></div>
+                  </dl>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}
 
 /**
  * De band "Bij dit contract": wat de checklist is, de acht onderdelen in het
@@ -1198,8 +1271,9 @@ function Feest() {
   );
 }
 
-function Getekend({ contract, token, modus, vers, huis, checklist }: { contract: ContractPubliek; token?: string; modus: Modus; vers: boolean; huis: Huis; checklist: ChecklistStand | null }) {
+function Getekend({ contract, token, modus, vers, huis, checklist, versies }: { contract: ContractPubliek; token?: string; modus: Modus; vers: boolean; huis: Huis; checklist: ChecklistStand | null; versies: ContractVersiePubliek[] }) {
   const inhoud = contract.getekend_inhoud!;
+  const geldend = geldendeVersie(versies);
   const metChecklist = heeftChecklist(inhoud);
   const og = inhoud.opdrachtgever || {};
   const soort = soortVan(inhoud);
@@ -1213,7 +1287,11 @@ function Getekend({ contract, token, modus, vers, huis, checklist }: { contract:
     <>
       <Kopbalk
         contract={contract}
-        onderdelen={metChecklist ? [{ id: "checklist", label: "Checklist" }, { id: "contract", label: "Het contract" }] : []}
+        onderdelen={[
+          ...(versies.length > 0 ? [{ id: "versie", label: "Aangepaste tekst" }] : []),
+          ...(metChecklist ? [{ id: "checklist", label: "Checklist" }] : []),
+          ...(versies.length > 0 || metChecklist ? [{ id: "contract", label: "Het contract" }] : []),
+        ]}
         actie={<a href={`${pdf}?download=1`} className={`${knop.rand} !h-[48px] md:!h-[52px]`}><Icoon d={DOWNLOAD} size={15} /> Pdf</a>}
       />
       <Melding modus={modus} soort={soortVan(contract)} />
@@ -1297,9 +1375,20 @@ function Getekend({ contract, token, modus, vers, huis, checklist }: { contract:
           </div>
         </section>
 
+        {versies.length > 0 && <VersieBand contract={contract} versies={versies} token={token} getekendeTekst={inhoud.tekst} />}
+
         {metChecklist && <ChecklistBand contract={contract} stand={checklist} token={token} />}
 
-        <Tekst soort={soort} s={s} partijen={partijen} eyebrow={reseller ? "De overeenkomst" : "Het contract"} titel="Wat we hebben afgesproken" tekst="De tekst zoals hij is getekend, met beide partijen in de kop." />
+        <Tekst
+          soort={soort}
+          s={s}
+          partijen={partijen}
+          eyebrow={reseller ? "De overeenkomst" : "Het contract"}
+          titel="Wat we hebben afgesproken"
+          tekst={geldend
+            ? `De tekst zoals hij is getekend, met beide partijen in de kop. Sinds ${datumLang(geldend.vanaf)} geldt daarnaast de aangepaste tekst van versie ${geldend.tekst_versie}; die staat hierboven als pdf.`
+            : "De tekst zoals hij is getekend, met beide partijen in de kop."}
+        />
       </main>
       <Voet contract={contract} huis={huis} pdf={pdf} />
     </>
