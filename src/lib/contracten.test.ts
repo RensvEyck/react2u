@@ -34,6 +34,7 @@ describe("de standaardtekst", () => {
     const art5 = s.artikelen[4].bepalingen.map((b) => b.nr);
     expect(art5).toEqual(["5.1", "5.2", "5.3", "5.3.1", "5.3.2", "5.3.3", "5.3.4", "5.3.5", "5.3.6", "5.3.7", "5.4", "5.4.1", "5.4.2"]);
     expect(s.artikelen[4].bepalingen.find((b) => b.nr === "5.3.1")?.diepte).toBe(2);
+    expect(s.artikelen[7].bepalingen.map((b) => b.nr)).toEqual(["8.1", "8.2", "8.3", "8.4"]);
   });
 
   it("houdt de alinea's en de opsomming bij hun bepaling (de waarborgen van de onafhankelijkheid in 5.1)", () => {
@@ -57,7 +58,10 @@ describe("de standaardtekst", () => {
     );
     expect(CONTRACT_NOVEMBER_2026).not.toContain("artikel 14, eerste lid");
     expect(CONTRACT_STANDAARD).toContain("7.4. Facturen van Opdrachtnemer worden digitaal verzonden en dienen binnen 30 dagen na factuurdatum te zijn betaald, tenzij anders is afgesproken of op de factuur staat vermeld.");
-    expect(CONTRACT_STANDAARD).toContain("voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant.");
+    expect(CONTRACT_STANDAARD).toContain("voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant;");
+    expect(CONTRACT_STANDAARD).toContain("8.4. Opdrachtnemer mag de tekst van deze overeenkomst en de daarvan deel uitmakende bijlagen aanpassen voor zover dat nodig is om te blijven voldoen aan gewijzigde wet- en regelgeving");
+    expect(CONTRACT_STANDAARD).toContain("Vanaf die datum maakt de aangepaste tekst zonder nadere ondertekening deel uit van deze overeenkomst.");
+    expect(CONTRACT_NOVEMBER_2026).not.toContain("8.4.");
     expect(CONTRACT_STANDAARD).not.toContain("1 juli 2017");
     expect(CONTRACT_STANDAARD).not.toContain("DATUM");
     // De vorige versie staat nog onder de contracten van vóór 2 december 2026.

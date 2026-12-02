@@ -139,7 +139,9 @@ De onafhankelijke oordeelsvorming en advisering van de bedrijfsarts is voldoende
 
 8.2. Op het geheel of gedeeltelijke geautomatiseerd verwerken van persoonsgegevens, alsmede op de niet geautomatiseerde verwerking van persoonsgegevens die in een bestand zijn opgenomen of die bestemd zijn om daarin te worden opgenomen, is ons privacyreglement van toepassing. Dit reglement treft u hierbij aan en is tevens beschikbaar op onze website (www.react2u.nl);
 
-8.3. Op deze Overeenkomst is Nederlands recht van toepassing. Alle geschillen voortvloeiende uit of verband houdende met deze overeenkomst en haar uitvoering zullen worden voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant.`;
+8.3. Op deze Overeenkomst is Nederlands recht van toepassing. Alle geschillen voortvloeiende uit of verband houdende met deze overeenkomst en haar uitvoering zullen worden voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant;
+
+8.4. Opdrachtnemer mag de tekst van deze overeenkomst en de daarvan deel uitmakende bijlagen aanpassen voor zover dat nodig is om te blijven voldoen aan gewijzigde wet- en regelgeving (waaronder de Arbeidsomstandighedenwet, het Arbeidsomstandighedenbesluit en de Algemene verordening gegevensbescherming) of aan de eisen van de certificatieregeling arbodiensten, en om de tekst te verduidelijken zonder de strekking ervan te wijzigen. Opdrachtnemer stuurt Opdrachtgever de aangepaste tekst per e-mail, met een toelichting op de wijzigingen en de datum waarop deze ingaan. Die datum ligt ten minste 30 dagen na verzending, tenzij de wet- of regelgeving een eerdere datum voorschrijft. Vanaf die datum maakt de aangepaste tekst zonder nadere ondertekening deel uit van deze overeenkomst. Maakt Opdrachtgever binnen 30 dagen na verzending schriftelijk bezwaar tegen een aanpassing die niet rechtstreeks uit wet- en regelgeving voortvloeit, dan blijft voor die aanpassing de bestaande tekst gelden en treden partijen in overleg. Andere wijzigingen van deze overeenkomst komen alleen schriftelijk en met instemming van beide partijen tot stand.`;
 
 /*
  * De vorige standaardtekst, uit het Word-bestand "Basiscontract arbodienst
