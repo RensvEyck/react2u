@@ -1349,8 +1349,9 @@ partnerscherm wacht met een melding.
 React2u als gecertificeerde ruggengraat voor zelfstandige bedrijfsartsen
 (december 2026, [ADR 0006](docs/adr/0006-bedrijfsartsencollectief.md); het pilotplan
 staat in [docs/pilot-bedrijfsartsencollectief.md](docs/pilot-bedrijfsartsencollectief.md)).
-Twee pagina's, als concept gebouwd en via `MIGRATIE_RESERVE` ook in productie te
-zien tot migratie [0063](supabase/migrations/0063_bedrijfsartsencollectief.sql) draait:
+Twee pagina's, **live sinds 2 december 2026** (PR #125; migratie
+[0063](supabase/migrations/0063_bedrijfsartsencollectief.sql) op productie, daarna de
+reservelijst leeg):
 
 - **/snel-een-bedrijfsarts**, voor werkgevers: de belofte *binnen vijf werkdagen bij
   de bedrijfsarts*, met een meter die de gemeten wachttijd naast de belofte zet, de

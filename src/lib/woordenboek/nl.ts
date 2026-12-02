@@ -58,6 +58,8 @@ export const nl = {
     overOns: [
       { label: "Over React2u", slug: "over-react2u" },
       { label: "Werken bij", slug: "vacatures" },
+      // Aansluiten als zelfstandig bedrijfsarts (lib/collectief.ts); alleen in het Nederlands.
+      { label: "Voor bedrijfsartsen", slug: "zelfstandig-bedrijfsarts" },
       { label: "Certificeringen", slug: "certificeringen" },
       { label: "Kennisbank", slug: "kennis" },
     ],
