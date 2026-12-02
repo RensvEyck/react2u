@@ -140,11 +140,12 @@ export const reserveActief = false;
  * op een 404 uitkomen. De tweede reeks (de kennisbank, migratie 0061) stond
  * er om dezelfde reden, van de merge van PR #117 tot 0061 op productie draaide
  * (25 november 2026): /blog/loonsanctie-uwv gaat met een 301 naar /loonsanctie.
- * De twee pagina's van het bedrijfsartsencollectief (lib/collectief.ts) staan
- * hier van de merge tot migratie 0063 op productie draait: het menu (Over ons),
- * de footer en de kaart op /vacatures linken ernaar vanaf de eerste deploy.
+ * De twee pagina's van het bedrijfsartsencollectief (lib/collectief.ts) stonden
+ * hier van de merge van PR #125 tot migratie 0063 op productie draaide
+ * (2 december 2026): het menu (Over ons), de footer en de kaart op /vacatures
+ * linkten er vanaf de eerste deploy naar. Nu leeg; alles komt uit de database.
  */
-export const MIGRATIE_RESERVE: string[] = ["snel-een-bedrijfsarts", "zelfstandig-bedrijfsarts"];
+export const MIGRATIE_RESERVE: string[] = [];
 
 /** Het concept als reserve voor een pagina die niet gepubliceerd is; null zolang de reserve voor die pagina uit staat. */
 export function reserveConcept(slug: string): Concept | null {
