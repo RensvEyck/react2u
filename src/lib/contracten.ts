@@ -10,7 +10,7 @@
  * de pdf en in de mails.
  */
 import {
-  CONTRACT_SLOT, CONTRACT_TITEL, RESELLER_SLOT, RESELLER_TITEL, contractStructuur, metAanvullend, resellerVergoeding, standaardTekst, standaardVersie,
+  CONTRACT_EERDER, CONTRACT_SLOT, CONTRACT_TITEL, RESELLER_SLOT, RESELLER_TITEL, contractStructuur, metAanvullend, resellerVergoeding, standaardTekst, standaardVersie,
   vulContractIn, wijktAf, type ContractSoort, type ContractStructuur,
 } from "./contractTekst";
 import { datumLang, OFFERTE_EMAIL, type Bevestiging, type CertificaatGegevens } from "./offertes";
@@ -59,6 +59,15 @@ export const CONTRACT_SOORT: Record<ContractSoort, {
 
 /** De statutaire naam van React2u, zoals in de kop van de resellerovereenkomst. */
 export const REACT2U_STATUTAIR = "React2u II B.V.";
+
+/**
+ * Sinds versie december 2026 van het basiscontract (het Word-bestand van
+ * 2 december 2026) noemt de kop de statutaire naam, "React2u II B.V., handelend
+ * onder de naam React2u", en staat "React2u II B.V." boven de handtekening. Een
+ * contract met een eerdere standaardtekst houdt de kop waarmee het is verstuurd
+ * of getekend; een aangepaste tekst (zonder versie) krijgt de nieuwe kop.
+ */
+export const statutairInKop = (versie: string | null | undefined): boolean => !CONTRACT_EERDER.some((v) => v.versie === versie);
 
 /** React2u zoals in de kop van het contract; bij het opslaan uit Instellingen gezet (contractActions). */
 export type Opdrachtnemer = {
@@ -310,8 +319,11 @@ const OPEN = "[ ]";
 const adresRegel = (o: { adres?: string; postcode?: string; plaats?: string }) =>
   [o.adres, [o.postcode, o.plaats].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
-export function comparitieOpdrachtnemer(o: Partial<Opdrachtnemer>): string {
-  return `${o.naam || "React2u"}, gevestigd en kantoorhoudend te ${o.plaats || OPEN} aan de ${adresRegel(o) || OPEN}, ingeschreven in het handelsregister onder KvK-nummer ${o.kvk || OPEN}, te dezer zake rechtsgeldig vertegenwoordigd door ${o.vertegenwoordiger || OPEN} in de hoedanigheid van ${o.functie || OPEN}, hierna te noemen “Opdrachtnemer”;`;
+export function comparitieOpdrachtnemer(o: Partial<Opdrachtnemer>, versie?: string | null): string {
+  const wie = statutairInKop(versie)
+    ? `${o.statutair || REACT2U_STATUTAIR}, handelend onder de naam ${o.naam || "React2u"}, gevestigd en kantoorhoudende`
+    : `${o.naam || "React2u"}, gevestigd en kantoorhoudend`;
+  return `${wie} te ${o.plaats || OPEN} aan de ${adresRegel(o) || OPEN}, ingeschreven in het handelsregister onder KvK-nummer ${o.kvk || OPEN}, te dezer zake rechtsgeldig vertegenwoordigd door ${o.vertegenwoordiger || OPEN} in de hoedanigheid van ${o.functie || OPEN}, hierna te noemen “Opdrachtnemer”;`;
 }
 
 export function comparitieOpdrachtgever(o: Partial<Opdrachtgever>, ondertekenaar: { naam?: string | null; functie?: string | null }): string {
@@ -331,21 +343,27 @@ export function comparitieReseller(o: Partial<Opdrachtgever>, ondertekenaar: { n
   return `${o.naam || OPEN}, gevestigd aan ${o.adres || OPEN}, ${pp || OPEN}, ingeschreven bij de Kamer van Koophandel onder nummer ${o.kvk || OPEN}, rechtsgeldig vertegenwoordigd door ${ondertekenaar.naam?.trim() || OPEN}, e-mail ${o.email || OPEN}, telefoon ${o.telefoon || OPEN}, hierna: Reseller;`;
 }
 
-/** Beide partijen zoals in de kop van het contract, React2u eerst. */
+/** Beide partijen zoals in de kop van het contract, React2u eerst; `versie` is de tekst_versie van het contract (statutairInKop()). */
 export function comparities(
   soort: ContractSoort,
   on: Partial<Opdrachtnemer>,
   og: Partial<Opdrachtgever>,
   ondertekenaar: { naam?: string | null; functie?: string | null },
+  versie?: string | null,
 ): [string, string] {
   return soort === "reseller"
     ? [comparitieReact2u(on), comparitieReseller(og, ondertekenaar)]
-    : [comparitieOpdrachtnemer(on), comparitieOpdrachtgever(og, ondertekenaar)];
+    : [comparitieOpdrachtnemer(on, versie), comparitieOpdrachtgever(og, ondertekenaar)];
 }
 
-/** React2u bij de handtekening: "React2u", of zoals in het Word-bestand van de reseller "React2u II B.V. h.o.d.n. React2u". */
-export function react2uPartij(soort: ContractSoort, on: Partial<Opdrachtnemer>): string {
-  return soort === "reseller" ? `${on.statutair || REACT2U_STATUTAIR} h.o.d.n. ${on.naam || "React2u"}` : on.naam || "React2u";
+/**
+ * React2u bij de handtekening: "React2u II B.V." (basiscontract sinds december
+ * 2026; eerder "React2u"), of zoals in het Word-bestand van de reseller
+ * "React2u II B.V. h.o.d.n. React2u".
+ */
+export function react2uPartij(soort: ContractSoort, on: Partial<Opdrachtnemer>, versie?: string | null): string {
+  if (soort === "reseller") return `${on.statutair || REACT2U_STATUTAIR} h.o.d.n. ${on.naam || "React2u"}`;
+  return statutairInKop(versie) ? on.statutair || REACT2U_STATUTAIR : on.naam || "React2u";
 }
 
 /* ---------- looptijd ---------- */

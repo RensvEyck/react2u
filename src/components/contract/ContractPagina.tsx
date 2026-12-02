@@ -656,8 +656,21 @@ function Tekst({ soort, s, partijen, titel, eyebrow, tekst, metOndertekenen = fa
   );
 }
 
-/** Een alinea van een bepaling; "a. eerste Contractjaar ..." (3.1 van de resellerovereenkomst) als ingesprongen onderdeel. */
+/**
+ * Een alinea van een bepaling; "a. eerste Contractjaar ..." (3.1 van de
+ * resellerovereenkomst) als ingesprongen onderdeel, "- Er vindt overleg plaats ..."
+ * (de waarborgen in 5.1 van het basiscontract) als punt van een opsomming.
+ */
 function Alinea({ tekst }: { tekst: string }) {
+  const punt = tekst.match(/^[-•]\s+(.+)$/);
+  if (punt) {
+    return (
+      <span className="grid grid-cols-[26px_minmax(0,1fr)]">
+        <span aria-hidden className="mt-[11px] ml-[7px] h-[6px] w-[6px] rounded-full" style={{ background: NAVY }} />
+        <span><Inline tekst={punt[1]} /></span>
+      </span>
+    );
+  }
   const m = tekst.match(/^([a-z])\.\s+(.+)$/);
   if (!m) return <span><Inline tekst={tekst} /></span>;
   return (
@@ -717,7 +730,7 @@ function Ondertekenen({ contract, token, modus, huis, checklist }: { contract: C
   const bijTekenen = useInBeeld("ondertekenen");
 
   const s = useMemo(() => contractInhoud({ ...contract, opdrachtgever: normaliseerOpdrachtgever(og) }), [contract, og]);
-  const partijen = comparities(soort, contract.opdrachtnemer, normaliseerOpdrachtgever(og), { naam, functie });
+  const partijen = comparities(soort, contract.opdrachtnemer, normaliseerOpdrachtgever(og), { naam, functie }, contract.tekst_versie);
   const onderdelen = [
     { id: "contract", label: reseller ? "De overeenkomst" : "Het contract" },
     ...(metChecklist ? [{ id: "checklist", label: "Checklist" }] : []),
@@ -961,7 +974,7 @@ function Formulier({
           <div>
             <Label>{sd.rollen[0]}</Label>
             <p className="m-0 mt-2 text-[14px]" style={{ color: MUTE }}>Te {plaatsUit(opdrachtnemer)}, {datumLang(contract.verstuurd_at || contract.created_at)}</p>
-            <p className={`${kop} m-0 text-[20px]`} style={{ color: NAVY }}>{react2uPartij(soort, opdrachtnemer)}</p>
+            <p className={`${kop} m-0 text-[20px]`} style={{ color: NAVY }}>{react2uPartij(soort, opdrachtnemer, contract.tekst_versie)}</p>
             <div className="mt-3 flex h-[44px] items-center">
               <span className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-bold" style={{ background: LAV, color: NAVY }}>
                 <Vink size={12} /> Getekend door React2u
@@ -1064,7 +1077,7 @@ function Formulier({
           <div className="mt-5 rounded-[16px] border-l-[3px] bg-white px-4 py-3.5 md:px-5" style={{ borderColor: PINK }} aria-live="polite">
             <Label>Zo staat het in {reseller ? "de overeenkomst" : "het contract"}</Label>
             <p className="m-0 mt-1.5 text-[15px] leading-[1.65]" style={{ color: BODY }}>
-              <MetOpenPlekken tekst={comparities(soort, opdrachtnemer, normaliseerOpdrachtgever(og), { naam, functie })[1]} />
+              <MetOpenPlekken tekst={comparities(soort, opdrachtnemer, normaliseerOpdrachtgever(og), { naam, functie }, contract.tekst_versie)[1]} />
             </p>
           </div>
         </fieldset>
@@ -1195,7 +1208,7 @@ function Getekend({ contract, token, modus, vers, huis, checklist }: { contract:
   const pdf = token ? `/contract/${token}/pdf` : `/admin/contractvoorbeeld/${contract.id}/pdf`;
   const s = contractInhoud(inhoud);
   const nu = !reseller && inhoud.einddatum ? looptijdNu(inhoud.ingangsdatum, inhoud.einddatum) : null;
-  const partijen = comparities(soort, inhoud.opdrachtnemer, og, { naam: inhoud.getekend_naam, functie: inhoud.getekend_functie });
+  const partijen = comparities(soort, inhoud.opdrachtnemer, og, { naam: inhoud.getekend_naam, functie: inhoud.getekend_functie }, inhoud.tekst_versie);
   return (
     <>
       <Kopbalk
@@ -1263,7 +1276,7 @@ function Getekend({ contract, token, modus, vers, huis, checklist }: { contract:
               <Handtekeningvak
                 rol={sd.rollen[0]}
                 plaats={`Te ${plaatsUit(inhoud.opdrachtnemer)}, ${datumLang(inhoud.verstuurd_at || inhoud.getekend_at)}`}
-                partij={react2uPartij(soort, inhoud.opdrachtnemer)}
+                partij={react2uPartij(soort, inhoud.opdrachtnemer, inhoud.tekst_versie)}
                 beeld={ONDERTEKENAAR.handtekening}
                 wie={`${ONDERTEKENAAR.naam}, ${ONDERTEKENAAR.functie}`}
               />

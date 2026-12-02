@@ -1721,26 +1721,39 @@ stuurt een link; de klant leest het contract, vult de gegevens van zijn
 organisatie in en tekent online met een code per mail.
 
 - **De tekst** staat in [`lib/contractTekst.ts`](src/lib/contractTekst.ts),
-  letterlijk uit het Word-bestand "Basiscontract arbodienst React2u LEEG nieuw"
-  (overwegingen A tot en met F, artikelen 1 tot en met 8), in een eigen
-  mini-opmaak (`## 1. Titel`, `1.1. bepaling`, `A. overweging`, `**vet**`) met de
+  letterlijk uit het Word-bestand "Basiscontract_React2u_definitief_20261202" van
+  2 december 2026 (`CONTRACT_VERSIE` "december 2026"; overwegingen A tot en met F,
+  artikelen 1 tot en met 8), in een eigen mini-opmaak (`## 1. Titel`,
+  `1.1. bepaling`, `A. overweging`, `- punt van een opsomming`, `**vet**`) met de
   invulvelden `{ingangsdatum}`, `{einddatum}` en `{offerte}`. Alleen de opmaak is
   nieuw (titels van bepalingen vet). Elk contract krijgt bij het aanmaken een
   **kopie** (kolom `tekst`, met `tekst_versie`), zodat een verstuurd contract niet
   verandert als de standaard wijzigt en de database bij het tekenen precies kan
   vastleggen wat er getekend is. Per contract aan te passen in het beheer; een
   afwijking staat er als "Aangepaste tekst" bij, en "In het kort" laat dan alleen
-  de looptijd zien. Wijzig je de standaard, verhoog dan `CONTRACT_VERSIE`.
-  *Aanvullende afspraken* (`aanvullend`) worden het laatste artikel (9).
+  de looptijd zien. **Wijzig je de standaard**, geef hem dan een nieuwe
+  `CONTRACT_VERSIE` en zet de vorige tekst in `CONTRACT_EERDER`: `versieVan()`
+  herkent een contract met die eerdere tekst dan nog als standaard ("versie
+  november 2026", niet "aangepast"), het beheer toont er *Tekst van november 2026*
+  bij met een knop *Bijwerken naar versie …*, en de tekst van een al verstuurd
+  contract verandert alleen als iemand dat doet. De eerste versie (november 2026,
+  uit "Basiscontract arbodienst React2u LEEG nieuw") staat onder de contracten van
+  vóór 2 december 2026; wat er in december veranderde staat bij
+  `CONTRACT_NOVEMBER_2026`. *Aanvullende afspraken* (`aanvullend`) worden het
+  laatste artikel (9).
 - **De partijen** ("De ondergetekenden") maakt de code, in de bewoording van het
   Word-bestand (`comparitieOpdrachtnemer()`/`comparitieOpdrachtgever()` in
   [`lib/contracten.ts`](src/lib/contracten.ts)). React2u komt uit Instellingen
-  (adres, KvK; `opdrachtnemer`, bij opslaan en versturen ververst) en wordt
-  vertegenwoordigd door de bestuurder, net als bij offertes
-  (`ONDERTEKENAAR.formeel`: "de heer R. van Eyck", functie bestuurder). Het
-  Word-bestand noemde "Eigenaar", KvK 866991906 (dat is het btw-nummer) en
-  postcode 5632 NB, en zette "S. Linders/C. Faro" onder de handtekening; het
-  contract volgt Instellingen en de handtekening van de offerte. De klant
+  (adres, KvK; `opdrachtnemer`, bij opslaan en versturen ververst) en heet sinds
+  versie december 2026 in de kop "React2u II B.V., handelend onder de naam
+  React2u", met "React2u II B.V." boven de handtekening (`statutairInKop()`: een
+  contract met de tekst van november 2026 houdt "React2u", de kop waarmee het is
+  verstuurd of getekend). Vertegenwoordigd door de bestuurder, net als bij
+  offertes (`ONDERTEKENAAR.formeel`: "de heer R. van Eyck", functie bestuurder).
+  Het eerste Word-bestand noemde "Eigenaar", KvK 866991906 (dat is het btw-nummer)
+  en postcode 5632 NB; dat van december 2026 heeft KvK 95076824 en 5611 NB, maar
+  zet nog steeds "S. Linders/ C. Faro" onder de handtekening; het contract volgt
+  Instellingen en de handtekening van de offerte. De klant
   (`opdrachtgever`: statutaire naam, adres, postcode, plaats, KvK van 8 cijfers)
   kan sales vooraf invullen; de klant bevestigt of vult aan bij het tekenen, met
   zijn naam en (verplichte) functie als vertegenwoordiger en de plaats van

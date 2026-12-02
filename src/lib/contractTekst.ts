@@ -1,6 +1,6 @@
 /*
  * De tekst van het Basiscontract Arbodienstverlening (migratie 0031), uit het
- * Word-bestand "Basiscontract arbodienst React2u LEEG nieuw" van november 2026.
+ * Word-bestand "Basiscontract_React2u_definitief_20261202" van 2 december 2026.
  * De inhoud is letterlijk overgenomen; alleen de opmaak is die van de site.
  *
  * De kop met de partijen ("De ondergetekenden") staat hier niet: die maakt de
@@ -12,20 +12,150 @@
  *   A. tekst            een overweging
  *   ## 1. Titel         een artikel
  *   1.1. tekst          een bepaling; 3.1.1. is een bepaling binnen 3.1
+ *   - tekst             een punt van een opsomming in de bepaling erboven (5.1)
  *   andere regel        een volgende alinea van de bepaling of overweging erboven
  *   **vet**, [link](…)  binnen een regel (lib/mdInline.ts)
  * Invulvelden: {ingangsdatum}, {einddatum} en {offerte} (contractVelden()).
  *
  * Elk contract krijgt bij het aanmaken een kopie van deze tekst (kolom
  * `tekst`): een latere wijziging hier verandert een verstuurd contract niet.
- * Pas de versie aan als je de tekst wijzigt.
+ * Wijzig je de tekst, geef hem dan een nieuwe versie en zet de vorige tekst in
+ * CONTRACT_EERDER. Zo blijft een contract met die tekst "standaardtekst, versie
+ * ..." in plaats van "aangepaste tekst", houdt het zijn samenvatting ("In het
+ * kort") en de kop van zijn versie (lib/contracten.ts, statutairInKop()), en
+ * kan het beheer het bijwerken naar de nieuwe versie.
  */
 
-export const CONTRACT_VERSIE = "november 2026";
+export const CONTRACT_VERSIE = "december 2026";
 
 export const CONTRACT_TITEL = "Basiscontract Arbodienstverlening";
 
 export const CONTRACT_STANDAARD = `# In aanmerking nemende
+
+A. Dat Opdrachtnemer een gecertificeerde Arbodienst is die activiteiten verricht in het kader van het optimaliseren van de gezondheid en inzetbaarheid van de medewerkers bij haar klanten: “werken aan gezondheid”. Opdrachtnemer doet dit door de inzet van professionals, onder andere en niet beperkt tot: bedrijfsartsen, casemanagers, arbo-deskundigen en verzuimcoaches, gedurende het continuüm van gezondheidsmanagement welke bestaat uit advisering op het gebied van arbo-, re-integratie- en verzuimbeleid;
+
+B. Dat Opdrachtnemer de kern-/wettelijke taken die horen bij arbodienstverlening, zijnde: ziekteverzuimbegeleiding, uitvoering PAGO (arbeidsgezondheidskundig onderzoek) /PMO (Preventief Medisch Onderzoek), aanstellingskeuringen, consultatie bedrijfsarts (bieden van toegang tot de bedrijfsarts voor de werknemer voor individuele, persoonsgerichte gezondheidsvragen in relatie tot werk) en toetsing van c.q. adviseren over de RI&E in opdracht van Opdrachtgever voor haar rekening kan nemen;
+
+C. Dat Opdrachtgever dienstverlening van Opdrachtnemer wenst af te nemen conform de vangnetregeling en dat de Ondernemingsraad of Personeelsvertegenwoordiging (indien aanwezig) instemt met deze keuze;
+
+D. Dat Opdrachtgever akkoord is met de offerte voor de dienstverlening van Opdrachtnemer, met kenmerk: {offerte}.
+
+E. Dat Opdrachtnemer bereid en in staat is tot het verlenen van diensten en het leveren van producten aan Opdrachtgever conform gesteld in de Offerte en zoals in de overeenkomst (hierna: de Overeenkomst) nader bepaald;
+
+F. Dat deze overeenkomst voldoet aan de eisen die bij of krachtens de Arbeidsomstandighedenwet aan het Basiscontract Arbodienstverlening worden gesteld;
+
+## 1. Duur van de overeenkomst en opzegging
+
+1.1. De Overeenkomst start op {ingangsdatum} en heeft als einddatum {einddatum}. De Overeenkomst dient middels een aangetekend schrijven uiterlijk 3 maanden voor einddatum te worden opgezegd. Na de einddatum wordt de Overeenkomst telkens stilzwijgend voor een periode van 12 maanden verlengd, tenzij deze (met inachtneming van een opzegtermijn van 3 maanden) is opgezegd.
+
+## 2. Inhoud dienstverlening
+
+2.1. Opdrachtgever wenst gebruik te maken van de diensten en producten van Opdrachtnemer op basis van hetgeen in de offerte met elkaar is overeengekomen.
+
+## 3. Uitvoering kerntaken
+
+3.1. **Ziekteverzuimbegeleiding.** Bij ziekteverzuimbegeleiding gaat het om het bevorderen van re-integratie bij verzuim wegens ziekte of gebrek;
+
+3.1.1. De bedrijfsarts heeft een adviserende rol in de verzuimbegeleiding; Opdrachtgever (als werkgever) blijft verantwoordelijk voor de begeleiding van de werknemers en wordt daarbij geadviseerd door de bedrijfsarts;
+
+3.2. **Toetsen van en adviseren over de Risico-inventarisatie en -evaluatie (RI&E).** De RI&E is een middel om de gezondheid en veiligheid binnen de organisatie te bevorderen. Elk bedrijf met personeel moet (laten) inventariseren welke omstandigheden in het werk gevaarlijk of ongezond kunnen zijn voor medewerkers. Een uitgevoerde RI&E dient door een daartoe bevoegde kerndeskundige te worden getoetst, voor zover geen wettelijke uitzondering op de toetsingsplicht geldt. Opdrachtnemer, als gecertificeerde Arbodienst, kan dit (evenals de uitvoering) in opdracht van Opdrachtgever voor haar rekening nemen;
+
+3.3. **Uitvoeren en adviseren over arbeidsgezondheidskundig onderzoek (PAGO/PMO).** Het arbeidsgezondheidskundig onderzoek is erop gericht de risico's die de arbeid voor de gezondheid van de werknemers met zich brengt zoveel mogelijk te voorkomen of te beperken. Opdrachtgever (als werkgever) is verplicht om periodiek een arbeidsgezondheidskundig onderzoek aan te bieden; de werknemer bepaalt zelf of hij daarvan gebruik maakt. Opdrachtgever kan Opdrachtnemer verzoeken om een voorstel te doen tot uitvoering van arbeidsgezondheidskundig onderzoeken. Naar aanleiding van deze onderzoeken brengt de Opdrachtnemer adviezen uit aan de werkende (op individueel niveau) en (optioneel) aan de organisatie (op groepsniveau);
+
+3.4. **Uitvoeren aanstellingskeuringen.** Een aanstellingskeuring kan worden uitgevoerd om de medische geschiktheid van een sollicitant voor het vervullen van een functie te onderzoeken. Aanstellingskeuringen mogen alleen worden uitgevoerd wanneer aan de functie bijzondere eisen op het punt van medische geschiktheid worden gesteld;
+
+3.5. **Mogelijkheid voor werknemer tot consulteren van de bedrijfsarts (arbeidsomstandigheden-/open spreekuur).** Alle werknemers (ook oproepkrachten, uitzendkrachten en tijdelijke contractanten) van Opdrachtgever krijgen de gelegenheid om een bedrijfsarts (uitgangspunt is de ‘eigen bedrijfsarts’) van Opdrachtnemer te consulteren over individuele, persoonsgerichte gezondheidsvragen in relatie tot het werk. Dit contact moet anoniem kunnen en er is geen toestemming van Opdrachtgever (als werkgever) nodig. Het gaat hierbij nadrukkelijk niet over aan verzuim gerelateerde vragen, maar juist over preventie, arbeidsomstandigheden en veiligheid op de werkplek. Het aanvragen van een open spreekuur kan direct via e-mail of telefoon van Opdrachtnemer.
+
+## 4. Beroepsuitoefening van de bedrijfsarts
+
+4.1. Om optimaal invulling te kunnen geven aan de arbeid gerelateerde zorg, of het nu gaat om preventie of om re-integratie bij ziekteverzuim, is een goed inzicht in de arbeidsomstandigheden en de belasting in het werk essentieel. Derhalve krijgt de bedrijfsarts van Opdrachtnemer van Opdrachtgever én werknemer de mogelijk- en gelegenheid om (indien hij/zij hier aanleiding toe ziet) een werkplek te bezoeken. Dit bezoek stemt de bedrijfsarts met Opdrachtgever en werknemer af;
+
+4.2. De bedrijfsarts kan een deel van zijn taken, bevoegdheden en verantwoordelijkheden in de verzuimbegeleiding delegeren aan een andere, daartoe bekwame medewerker, zoals een casemanager taakdelegatie of praktijkondersteuner bedrijfsarts. De bedrijfsarts blijft zelf altijd verantwoordelijk voor de medische aspecten van de verzuimbegeleiding;
+
+4.3. Een medewerker kan het door de bedrijfsarts gegeven advies laten beoordelen door een andere bedrijfsarts indien de werknemer twijfelt aan de juistheid van het door de bedrijfsarts gegeven advies. Dit noemt men de ‘second opinion’. Het gaat hier om adviezen in het kader van: de verzuimbegeleiding, een uitgevoerd arbeidsgezondheidskundig onderzoek of een preventieve consultatie met betrekking tot een gezondheidskundig vraagstuk in verband met arbeid. De uitvoering van de second opinion vindt plaats door: Aditum Arbo. De geraadpleegde bedrijfsarts is niet werkzaam binnen de arbodienst, het bedrijf of de inrichting waarin de eerste bedrijfsarts werkzaam is. De werknemer richt het verzoek aan de eerste bedrijfsarts. Deze schakelt na overleg met de werknemer zo spoedig mogelijk de andere bedrijfsarts in, tenzij zwaarwegende argumenten zich daartegen verzetten; een weigering wordt gemotiveerd aan de werknemer kenbaar gemaakt.
+
+4.4. Opdrachtnemer hanteert een klachtenprocedure (dit is een verplichting op grond van de certificatieregeling Arbodiensten) en is aangesloten bij advocatenkantoor Snijders Advocaten B.V. te ‘s-Hertogenbosch. De klachtenprocedure is, evenals het klachtenformulier, te downloaden via de website van Opdrachtnemer. Voor inzage, vragen en/of opmerkingen hierover kan een medewerker (of Opdrachtgever) contact opnemen met Opdrachtnemer;
+
+4.5. De bedrijfsarts en overige deskundigen werken rechtstreeks samen met en adviseren en verlenen medewerking aan de preventiemedewerker(s), de Ondernemingsraad en/of Personeelsvertegenwoordiging van Opdrachtgever, dan wel bij ontbreken van deze vertegenwoordiging aan de belanghebbende werknemers, over maatregelen voor een zo goed mogelijk arbeidsomstandighedenbeleid. Opdrachtgever stelt hiervoor de benodigde tijd en informatie beschikbaar. Hierdoor krijgt de bedrijfsarts meer mogelijkheden betrokken te raken bij het bedrijfsbeleid voor gezond en veilig werken. Initiatief voor dit overleg kan bij alle betrokkenen liggen;
+
+4.6. De bedrijfsarts wordt door Opdrachtgever betrokken bij het voorkomen, signaleren en – waar mogelijk – behandelen van beroepsziekten en beroeps gebonden aandoeningen. De bedrijfsarts krijgt van Opdrachtgever voldoende tijd beschikbaar om te voldoen aan de wettelijke meldingsplicht van beroepsziekten bij het Nederlands Centrum voor Beroepsziekten (NCvB). Uitvoeren en toetsen van een RI&E, aanbieden van Preventief Medisch Onderzoeken en melden van beroepsziekten bij het Nederlands Centrum voor Beroepsziekten (NCvB) door de bedrijfsartsen zijn voorbeelden van concrete acties;
+
+4.7. De bedrijfsarts adviseert Opdrachtgever over aanpassing van het arbobeleid en schakelt voor deze advisering waar nodig andere (kern)deskundigen in. Inschakelen van derden geschiedt na overleg met Opdrachtgever;
+
+4.8. De bedrijfsarts werkt conform professionele normen en geldende NVAB-richtlijnen.
+
+## 5. Randvoorwaarden
+
+5.1. **Onafhankelijkheid.** Werknemers én werkgevers kunnen vertrouwen op de onafhankelijkheid van de bedrijfsarts. De bedrijfsarts trekt geen partij voor en weegt vanuit zijn/haar professionele deskundigheid de gezondheidsproblematiek en de overige relevante factoren af om tot een onafhankelijk advies te komen;
+De onafhankelijke oordeelsvorming en advisering van de bedrijfsarts is voldoende geborgd. Dit komt onder meer tot uitdrukking in:
+- Er vindt overleg plaats met de werknemersvertegenwoordiging overeenkomstig artikel 4.5;
+- Opdrachtnemer verstrekt adviezen en rapportages op groeps- of afdelingsniveau over het arbeidsomstandighedenbeleid ook aan de Ondernemingsraad of Personeelsvertegenwoordiging, dan wel bij het ontbreken daarvan aan de belanghebbende werknemers. Deze adviezen en rapportages bevatten geen tot individuele werknemers herleidbare gezondheidsgegevens;
+- De bedrijfsarts heeft vrije toegang tot iedere werkplek. Andere door hem aangewezen deskundigen krijgen eveneens toegang voor zover dit voor de uitvoering van hun werkzaamheden noodzakelijk is;
+- Opdrachtgever verstrekt de bedrijfsarts tijdig de voor zijn taakuitoefening noodzakelijke informatie, waaronder informatie over de arbeidsomstandigheden en relevante wijzigingen daarin;
+- De bedrijfsarts bepaalt de inhoud van zijn advisering zelfstandig;
+- Recht van de individuele werknemer op een second opinion overeenkomstig artikel 4.3.
+
+5.2. **Privacy.** Opdrachtnemer heeft een privacyreglement (met omschrijving van registraties, op welke manier, op basis van welke grondslag en met welk doel gegevens van werknemers worden vastgelegd) gratis op haar website beschikbaar. Uitwisseling van gegevens over de werknemer tussen de Opdrachtgever (als werkgever) en Opdrachtnemer /bedrijfsarts zijn conform dit reglement en conform geldende privacyregels;
+
+5.3. **Verwerking persoonsgegevens** (zie ook privacyreglement).
+
+5.3.1. Opdrachtnemer verleent voor Opdrachtgever diensten, waarbij Opdrachtnemer voor en ten behoeve van Opdrachtgever persoonsgegevens als bedoeld in de Algemene verordening gegevensbescherming verwerkt;
+
+5.3.2. Opdrachtnemer zal in het kader van de uitvoering van de overeengekomen werkzaamheden ten behoeve van Opdrachtgever persoonsgegevens verwerken, waarbij het Opdrachtnemer niet is toegestaan de van Opdrachtgever verkregen persoonsgegevens voor eigen doeleinden, anders dan overeengekomen, te verwerken;
+
+5.3.3. Partijen verplichten zich over en weer conform de Algemene verordening gegevensbescherming en overige (toekomstige) relevante wet- en regelgeving te handelen;
+
+5.3.4. Opdrachtnemer zal passende technische en organisatorische maatregelen nemen, in stand houden en zo nodig aanpassen om de persoonsgegevens van de Opdrachtgever te beveiligen om onrechtmatige verwerking te voorkomen. Dit gebeurt onder andere door het nemen van zowel technische maatregelen als organisatorische maatregelen;
+
+5.3.5. Opdrachtnemer mag de gegevens niet (laten) verwerken buiten de Europese Unie, tenzij dat gebeurt in een land met een door de Europese Commissie vastgesteld passend beschermingsniveau of op basis van een door de Europese Commissie goedgekeurde ‘model clause’;
+
+5.3.6. Opdrachtnemer is verplicht de van Opdrachtgever verkregen persoonsgegevens geheim te houden en van haar betrokken personeelsleden en betrokken derden hetzelfde te bedingen. Opdrachtnemer bewaart persoonsgegevens uitsluitend zolang dit noodzakelijk is voor de overeengekomen dienstverlening, een wettelijke bewaarplicht of een ander rechtmatig bewaardoel en vernietigt deze zodra die noodzaak vervalt. De bewaartermijnen worden per gegevenscategorie in het privacyreglement vastgelegd en blijven, voor zover van toepassing, na beëindiging van deze Overeenkomst gelden;
+
+5.3.7. Als er een security-incident ontdekt is waarbij mogelijk persoonsgegevens zijn uitgelekt of verloren gegaan (een ‘data lek’), zal Opdrachtnemer zonder onredelijke vertraging, doch binnen 3x 24 uur een medewerker van Opdrachtgever telefonisch en per e-mail op de hoogte brengen, zodat Opdrachtgever kan inschatten of er een melding gedaan moet worden aan de Autoriteit Persoonsgegevens of betrokkenen. Opdrachtnemer zal vervolgens alle instructies voortkomend uit het onderzoek van het incident zo snel en goed mogelijk uitvoeren;
+
+5.4. **Beheer van medische gegevens.**
+
+5.4.1. Medische gegevens worden op een technisch en organisatorisch veilige manier onder verantwoordelijkheid van Opdrachtnemer /bedrijfsarts opgeslagen en beheerd. Dit geldt zowel bij het bewaren van medische dossiers in eigen systemen van Opdrachtnemer als bij gebruikmaking van een extern verzuimsysteem (een systeem door een externe partij beheerd) in opdracht van Opdrachtgever. In dit laatste geval draagt Opdrachtgever er zorg voor dat Opdrachtnemer met de leverancier van dit extern verzuimsysteem een verwerkersovereenkomst af kan sluiten;
+
+5.4.2. Medische gegevens worden op een technisch en organisatorisch veilige manier uitgewisseld (met toestemming van de werknemer) met de behandelaar of vervanger/opvolger van de bedrijfsarts.
+
+## 6. Overige
+
+6.1. De bedrijfsarts coördineert in overleg met Opdrachtgever de ondersteuning door andere arbo-deskundigen, (para)medische instanties, het UWV, re-integratiedeskundigen, etc.
+
+## 7. Vergoeding(en) en betalingscondities
+
+7.1. Ter zake de dienstverlening zoals vermeld in deze Overeenkomst heeft Opdrachtnemer jegens de Opdrachtgever aanspraak op een honorarium zoals opgenomen in de Offerte of zoals opgenomen in aanvullende offertes/afspraken;
+
+7.2. De kosten voor de second opinion zoals bedoeld in artikel 4.3 worden een-op-een doorbelast aan de Opdrachtgever;
+
+7.3. Kosten die verbonden zijn aan het inschakelen van derden op grond van een (wettelijke) regeling en kosten die gemoeid zijn met het uitoefenen van de verwijsfunctie van de bedrijfsarts worden een-op-een aan Opdrachtgever doorbelast;
+
+7.4. Facturen van Opdrachtnemer worden digitaal verzonden en dienen binnen 30 dagen na factuurdatum te zijn betaald, tenzij anders is afgesproken of op de factuur staat vermeld.
+
+## 8. Slotbepalingen
+
+8.1. Op deze overeenkomst zijn de algemene voorwaarden van Opdrachtnemer van toepassing, deze treft u aan op onze website www.react2u.nl. Bij ondertekening van deze overeenkomst gaat u akkoord met deze voorwaarden. Bij afwijking of tegenstrijdigheid tussen de bepalingen van deze overeenkomst of de daarvan deel uitmakende bijlagen enerzijds en de algemene voorwaarden van Opdrachtnemer anderzijds, prevaleren de bepalingen van deze overeenkomst en de betreffende bijlagen. In het geval dat de inkoopvoorwaarden van Opdrachtgever in strijd zijn met de algemene voorwaarden van Opdrachtnemer, dan prevaleren de algemene voorwaarden van Opdrachtnemer boven de inkoopvoorwaarden van Opdrachtgever;
+
+8.2. Op het geheel of gedeeltelijke geautomatiseerd verwerken van persoonsgegevens, alsmede op de niet geautomatiseerde verwerking van persoonsgegevens die in een bestand zijn opgenomen of die bestemd zijn om daarin te worden opgenomen, is ons privacyreglement van toepassing. Dit reglement treft u hierbij aan en is tevens beschikbaar op onze website (www.react2u.nl);
+
+8.3. Op deze Overeenkomst is Nederlands recht van toepassing. Alle geschillen voortvloeiende uit of verband houdende met deze overeenkomst en haar uitvoering zullen worden voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant.`;
+
+/*
+ * De vorige standaardtekst, uit het Word-bestand "Basiscontract arbodienst
+ * React2u LEEG nieuw": onder de contracten die tot 2 december 2026 zijn gemaakt.
+ * Wat er in december 2026 veranderde: B noemt de kerntaken voluit; F verwijst
+ * naar de Arbowet in het algemeen (niet meer naar 1 juli 2017); 3.2 kent de
+ * wettelijke uitzondering op de toetsingsplicht; 3.3 "periodiek"; 4.2 "daartoe
+ * bekwame"; 4.3 regelt de second opinion bij Aditum Arbo volledig; 4.5 de
+ * samenwerking met de preventiemedewerker en de OR; 5.1 kreeg de waarborgen van
+ * de onafhankelijkheid (opsomming); 5.3 noemt de AVG goed ("Algemene verordening
+ * gegevensbescherming"); 5.3.6 regelt de bewaartermijnen; 5.3.7 "zonder
+ * onredelijke vertraging"; 7.4 "tenzij anders is afgesproken"; 8.1 laat het
+ * contract boven de algemene voorwaarden gaan; 8.3 noemt de Rechtbank
+ * Oost-Brabant. De kop noemt sinds december 2026 ook de statutaire naam.
+ */
+export const CONTRACT_NOVEMBER_2026 = `# In aanmerking nemende
 
 A. Dat Opdrachtnemer een gecertificeerde Arbodienst is die activiteiten verricht in het kader van het optimaliseren van de gezondheid en inzetbaarheid van de medewerkers bij haar klanten: “werken aan gezondheid”. Opdrachtnemer doet dit door de inzet van professionals, onder andere en niet beperkt tot: bedrijfsartsen, casemanagers, arbo-deskundigen en verzuimcoaches, gedurende het continuüm van gezondheidsmanagement welke bestaat uit advisering op het gebied van arbo-, re-integratie- en verzuimbeleid; Zoals beschreven in artikel 14, lid 4 van de Arbeidsomstandighedenwet.
 
@@ -129,6 +259,9 @@ Een bedrijfsarts die bekend is met het uitvoeren van Second Opinion en werkzaam 
 8.2. Op het geheel of gedeeltelijke geautomatiseerd verwerken van persoonsgegevens, alsmede op de niet geautomatiseerde verwerking van persoonsgegevens die in een bestand zijn opgenomen of die bestemd zijn om daarin te worden opgenomen, is ons privacyreglement van toepassing. Dit reglement treft u hierbij aan en is tevens beschikbaar op onze website (www.react2u.nl);
 
 8.3. Op deze Overeenkomst is Nederlands recht van toepassing. Alle geschillen voortvloeiende uit of verband houdende met deze overeenkomst en haar uitvoering zullen worden voorgelegd aan de burgerlijke rechter in het arrondissement ‘s-Hertogenbosch.`;
+
+/** De eerdere standaardteksten van het basiscontract, nieuwste eerst (versieVan()). */
+export const CONTRACT_EERDER: { versie: string; tekst: string }[] = [{ versie: "november 2026", tekst: CONTRACT_NOVEMBER_2026 }];
 
 /** De zin boven de handtekeningen, zoals in het Word-bestand. */
 export const CONTRACT_SLOT = "Aldus overeengekomen en ondertekend op de data en plaatsen zoals hierna vermeld.";
@@ -403,13 +536,29 @@ export function standaardVersie(soort: ContractSoort = "basiscontract"): string 
   return soort === "reseller" ? RESELLER_VERSIE : CONTRACT_VERSIE;
 }
 
+const schoon = (t: string) => t.replace(/\s+/g, " ").trim();
+
 /**
- * Of de tekst van een contract afwijkt van de standaard (witruimte telt niet
- * mee). Bij een resellerovereenkomst tellen de percentages in 3.1 niet als
- * afwijking: die horen bij de partner.
+ * De versie van de tekst van een contract: die van de huidige standaard, van een
+ * eerdere standaard (een contract van vóór een wijziging houdt zijn tekst), of
+ * null als de tekst is aangepast. Witruimte telt niet mee. Bij een
+ * resellerovereenkomst tellen de percentages in 3.1 niet als afwijking: die
+ * horen bij de partner.
  */
+export function versieVan(tekst: string | null | undefined, soort: ContractSoort = "basiscontract"): string | null {
+  const t = schoon(tekst || "");
+  if (soort === "reseller") return t === schoon(resellerTekst(resellerVergoeding(tekst))) ? RESELLER_VERSIE : null;
+  if (t === schoon(CONTRACT_STANDAARD)) return CONTRACT_VERSIE;
+  return CONTRACT_EERDER.find((v) => schoon(v.tekst) === t)?.versie ?? null;
+}
+
+/** Of de tekst van een contract afwijkt van de standaard, de huidige of een eerdere. */
 export function wijktAf(tekst: string | null | undefined, soort: ContractSoort = "basiscontract"): boolean {
-  const schoon = (t: string) => t.replace(/\s+/g, " ").trim();
-  const standaard = soort === "reseller" ? resellerTekst(resellerVergoeding(tekst)) : CONTRACT_STANDAARD;
-  return schoon(tekst || "") !== schoon(standaard);
+  return versieVan(tekst, soort) === null;
+}
+
+/** Of de tekst een eerdere standaard is: niet aangepast, maar er is een nieuwere versie. */
+export function isVerouderd(tekst: string | null | undefined, soort: ContractSoort = "basiscontract"): boolean {
+  const v = versieVan(tekst, soort);
+  return v !== null && v !== standaardVersie(soort);
 }

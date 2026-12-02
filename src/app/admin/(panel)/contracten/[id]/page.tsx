@@ -14,11 +14,12 @@ import {
   CONTRACT_SOORT, CONTRACT_WEERGAVE, contractWeergave, looptijdNu, looptijdTekst, soortVan, versieTekst, type Contract, type ContractGebeurtenis,
 } from "@/lib/contracten";
 import { actieSleutel, CHECKLIST_KOP, CHECKLIST_NAAM, CHECKLIST_VRAGEN, checklistVoortgang, datumSleutel, heeftChecklist, type ChecklistStand } from "@/lib/contractChecklist";
-import { resellerVergoeding, wijktAf } from "@/lib/contractTekst";
+import { isVerouderd, resellerVergoeding, standaardVersie, versieVan, wijktAf } from "@/lib/contractTekst";
 import { apparaatUit, datumLang, datumOver, momentLang } from "@/lib/offertes";
 import {
   LuArrowLeft, LuEye, LuBan, LuTrash2, LuRotateCcw, LuLink, LuSend, LuBellRing, LuFilePlus, LuPencil, LuSignature, LuMailCheck,
   LuStickyNote, LuFileDown, LuShieldCheck, LuTriangleAlert, LuFilePenLine, LuCalendarClock, LuHandshake, LuClipboardCheck, LuClipboardList,
+  LuHistory,
 } from "react-icons/lu";
 
 /**
@@ -93,6 +94,11 @@ export default async function ContractAdmin({ params }: { params: Promise<{ id: 
               </span>
             )}
             {!getekend && wijktAf(c.tekst, soort) && <span className="apill bg-[#fff4e5] text-[#7a4a06]"><LuTriangleAlert className="text-[13px]" /> Aangepaste tekst</span>}
+            {!getekend && isVerouderd(c.tekst, soort) && (
+              <span className="apill bg-[#eef0ff] text-[#312e82]" title={`De standaardtekst is nu de versie ${standaardVersie(soort)}; bijwerken kan in het formulier hieronder.`}>
+                <LuHistory className="text-[13px]" /> Tekst van {versieVan(c.tekst, soort)}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href={`/admin/contractvoorbeeld/${c.id}`} target="_blank" className="abtn-ghost !py-1.5 text-[13px]"><LuEye /> Voorbeeld</Link>

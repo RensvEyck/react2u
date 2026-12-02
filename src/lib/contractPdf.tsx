@@ -140,7 +140,7 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
         ["Einddatum", datumLang(inhoud.einddatum)],
         ...(inhoud.offerte_kenmerk ? [["Offerte", inhoud.offerte_kenmerk.replace(/^Offerte\s+/, "")] as [string, string]] : []),
       ];
-  const partijen = comparities(soort, inhoud.opdrachtnemer, og, concept ? {} : { naam: inhoud.getekend_naam, functie: inhoud.getekend_functie });
+  const partijen = comparities(soort, inhoud.opdrachtnemer, og, concept ? {} : { naam: inhoud.getekend_naam, functie: inhoud.getekend_functie }, inhoud.tekst_versie);
   const trefwoorden = reseller ? "resellerovereenkomst, partner, arbodienstverlening" : "basiscontract, arbodienstverlening";
 
   return (
@@ -246,7 +246,17 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
                   <View style={{ flex: 1 }}>
                     {b.alineas.map((t, j) => {
                       const onder = t.match(/^([a-z])\.\s+(.+)$/);
+                      const punt = t.match(/^[-•]\s+(.+)$/);
                       const marge = { marginBottom: j < b.alineas.length - 1 ? 3 : 0 };
+                      // "- Er vindt overleg plaats ..." (de waarborgen in 5.1 van het basiscontract) als punt van een opsomming.
+                      if (punt) {
+                        return (
+                          <View key={j} style={[{ flexDirection: "row" }, marge]}>
+                            <View style={{ width: 3.4, height: 3.4, borderRadius: 1.7, backgroundColor: NAVY, marginTop: 4.6, marginLeft: 2, marginRight: 8.6 }} />
+                            <Text style={{ flex: 1 }}><Inline tekst={punt[1]} basis={basis} /></Text>
+                          </View>
+                        );
+                      }
                       // "a. eerste Contractjaar ..." (3.1 van de resellerovereenkomst) als ingesprongen onderdeel.
                       return onder ? (
                         <View key={j} style={[{ flexDirection: "row" }, marge]}>
@@ -271,7 +281,7 @@ function ContractDocument({ inhoud, hash, handtekening, certificaat, contact, ce
             <View style={{ flex: 1 }}>
               <Text style={s.label}>{sd.rollen[0]}</Text>
               <Text style={{ fontSize: 9, color: BODY, marginTop: 3 }}>Te {plaatsUit(inhoud.opdrachtnemer)}, {datumLang(inhoud.verstuurd_at || new Date().toISOString())}</Text>
-              <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{react2uPartij(soort, inhoud.opdrachtnemer)}</Text>
+              <Text style={{ fontSize: 11, fontWeight: 600, color: INKT, marginTop: 2 }}>{react2uPartij(soort, inhoud.opdrachtnemer, inhoud.tekst_versie)}</Text>
               <View style={{ height: 62, justifyContent: "flex-end", alignItems: "flex-start" }}>
                 {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf kent geen alt */}
                 <Image src={path.join(BEELD, ONDERTEKENAAR.handtekening)} style={{ height: 56, width: 74, objectFit: "contain", marginBottom: 2 }} />
@@ -413,7 +423,7 @@ function Certificaat({ inhoud, hash, certificaat, contact, link }: Pick<Contract
             ? `Vanaf ${datumLang(inhoud.ingangsdatum)}, voor onbepaalde tijd`
             : `${datumLang(inhoud.ingangsdatum)} tot en met ${datumLang(inhoud.einddatum)}, daarna stilzwijgend verlengd`}
         </CertRij>
-        <CertRij k={sd.rollen[0]}>{`${react2uPartij(soort, inhoud.opdrachtnemer)}, ${contact.addressLine1}, ${contact.addressLine2}, KvK ${contact.kvk}`}</CertRij>
+        <CertRij k={sd.rollen[0]}>{`${react2uPartij(soort, inhoud.opdrachtnemer, inhoud.tekst_versie)}, ${contact.addressLine1}, ${contact.addressLine2}, KvK ${contact.kvk}`}</CertRij>
         <CertRij k="Kenmerk getekende versie">
           <Text style={[s.celWaarde, { fontFamily: "Courier", fontSize: 7.5 }]}>{hash}</Text>
         </CertRij>
