@@ -2,8 +2,8 @@
 import { useActionState, useState } from "react";
 import { saveContract, type ContractFormState } from "@/app/admin/contractActions";
 import { looptijdTekst, offerteKenmerk, soortVan, standaardEinde, type Contract, type OfferteKeuze, type PartnerKeuze } from "@/lib/contracten";
-import { metVergoeding, procent, resellerTekst, resellerVergoeding, standaardTekst, standaardVersie, wijktAf } from "@/lib/contractTekst";
-import { LuSave, LuRotateCcw, LuTriangleAlert, LuCircleCheck } from "react-icons/lu";
+import { metVergoeding, procent, resellerTekst, resellerVergoeding, standaardTekst, standaardVersie, versieVan, wijktAf } from "@/lib/contractTekst";
+import { LuSave, LuRotateCcw, LuTriangleAlert, LuCircleCheck, LuHistory } from "react-icons/lu";
 
 /** Waarmee het formulier begint: leeg, vanuit een offerte of partner, of een bestaand contract. */
 export type ContractBegin = Partial<
@@ -34,7 +34,8 @@ function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: bo
   const [kenmerk, setKenmerk] = useState(begin.offerte_kenmerk || "");
   const [tekst, setTekst] = useState(begin.tekst || standaardTekst("basiscontract"));
   const og = begin.opdrachtgever || {};
-  const afwijkend = wijktAf(tekst);
+  // De versie van de tekst: de huidige standaard, een eerdere (bij een contract van vóór een wijziging) of null (aangepast).
+  const versie = versieVan(tekst);
   const looptijd = ingang && einde && einde > ingang ? looptijdTekst(ingang, einde) : null;
 
   function kiesOfferte(id: string) {
@@ -173,8 +174,8 @@ function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: bo
       <TekstVak
         tekst={tekst}
         setTekst={setTekst}
-        afwijkend={afwijkend}
-        versie={standaardVersie("basiscontract")}
+        versie={versie}
+        huidig={standaardVersie("basiscontract")}
         uitleg="De tekst van het Basiscontract Arbodienstverlening. Pas hem alleen aan als dat juridisch is afgestemd."
         velden={["{ingangsdatum}", "{einddatum}", "{offerte}"]}
         standaard={standaardTekst("basiscontract")}
@@ -326,8 +327,8 @@ function ResellerForm({ begin, nieuw, partners }: { begin: ContractBegin; nieuw:
       <TekstVak
         tekst={tekst}
         setTekst={setTekst}
-        afwijkend={afwijkend}
-        versie={standaardVersie("reseller")}
+        versie={afwijkend ? null : standaardVersie("reseller")}
+        huidig={standaardVersie("reseller")}
         uitleg="De tekst van de Resellerovereenkomst arbodienstverlening; de percentages in artikel 3.1 horen bij de partner en tellen niet als aanpassing. Pas de rest alleen aan als dat juridisch is afgestemd."
         velden={[]}
         standaard={resellerTekst(pct)}
@@ -352,25 +353,46 @@ function Aanvullend({ begin }: { begin: ContractBegin }) {
   );
 }
 
-function TekstVak({ tekst, setTekst, afwijkend, versie, uitleg, velden, standaard }: {
-  tekst: string; setTekst: (t: string) => void; afwijkend: boolean; versie: string; uitleg: string; velden: string[]; standaard: string;
+/**
+ * De tekst met zijn versie: de huidige standaard (groen), een eerdere standaard
+ * (blauw, met een knop om bij te werken) of aangepast (oranje). `versie` is de
+ * versie die bij de tekst hoort (versieVan()), `huidig` die van de standaard nu.
+ */
+function TekstVak({ tekst, setTekst, versie, huidig, uitleg, velden, standaard }: {
+  tekst: string; setTekst: (t: string) => void; versie: string | null; huidig: string; uitleg: string; velden: string[]; standaard: string;
 }) {
+  const afwijkend = versie === null;
+  const verouderd = versie !== null && versie !== huidig;
   return (
     <section className="acard p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-heading text-[16px] font-bold text-[#312e82]">Tekst van het contract</h2>
         {afwijkend ? (
           <span className="apill bg-[#fff4e5] text-[#7a4a06]"><LuTriangleAlert /> Aangepast, wijkt af van de standaard</span>
+        ) : verouderd ? (
+          <span className="apill bg-[#eef0ff] text-[#312e82]"><LuHistory /> Standaardtekst, versie {versie} (er is een nieuwere)</span>
         ) : (
-          <span className="apill bg-[#e3f6ed] text-[#0a7a4b]"><LuCircleCheck /> Standaardtekst, versie {versie}</span>
+          <span className="apill bg-[#e3f6ed] text-[#0a7a4b]"><LuCircleCheck /> Standaardtekst, versie {huidig}</span>
         )}
       </div>
       <p className="mt-1 text-[13.5px] text-black/50">{uitleg}</p>
+      {verouderd && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-[#eef0ff] px-4 py-3 text-[13.5px] leading-[1.5] text-[#312e82]">
+          <span>
+            Dit contract heeft nog de standaardtekst van {versie}. Sinds {huidig} is er een nieuwe versie; bijwerken zet die erin.
+            Is het contract al verstuurd, laat het de klant dan weten.
+          </span>
+          <button type="button" onClick={() => setTekst(standaard)} className="abtn-ghost !py-1.5 text-[13px]">
+            <LuRotateCcw /> Bijwerken naar versie {huidig}
+          </button>
+        </div>
+      )}
       <details className="mt-3" open={afwijkend}>
         <summary className="cursor-pointer text-[13.5px] font-semibold text-[#312e82]">Tekst bekijken of aanpassen</summary>
         <p className="mt-3 text-[12.5px] text-black/45">
           Opmaak: <code className="font-mono">## 1. Titel</code> begint een artikel, <code className="font-mono">1.1. tekst</code> een bepaling,{" "}
-          <code className="font-mono">A. tekst</code> een overweging, <code className="font-mono">**vet**</code> zet iets vet.
+          <code className="font-mono">A. tekst</code> een overweging, <code className="font-mono">- tekst</code> een punt van een opsomming,{" "}
+          <code className="font-mono">**vet**</code> zet iets vet.
           {velden.length > 0 && (
             <>
               {" "}Invulvelden:{" "}

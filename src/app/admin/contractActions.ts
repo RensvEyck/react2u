@@ -9,7 +9,7 @@ import {
 } from "@/lib/contracten";
 import { heeftChecklist, type ChecklistStand } from "@/lib/contractChecklist";
 import { checklistPdfBijlage } from "@/lib/contractChecklistBestand";
-import { contractStructuur, standaardTekst, standaardVersie, wijktAf } from "@/lib/contractTekst";
+import { contractStructuur, standaardTekst, versieVan } from "@/lib/contractTekst";
 import { contractUrl, sendContract } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import type { VersturenState } from "./offerteActions";
@@ -121,8 +121,8 @@ export async function saveContract(_prev: ContractFormState, fd: FormData): Prom
     afzender_email: tekst(fd, "afzender_email", 254)?.toLowerCase() ?? CONTRACT_EMAIL,
     afzender_telefoon: tekst(fd, "afzender_telefoon", 40),
   };
-  // De versie hoort bij de standaardtekst; een aangepaste tekst noemt zijn versie niet.
-  const tekst_versie = wijktAf(rij.tekst, soort) ? null : standaardVersie(soort);
+  // De versie hoort bij de standaardtekst (de huidige of een eerdere); een aangepaste tekst noemt zijn versie niet.
+  const tekst_versie = versieVan(rij.tekst, soort);
   const wie = reseller ? "de reseller" : "de klant";
 
   if (!rij.bedrijf) return { fout: reseller ? "Vul de naam van het kantoor in." : "Vul de naam van het bedrijf in." };

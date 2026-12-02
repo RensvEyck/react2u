@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  CONTRACT_STANDAARD, RESELLER_STANDAARD, contractStructuur, metAanvullend, metVergoeding, resellerTekst, resellerVergoeding, wijktAf,
+  CONTRACT_EERDER, CONTRACT_NOVEMBER_2026, CONTRACT_STANDAARD, CONTRACT_VERSIE, RESELLER_STANDAARD, contractStructuur, isVerouderd, metAanvullend, metVergoeding,
+  resellerTekst, resellerVergoeding, versieVan, wijktAf,
 } from "./contractTekst";
 import {
   comparitieOpdrachtgever, comparitieOpdrachtnemer, comparities, contractFeiten, contractInhoud, contractKort, contractPdfNaam, controleerContract,
@@ -35,10 +36,28 @@ describe("de standaardtekst", () => {
     expect(s.artikelen[4].bepalingen.find((b) => b.nr === "5.3.1")?.diepte).toBe(2);
   });
 
-  it("houdt een tweede alinea bij zijn bepaling (second opinion in 4.3)", () => {
-    const b = s.artikelen[3].bepalingen.find((x) => x.nr === "4.3")!;
-    expect(b.alineas).toHaveLength(2);
-    expect(b.alineas[1]).toMatch(/^Een bedrijfsarts die bekend is/);
+  it("houdt de alinea's en de opsomming bij hun bepaling (de waarborgen van de onafhankelijkheid in 5.1)", () => {
+    const b = s.artikelen[4].bepalingen.find((x) => x.nr === "5.1")!;
+    expect(b.alineas).toHaveLength(8);
+    expect(b.alineas[0]).toMatch(/^\*\*Onafhankelijkheid\.\*\* /);
+    expect(b.alineas[1]).toMatch(/^De onafhankelijke oordeelsvorming/);
+    expect(b.alineas.slice(2).every((a) => a.startsWith("- "))).toBe(true);
+    expect(b.alineas[7]).toBe("- Recht van de individuele werknemer op een second opinion overeenkomstig artikel 4.3.");
+  });
+
+  it("december 2026: de kerntaken voluit, de AVG bij haar naam, de second opinion geregeld, de Rechtbank Oost-Brabant", () => {
+    expect(CONTRACT_VERSIE).toBe("december 2026");
+    expect(CONTRACT_STANDAARD).toContain("uitvoering PAGO (arbeidsgezondheidskundig onderzoek) /PMO (Preventief Medisch Onderzoek)");
+    expect(CONTRACT_STANDAARD).not.toContain("Gegevensverwerking");
+    expect(CONTRACT_STANDAARD).toContain("Algemene verordening gegevensbescherming");
+    expect(CONTRACT_STANDAARD).toContain("De uitvoering van de second opinion vindt plaats door: Aditum Arbo. De geraadpleegde bedrijfsarts");
+    expect(CONTRACT_STANDAARD).toContain("7.4. Facturen van Opdrachtnemer worden digitaal verzonden en dienen binnen 30 dagen na factuurdatum te zijn betaald, tenzij anders is afgesproken of op de factuur staat vermeld.");
+    expect(CONTRACT_STANDAARD).toContain("voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant.");
+    expect(CONTRACT_STANDAARD).not.toContain("1 juli 2017");
+    expect(CONTRACT_STANDAARD).not.toContain("DATUM");
+    // De vorige versie staat nog onder de contracten van vóór 2 december 2026.
+    expect(CONTRACT_NOVEMBER_2026).toContain("1 juli 2017");
+    expect(CONTRACT_EERDER.map((v) => v.versie)).toEqual(["november 2026"]);
   });
 
   it("verliest geen woord: alle tekst uit het Word-bestand staat in de structuur", () => {
@@ -51,10 +70,18 @@ describe("de standaardtekst", () => {
     expect(woorden(terug)).toBe(woorden(CONTRACT_STANDAARD));
   });
 
-  it("de standaard wijkt niet af van zichzelf, een aanpassing wel", () => {
+  it("de standaard wijkt niet af van zichzelf, een eerdere standaard ook niet, een aanpassing wel", () => {
     expect(wijktAf(CONTRACT_STANDAARD)).toBe(false);
     expect(wijktAf(`${CONTRACT_STANDAARD}\n\n`)).toBe(false);
     expect(wijktAf(CONTRACT_STANDAARD.replace("30 dagen", "14 dagen"))).toBe(true);
+    expect(wijktAf(CONTRACT_NOVEMBER_2026)).toBe(false);
+    expect(versieVan(CONTRACT_STANDAARD)).toBe("december 2026");
+    expect(versieVan(`${CONTRACT_NOVEMBER_2026}\n`)).toBe("november 2026");
+    expect(versieVan(CONTRACT_NOVEMBER_2026.replace("30 dagen", "14 dagen"))).toBeNull();
+    expect(versieVan(null)).toBeNull();
+    expect(isVerouderd(CONTRACT_NOVEMBER_2026)).toBe(true);
+    expect(isVerouderd(CONTRACT_STANDAARD)).toBe(false);
+    expect(isVerouderd("iets anders")).toBe(false);
   });
 });
 
@@ -97,9 +124,23 @@ describe("partijen", () => {
       naam: "React2u", adres: "Stratumsedijk 29", postcode: "5611 NB", plaats: "Eindhoven", kvk: "95076824", vertegenwoordiger: "de heer R. van Eyck", functie: "bestuurder",
       statutair: "React2u II B.V.", email: "sales@react2u.nl", telefoon: "085 620 58 00",
     });
+    // Sinds december 2026 met de statutaire naam, zoals het Word-bestand van 2 december 2026.
     expect(comparitieOpdrachtnemer(o)).toBe(
+      "React2u II B.V., handelend onder de naam React2u, gevestigd en kantoorhoudende te Eindhoven aan de Stratumsedijk 29, 5611 NB Eindhoven, ingeschreven in het handelsregister onder KvK-nummer 95076824, te dezer zake rechtsgeldig vertegenwoordigd door de heer R. van Eyck in de hoedanigheid van bestuurder, hierna te noemen “Opdrachtnemer”;",
+    );
+    expect(comparities("basiscontract", o, {}, {}, "december 2026")[0]).toBe(comparitieOpdrachtnemer(o));
+    expect(react2uPartij("basiscontract", o)).toBe("React2u II B.V.");
+    expect(react2uPartij("basiscontract", o, null)).toBe("React2u II B.V.");
+  });
+
+  it("een contract met de tekst van november 2026 houdt de kop waarmee het is verstuurd of getekend", () => {
+    const o = opdrachtnemerUit({ addressLine1: "Stratumsedijk 29", addressLine2: "5611 NB Eindhoven", kvk: "95076824" });
+    expect(comparitieOpdrachtnemer(o, "november 2026")).toBe(
       "React2u, gevestigd en kantoorhoudend te Eindhoven aan de Stratumsedijk 29, 5611 NB Eindhoven, ingeschreven in het handelsregister onder KvK-nummer 95076824, te dezer zake rechtsgeldig vertegenwoordigd door de heer R. van Eyck in de hoedanigheid van bestuurder, hierna te noemen “Opdrachtnemer”;",
     );
+    expect(comparities("basiscontract", o, {}, {}, "november 2026")[0]).toMatch(/^React2u, gevestigd/);
+    expect(react2uPartij("basiscontract", o, "november 2026")).toBe("React2u");
+    expect(react2uPartij("reseller", o, "november 2026")).toBe("React2u II B.V. h.o.d.n. React2u");
   });
 
   it("de klant met wie tekent, en open plekken zolang iets ontbreekt", () => {
@@ -232,7 +273,8 @@ describe("de resellerovereenkomst", () => {
     );
     expect(comparities("reseller", on, { naam: "Jouw HR Partner" }, {})[1]).toMatch(/^Jouw HR Partner, gevestigd aan \[ \], \[ \], .*door \[ \], e-mail \[ \], telefoon \[ \], hierna: Reseller;$/);
     expect(react2uPartij("reseller", on)).toBe("React2u II B.V. h.o.d.n. React2u");
-    expect(react2uPartij("basiscontract", on)).toBe("React2u");
+    expect(react2uPartij("basiscontract", on)).toBe("React2u II B.V.");
+    expect(react2uPartij("basiscontract", on, "november 2026")).toBe("React2u");
   });
 
   it("vraagt van de reseller ook mail en telefoon, zoals de database", () => {
