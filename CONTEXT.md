@@ -1726,7 +1726,14 @@ organisatie in en tekent online met een code per mail.
   artikelen 1 tot en met 8), in een eigen mini-opmaak (`## 1. Titel`,
   `1.1. bepaling`, `A. overweging`, `- punt van een opsomming`, `**vet**`) met de
   invulvelden `{ingangsdatum}`, `{einddatum}` en `{offerte}`. Alleen de opmaak is
-  nieuw (titels van bepalingen vet). Elk contract krijgt bij het aanmaken een
+  nieuw (titels van bepalingen vet), plus twee verwijzingen naar artikel 14 van de
+  Arbowet die niet in het Word-bestand staan: in overweging B (de kerntaken "als
+  bedoeld in artikel 14, eerste lid") en in 4.3 (de second opinion geldt voor een
+  advies over de taken van "artikel 14, eerste lid, onderdeel b, of c, onder 1° of
+  3°", met artikel 2.14d Arbobesluit). Die zijn op 2 december 2026 toegevoegd op
+  verzoek van Susanne, nadat Snijders Advocaten de losse notitie daarover had
+  geschrapt; de certificerende instelling wil de artikelverwijzing in het
+  basiscontract terugzien. Elk contract krijgt bij het aanmaken een
   **kopie** (kolom `tekst`, met `tekst_versie`), zodat een verstuurd contract niet
   verandert als de standaard wijzigt en de database bij het tekenen precies kan
   vastleggen wat er getekend is. Per contract aan te passen in het beheer; een

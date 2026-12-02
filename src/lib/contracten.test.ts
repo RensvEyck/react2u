@@ -51,6 +51,11 @@ describe("de standaardtekst", () => {
     expect(CONTRACT_STANDAARD).not.toContain("Gegevensverwerking");
     expect(CONTRACT_STANDAARD).toContain("Algemene verordening gegevensbescherming");
     expect(CONTRACT_STANDAARD).toContain("De uitvoering van de second opinion vindt plaats door: Aditum Arbo. De geraadpleegde bedrijfsarts");
+    expect(CONTRACT_STANDAARD).toContain("als bedoeld in artikel 14, eerste lid, van de Arbeidsomstandighedenwet, zijnde: ziekteverzuimbegeleiding");
+    expect(CONTRACT_STANDAARD).toContain(
+      "Dit recht geldt voor een advies dat betrekking heeft op de taken, bedoeld in artikel 14, eerste lid, onderdeel b, of c, onder 1° of 3°, van de Arbeidsomstandighedenwet: de verzuimbegeleiding, het arbeidsgezondheidskundig onderzoek (PAGO/PMO) en de consultatie van de bedrijfsarts over gezondheidskundige vraagstukken in verband met de arbeid (artikel 2.14d van het Arbeidsomstandighedenbesluit).",
+    );
+    expect(CONTRACT_NOVEMBER_2026).not.toContain("artikel 14, eerste lid");
     expect(CONTRACT_STANDAARD).toContain("7.4. Facturen van Opdrachtnemer worden digitaal verzonden en dienen binnen 30 dagen na factuurdatum te zijn betaald, tenzij anders is afgesproken of op de factuur staat vermeld.");
     expect(CONTRACT_STANDAARD).toContain("voorgelegd aan de bevoegde rechter van de Rechtbank Oost-Brabant.");
     expect(CONTRACT_STANDAARD).not.toContain("1 juli 2017");
