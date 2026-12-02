@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublishedPages, getPublishedPosts, getSetting } from "@/lib/content";
-import BlockRenderer, { needsKeurmerken, needsPosts, needsTarieven } from "@/components/blocks/BlockRenderer";
+import BlockRenderer, { needsBelofte, needsKeurmerken, needsPosts, needsTarieven } from "@/components/blocks/BlockRenderer";
+import { normalizeBelofte } from "@/lib/collectief";
 import { normalizeTarieven } from "@/lib/tarieven";
 import { crumbsVoor, normalizeCertificates } from "@/lib/nav";
 import { breadcrumbLd, jsonLd } from "@/lib/jsonld";
@@ -112,12 +113,14 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
   const res = await inhoud(slug);
   if (!res) notFound();
   const path = `/${slug}`;
-  const [posts, tarieven, certificaten] = await Promise.all([
+  const [posts, tarieven, certificaten, belofte] = await Promise.all([
     needsPosts(res.blocks) ? getPublishedPosts() : [],
     // Het tarievenjaar uit de instellingen, alleen voor pagina's met een tariefblok.
     needsTarieven(res.blocks) ? getSetting<unknown>("tarieven").then(normalizeTarieven) : undefined,
     // De certificaten uit de instellingen, alleen voor pagina's met keurmerken (lib/keurmerken.ts).
     needsKeurmerken(res.blocks) ? getSetting<unknown>("certificates").then(normalizeCertificates) : undefined,
+    // De gemeten wachttijd uit de instellingen, alleen voor de pagina met de belofte (lib/collectief.ts).
+    needsBelofte(res.blocks) ? getSetting<unknown>("belofte").then(normalizeBelofte) : undefined,
   ]);
   const crumbs = crumbsVoor(path, res.page.title);
   // Een dienstpagina beschrijft haar dienst als Service van de organisatie (lib/organisatie.ts).
@@ -126,7 +129,7 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
   return (
     <>
       {/* De datum van de laatste wijziging uit de database: een gids toont "bijgewerkt op" en zet hem in de structured data. */}
-      <BlockRenderer blocks={res.blocks} ctx={{ posts, crumbs, tarieven, certificaten, pad: path, bijgewerkt: res.page.updated_at?.slice(0, 10) ?? null }} />
+      <BlockRenderer blocks={res.blocks} ctx={{ posts, crumbs, tarieven, certificaten, belofte, pad: path, bijgewerkt: res.page.updated_at?.slice(0, 10) ?? null }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbLd(crumbs)) }} />
       {dienst && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(dienst) }} />}
     </>

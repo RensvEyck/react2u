@@ -89,6 +89,9 @@ const WERKNEMER_PADEN = ["/werknemers", "/verzuimprotocol", "/je-rechten-en-priv
  * november 2026). De labelpagina's (Resist, Recover, …) komen via labelVoor().
  */
 const WERKGEVER_PADEN = ["/werkgevers", "/diensten", "/verzuimabonnementen", "/kennismaken",
+  // De belofte van het bedrijfsartsencollectief (lib/collectief.ts) spreekt de werkgever aan;
+  // /zelfstandig-bedrijfsarts is voor de artsen zelf en blijft een gedeelde pagina.
+  "/snel-een-bedrijfsarts",
   // De kennisbank en de gidsen (lib/gidsen.ts) zijn voor werkgevers geschreven.
   "/kennis", ...GIDS_PADEN];
 /**
@@ -120,6 +123,8 @@ const OVER_ONS: NavItem = {
   children: [
     { label: "Over React2u", href: "/over-react2u" },
     { label: "Werken bij React2u", href: "/vacatures" },
+    // Aansluiten als zelfstandig bedrijfsarts (lib/collectief.ts): geen vacature, wel een plek in het team.
+    { label: "Voor bedrijfsartsen", href: "/zelfstandig-bedrijfsarts" },
   ],
 };
 

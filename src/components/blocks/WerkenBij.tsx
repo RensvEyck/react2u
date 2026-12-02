@@ -262,6 +262,14 @@ export function WerkenBijPagina({ vacatures, taal = "nl" }: { vacatures: Vacancy
               </span>
               <span className="inline-flex items-center gap-2 text-[15px] font-bold">{w.openKaartLink} <Pijl /></span>
             </a>
+            {/* Geen vacature, wel een plek: aansluiten als zelfstandig bedrijfsarts (lib/collectief.ts). */}
+            <Link href="/zelfstandig-bedrijfsarts" className="flex flex-col gap-3 rounded-[22px] p-7 md:flex-row md:items-center md:justify-between" style={{ background: LAV }}>
+              <span className="flex flex-col gap-1.5">
+                <span className={`${kop} text-[22px]`}>{w.collectiefKop}</span>
+                <span className="text-[16px]" style={{ color: BODY }}>{w.collectiefTekst}</span>
+              </span>
+              <span className="inline-flex items-center gap-2 whitespace-nowrap text-[15px] font-bold">{w.collectiefLink} <Pijl /></span>
+            </Link>
             <div className="flex flex-col gap-4 pt-4">
               <span className="text-[15px] font-bold">{w.opbouw.vakgebiedenKop}</span>
               <VakgebiedLinks taal={taal} />

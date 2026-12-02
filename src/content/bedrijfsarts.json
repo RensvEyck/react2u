@@ -16,7 +16,10 @@
         "heading": "Wat doet een bedrijfsarts, en wanneer heb je er een nodig?",
         "antwoord": "Een bedrijfsarts is een geregistreerd medisch specialist die beoordeelt wat een zieke werknemer nog kan, adviseert over herstel en werkhervatting en werkgevers helpt om uitval te voorkomen. Elke werkgever in Nederland moet toegang tot een bedrijfsarts geregeld hebben, in een basiscontract met een arbodienst of een zelfstandige bedrijfsarts.",
         "text": "Deze gids legt uit wat de bedrijfsarts voor jou en je medewerkers doet, wat je wel en niet te horen krijgt, hoe de bedrijfsarts verschilt van een arboarts of huisarts, wat het basiscontract minimaal regelt en wat het kost.",
-        "auteur": { "naam": "Rens van Eyck", "functie": "Bestuurder van React2u" },
+        "auteur": {
+          "naam": "Rens van Eyck",
+          "functie": "Bestuurder van React2u"
+        },
         "gepubliceerd": "2026-11-23",
         "bijgewerkt": "2026-11-23"
       }
@@ -128,16 +131,52 @@
         "eyebrow": "Arbowet",
         "heading": "Wat het basiscontract minimaal regelt",
         "text": "Sinds 1 juli 2017 moet elke werkgever een basiscontract hebben met een arbodienst of een zelfstandige bedrijfsarts. Deze onderdelen horen er wettelijk in te staan.",
-        "kolommen": ["Onderdeel", "Wat het inhoudt", "Voor wie"],
+        "kolommen": [
+          "Onderdeel",
+          "Wat het inhoudt",
+          "Voor wie"
+        ],
         "rijen": [
-          ["Toegang tot de bedrijfsarts", "Elke medewerker kan de bedrijfsarts bezoeken, ook zonder ziekmelding: het open spreekuur", "Werknemer"],
-          ["Verzuimbegeleiding", "De bedrijfsarts begeleidt bij ziekte en adviseert over re-integratie, volgens de Wet verbetering poortwachter", "Werkgever en werknemer"],
-          ["Second opinion", "Een medewerker die het oneens is met de bedrijfsarts mag een tweede bedrijfsarts raadplegen, op kosten van de werkgever", "Werknemer"],
-          ["Werkplekbezoek", "De bedrijfsarts mag elke werkplek bezoeken om de arbeidsomstandigheden te beoordelen", "Bedrijfsarts"],
-          ["Overleg", "De bedrijfsarts overlegt met de preventiemedewerker en de ondernemingsraad of personeelsvertegenwoordiging", "Preventiemedewerker en OR"],
-          ["Klachtenprocedure", "Een procedure voor klachten over de bedrijfsarts of de arbodienst", "Werkgever en werknemer"],
-          ["Beroepsziekten", "De bedrijfsarts signaleert beroepsziekten en meldt ze bij het Nederlands Centrum voor Beroepsziekten", "Bedrijfsarts"],
-          ["Advies over preventie", "De bedrijfsarts adviseert over gezond en veilig werken, naast de verzuimbegeleiding", "Werkgever"]
+          [
+            "Toegang tot de bedrijfsarts",
+            "Elke medewerker kan de bedrijfsarts bezoeken, ook zonder ziekmelding: het open spreekuur",
+            "Werknemer"
+          ],
+          [
+            "Verzuimbegeleiding",
+            "De bedrijfsarts begeleidt bij ziekte en adviseert over re-integratie, volgens de Wet verbetering poortwachter",
+            "Werkgever en werknemer"
+          ],
+          [
+            "Second opinion",
+            "Een medewerker die het oneens is met de bedrijfsarts mag een tweede bedrijfsarts raadplegen, op kosten van de werkgever",
+            "Werknemer"
+          ],
+          [
+            "Werkplekbezoek",
+            "De bedrijfsarts mag elke werkplek bezoeken om de arbeidsomstandigheden te beoordelen",
+            "Bedrijfsarts"
+          ],
+          [
+            "Overleg",
+            "De bedrijfsarts overlegt met de preventiemedewerker en de ondernemingsraad of personeelsvertegenwoordiging",
+            "Preventiemedewerker en OR"
+          ],
+          [
+            "Klachtenprocedure",
+            "Een procedure voor klachten over de bedrijfsarts of de arbodienst",
+            "Werkgever en werknemer"
+          ],
+          [
+            "Beroepsziekten",
+            "De bedrijfsarts signaleert beroepsziekten en meldt ze bij het Nederlands Centrum voor Beroepsziekten",
+            "Bedrijfsarts"
+          ],
+          [
+            "Advies over preventie",
+            "De bedrijfsarts adviseert over gezond en veilig werken, naast de verzuimbegeleiding",
+            "Werkgever"
+          ]
         ],
         "noot": "Ontbreekt een basiscontract of is het onvolledig, dan kan de Nederlandse Arbeidsinspectie een boete opleggen. Bij React2u zit dit alles standaard in het contract."
       }
@@ -252,13 +291,32 @@
           "href": "/recover",
           "label": "Meer over React2u Recover"
         },
-        "kennismaken": { "label": "Kennismaken", "href": "/kennismaken" },
+        "kennismaken": {
+          "label": "Kennismaken",
+          "href": "/kennismaken"
+        },
         "belTekst": "Of bel 085 620 58 00, ma t/m vr 9.00 tot 17.00 uur.",
         "verwant": [
-          { "label": "Gids: Wet verbetering poortwachter", "href": "/wet-verbetering-poortwachter" },
-          { "label": "Gids: arbeidsdeskundig onderzoek", "href": "/arbeidsdeskundig-onderzoek" },
-          { "label": "Gids: preventiemedewerker", "href": "/preventiemedewerker" },
-          { "label": "Prijslijst en verzuimabonnementen", "href": "/verzuimabonnementen" }
+          {
+            "label": "Onze belofte: binnen vijf werkdagen bij de bedrijfsarts",
+            "href": "/snel-een-bedrijfsarts"
+          },
+          {
+            "label": "Gids: Wet verbetering poortwachter",
+            "href": "/wet-verbetering-poortwachter"
+          },
+          {
+            "label": "Gids: arbeidsdeskundig onderzoek",
+            "href": "/arbeidsdeskundig-onderzoek"
+          },
+          {
+            "label": "Gids: preventiemedewerker",
+            "href": "/preventiemedewerker"
+          },
+          {
+            "label": "Prijslijst en verzuimabonnementen",
+            "href": "/verzuimabonnementen"
+          }
         ]
       }
     },
@@ -273,9 +331,24 @@
         "alt": "Een vrouw belt ontspannen met React2u",
         "focus": "52% 22%",
         "routes": [
-          { "icon": "phone", "label": "Bellen · ma t/m vr 9.00 tot 17.00 uur", "value": "085 620 58 00", "href": "tel:+31856205800" },
-          { "icon": "mail", "label": "Mailen", "value": "info@react2u.nl", "href": "mailto:info@react2u.nl" },
-          { "icon": "clock", "label": "Liever teruggebeld?", "value": "Plan een terugbelmoment", "href": "/contact" }
+          {
+            "icon": "phone",
+            "label": "Bellen · ma t/m vr 9.00 tot 17.00 uur",
+            "value": "085 620 58 00",
+            "href": "tel:+31856205800"
+          },
+          {
+            "icon": "mail",
+            "label": "Mailen",
+            "value": "info@react2u.nl",
+            "href": "mailto:info@react2u.nl"
+          },
+          {
+            "icon": "clock",
+            "label": "Liever teruggebeld?",
+            "value": "Plan een terugbelmoment",
+            "href": "/contact"
+          }
         ],
         "bg": "#ffffff"
       }

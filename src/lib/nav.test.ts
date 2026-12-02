@@ -15,6 +15,8 @@ describe("doelgroepVoorPad", () => {
     expect(doelgroepVoorPad("/diensten")).toBe("werkgever");
     expect(doelgroepVoorPad("/verzuimabonnementen")).toBe("werkgever");
     expect(doelgroepVoorPad("/kennismaken")).toBe("werkgever");
+    // De belofte van het bedrijfsartsencollectief spreekt de werkgever aan (lib/collectief.ts).
+    expect(doelgroepVoorPad("/snel-een-bedrijfsarts")).toBe("werkgever");
     expect(doelgroepVoorPad("/arbodienst-eindhoven")).toBe("werkgever");
     expect(doelgroepVoorPad("/arbodienst-provincie-noord-brabant")).toBe("werkgever");
     expect(doelgroepVoorPad("/en/pricing")).toBe("werkgever");
@@ -23,7 +25,8 @@ describe("doelgroepVoorPad", () => {
   });
 
   it("laat gedeelde pagina's en het startscherm open", () => {
-    for (const p of ["/", "/en", "/contact", "/blog", "/blog/een-artikel", "/over-react2u", "/vacatures", "/certificeringen", "/index"]) {
+    // /zelfstandig-bedrijfsarts is voor de artsen zelf, geen werkgevers- of werknemerspagina.
+    for (const p of ["/", "/en", "/contact", "/blog", "/blog/een-artikel", "/over-react2u", "/vacatures", "/certificeringen", "/index", "/zelfstandig-bedrijfsarts"]) {
       expect(doelgroepVoorPad(p), p).toBeNull();
     }
   });
@@ -37,5 +40,7 @@ describe("crumbsVoor", () => {
     ]);
     expect(crumbsVoor("/recover", "React2u Recover").map((c) => c.href)).toEqual(["/werkgevers", "/diensten", "/recover"]);
     expect(crumbsVoor("/contact", "Contact")).toEqual([{ label: "Contact", href: "/contact" }]);
+    expect(crumbsVoor("/snel-een-bedrijfsarts", "Snel een bedrijfsarts").map((c) => c.href)).toEqual(["/werkgevers", "/snel-een-bedrijfsarts"]);
+    expect(crumbsVoor("/zelfstandig-bedrijfsarts", "Zelfstandig bedrijfsarts")).toEqual([{ label: "Zelfstandig bedrijfsarts", href: "/zelfstandig-bedrijfsarts" }]);
   });
 });

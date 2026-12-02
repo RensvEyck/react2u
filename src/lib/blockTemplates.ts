@@ -13,6 +13,8 @@ import jeRechtenPagina from "@/content/je-rechten-en-privacy.json";
 import jeCasemanagerPagina from "@/content/je-casemanager.json";
 import dienstenPagina from "@/content/diensten.json";
 import partnersPagina from "@/content/partners.json";
+import snelPagina from "@/content/snel-een-bedrijfsarts.json";
+import zelfstandigPagina from "@/content/zelfstandig-bedrijfsarts.json";
 
 /**
  * De data van het eerste blok van dit type op een conceptpagina, als sjabloon
@@ -308,6 +310,14 @@ export const BLOCK_TEMPLATES: Record<string, { label: string; data: any }> = {
   // ongecontroleerde tekst als woorden van een partner online komt.
   ptQuotes: { label: "Partners: partners aan het woord", data: { eyebrow: "Partners aan het woord", heading: "Zij werken al met ons samen", items: [] } },
   ptAanmelden: { label: "Partners: aanmelden met terugbelformulier", data: uit(partnersPagina, "ptAanmelden") },
+  // Het bedrijfsartsencollectief (lib/collectief.ts; components/blocks/Collectief.tsx).
+  bcBelofte: { label: "Collectief: de belofte met de gemeten wachttijd (kop)", data: uit(snelPagina, "bcBelofte") },
+  bcGezichten: { label: "Collectief: je vaste bedrijfsarts (gezichten)", data: uit(snelPagina, "bcGezichten") },
+  bcVerdeling: { label: "Collectief: wat jij houdt, wat wij doen", data: uit(zelfstandigPagina, "bcVerdeling") },
+  bcPunten: { label: "Collectief: korte punten met een gekleurde streep", data: uit(zelfstandigPagina, "bcPunten") },
+  bcWoord: { label: "Collectief: een citaat (pas live met goedgekeurd)", data: uit(zelfstandigPagina, "bcWoord") },
+  bcStrook: { label: "Collectief: indigo strook met één knop", data: uit(snelPagina, "bcStrook") },
+  bcAanmelden: { label: "Collectief: kennismaken als bedrijfsarts (formulier)", data: uit(zelfstandigPagina, "bcAanmelden") },
   overReact2u: { label: "Over React2u: verhaal, missie, visie en waarden", data: uit(overReact2uPagina, "overReact2u") },
   inloggen: { label: "Inloggen: portalen voor werkgever en werknemer", data: uit(inloggenPagina, "inloggen") },
   juridischeDocumenten: { label: "Juridische documenten (lijst met pdf's)", data: uit(juridischPagina, "juridischeDocumenten") },

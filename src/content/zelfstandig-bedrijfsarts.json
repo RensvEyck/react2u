@@ -1,0 +1,219 @@
+{
+  "_uitleg": "De aansluitpropositie voor zelfstandige bedrijfsartsen: React2u als gecertificeerde ruggengraat. Blokken bc* in components/blocks/Collectief.tsx, het formulier gaat via submitBedrijfsarts naar het Postvak IN. Teksten met _beslissing zijn aannames die Rens bevestigt vóór de livegang. Zie CONTEXT.md, *Bedrijfsartsencollectief*.",
+  "slug": "zelfstandig-bedrijfsarts",
+  "title": "Zelfstandig bedrijfsarts",
+  "seo_title": "Zelfstandig bedrijfsarts? Sluit je aan bij het collectief • React2u",
+  "seo_description": "Werk als zelfstandig bedrijfsarts met React2u als ruggengraat: gecertificeerde arbodienst, vaste casemanagers, planning, dossier en facturatie geregeld. Jij houdt je autonomie, je agenda en je oordeel.",
+  "blocks": [
+    {
+      "type": "dgKop",
+      "label": "Kop",
+      "data": {
+        "eyebrow": "Voor zelfstandige bedrijfsartsen",
+        "heading": "Jouw praktijk.\nOnze ruggengraat.",
+        "text": "Werk als zelfstandig bedrijfsarts voor werkgevers die je bij naam kennen. Wij regelen het certificaat, de casemanagers, de planning en de facturatie. Jij houdt je agenda en je oordeel.",
+        "image": "/beeld/kantoor/overleg.webp",
+        "alt": "Vier mensen in overleg aan een houten tafel met een laptop",
+        "focus": "40% 45%",
+        "panel": "#322E83",
+        "buttons": [
+          { "label": "Kennismaken", "href": "#aanmelden" },
+          { "label": "Zo werkt het", "href": "#zo-werkt-het" }
+        ]
+      }
+    },
+    {
+      "type": "bcVerdeling",
+      "label": "Wat jij houdt, wat wij doen",
+      "data": {
+        "eyebrow": "De verdeling",
+        "heading": "Wat jij houdt, wat wij doen",
+        "text": "Een collectief werkt alleen als de grens helder is. Dit is hij.",
+        "jij": {
+          "titel": "Jij houdt",
+          "items": [
+            "Het medisch oordeel, zonder bemoeienis van wie dan ook",
+            "Je eigen agenda: welke dagen, hoeveel uur, waar",
+            "Je eigen regio en de werkgevers die je daar opbouwt",
+            "Je eigen onderneming, je tarief en andere opdrachtgevers",
+            "Je naam en je gezicht bij elke klant"
+          ]
+        },
+        "wij": {
+          "titel": "Wij doen",
+          "items": [
+            "Het SBCA-certificaat en de ISO-normen, zodat je ook werkgevers onder de vangnetregeling bedient",
+            "Werkgevers vinden en contracteren, met een open prijslijst",
+            "Een vaste casemanager en een taakgedelegeerde per klant",
+            "Planning, dossier en de poortwachtertermijnen",
+            "Facturatie en incasso, en de uitbetaling van jouw deel elke maand"
+          ]
+        },
+        "_beslissing": "Uitbetaling per maand is een aanname (het partnerprogramma betaalt per kwartaal); Rens kiest.",
+        "slot": "Eén afspraak staat vast: jouw vergoeding hangt nooit af van de duur of de uitkomst van een verzuimtraject."
+      }
+    },
+    {
+      "type": "bcPunten",
+      "label": "Zo is het geregeld",
+      "data": {
+        "eyebrow": "Zo is het geregeld",
+        "heading": "Zelfstandig blijven, zonder alleen te staan",
+        "text": "De zes dingen die een zelfstandige bedrijfsarts ons als eerste vraagt.",
+        "bg": "#ffffff",
+        "items": [
+          {
+            "titel": "Echt zelfstandig",
+            "tekst": "Je werkt vanuit je eigen onderneming, voor meerdere opdrachtgevers als je wilt, en je kunt je laten vervangen door een collega uit het collectief. Geen gezag, geen rooster dat wij bepalen. De overeenkomst is ingericht op de Wet DBA en wordt juridisch getoetst voordat je tekent."
+          },
+          {
+            "titel": "Onafhankelijk oordeel",
+            "tekst": "Je werkt volgens de richtlijnen van de NVAB. Niemand bij React2u, en geen werkgever, heeft iets te zeggen over je medisch advies. Je vergoeding staat los van de uitkomst."
+          },
+          {
+            "titel": "Een transparant aandeel",
+            "tekst": "Je krijgt een vooraf afgesproken deel van wat de werkgever voor jouw verrichtingen betaalt, zichtbaar op een overzicht per klant. Geen marges die je niet ziet."
+          },
+          {
+            "titel": "Casemanagement geregeld",
+            "tekst": "Elke klant heeft een vaste casemanager die de termijnen bewaakt, de werkgever belt en het dossier bijhoudt. Jij doet het spreekuur en het advies, niet de administratie."
+          },
+          {
+            "titel": "Kwaliteit en herregistratie",
+            "tekst": "Intervisie met de andere bedrijfsartsen in het collectief, de SBCA-audit die wij dragen, en de intercollegiale toetsing die je herregistratie vraagt, georganiseerd."
+          },
+          {
+            "titel": "Jouw werkwijze, onze systemen",
+            "tekst": "Je werkt in het dossiersysteem van React2u, met de planning en de poortwachtertermijnen erbij. Online, op locatie of in Eindhoven: jij kiest per klant."
+          }
+        ]
+      }
+    },
+    {
+      "type": "dgStarten",
+      "label": "In vier stappen aangesloten",
+      "data": {
+        "anchor": "zo-werkt-het",
+        "eyebrow": "Aansluiten",
+        "heading": "In vier stappen aangesloten",
+        "text": "Van het eerste gesprek tot je eerste vaste werkgevers. Zonder verplichting tot je tekent.",
+        "_beslissing": "De proefperiode van drie maanden is een aanname; Rens bevestigt de duur.",
+        "steps": [
+          {
+            "title": "Kennismaken",
+            "text": "Een gesprek met Rens van Eyck (bestuurder) en een casemanager, in Eindhoven of online. Over jouw praktijk, je regio en je beschikbaarheid."
+          },
+          {
+            "title": "Meelopen",
+            "text": "Een proefperiode van drie maanden met een paar klanten, zodat jij ons leert kennen en wij jou. Met je eigen pagina en je eerste vaste werkgevers."
+          },
+          {
+            "title": "De overeenkomst",
+            "text": "Een dienstverleningsovereenkomst die je autonomie en de verdeling vastlegt, juridisch getoetst op de Wet DBA. Je tekent als ondernemer, niet als werknemer."
+          },
+          {
+            "title": "Jouw klanten",
+            "text": "Je krijgt vaste werkgevers in jouw regio en brengt eigen relaties onder het certificaat. Je naam staat op de site en bij de klant."
+          }
+        ],
+        "button": { "label": "Kennismaken", "href": "#aanmelden" },
+        "call": { "label": "Of bel", "value": "085 620 58 00", "href": "tel:+31856205800" }
+      }
+    },
+    {
+      "type": "bcWoord",
+      "label": "Een woord van Rens",
+      "data": {
+        "eyebrow": "Waarom we dit doen",
+        "tekst": "Het tekort aan bedrijfsartsen los je niet op met nog een vacature. Wel met een plek waar een arts weer arts kan zijn: eigen klanten, een eigen agenda, en een team dat de rest regelt.",
+        "naam": "Rens van Eyck",
+        "rol": "Bestuurder van React2u",
+        "_beslissing": "Het citaat is een voorzet; het staat pas live met goedgekeurd: true.",
+        "goedgekeurd": false,
+        "conceptLabel": "Concept"
+      }
+    },
+    {
+      "type": "dgVragen",
+      "label": "Veelgestelde vragen van bedrijfsartsen",
+      "data": {
+        "eyebrow": "Veelgestelde vragen",
+        "heading": "Wat bedrijfsartsen ons vragen",
+        "text": "Staat je vraag er niet bij? Stel hem in het formulier hieronder of bel ons.",
+        "phone": "085 620 58 00",
+        "bg": "#F6F5FB",
+        "items": [
+          {
+            "question": "Moet ik mijn eigen klanten inbrengen?",
+            "answer": "Nee. We zoeken werkgevers in jouw regio en koppelen ze aan jou. Breng je eigen relaties mee, dan vallen die onder het certificaat van React2u en blijven ze jouw klanten."
+          },
+          {
+            "question": "Hoeveel uur per week verwachten jullie?",
+            "answer": "Dat bepaal jij. Vanaf één vaste dag per week werkt het voor de werkgevers die op je rekenen; meer kan altijd."
+          },
+          {
+            "question": "Hoe zit het met de Wet DBA?",
+            "answer": "Je werkt als ondernemer: eigen onderneming, eigen beroepsaansprakelijkheidsverzekering, meerdere opdrachtgevers als je wilt, en vervanging binnen het collectief. De overeenkomst leggen we voor aan een arbeidsrechtjurist voordat de eerste arts tekent."
+          },
+          {
+            "question": "Wie is aansprakelijk?",
+            "answer": "Jij voor je medisch handelen, met je eigen beroepsaansprakelijkheidsverzekering, zoals elke bedrijfsarts. React2u voor het casemanagement, de dossiervoering en de arbodienstverlening onder het certificaat."
+          },
+          {
+            "question": "Wat verdien ik?",
+            "answer": "Een vooraf afgesproken deel van het tarief dat de werkgever voor jouw verrichtingen betaalt. Dat tarief staat open op onze prijslijst; jouw deel spreken we af bij de kennismaking en het staat in de overeenkomst. Nooit een vergoeding die afhangt van hoe snel iemand beter is."
+          },
+          {
+            "question": "Werk ik met taakdelegatie?",
+            "answer": "Als je dat wilt. De taakgedelegeerde werkt onder jouw supervisie volgens de werkwijzer van de NVAB. Jij bepaalt wat je overdraagt en bekijkt elk dossier."
+          },
+          {
+            "question": "Ik ben in loondienst en kijk rond. Kan ik ook komen praten?",
+            "answer": "Ja. We denken graag mee over de stap naar zelfstandigheid, zonder verplichting en in vertrouwen."
+          },
+          {
+            "question": "Ik ben in opleiding tot bedrijfsarts. Kan ik aansluiten?",
+            "answer": "Als zelfstandig bedrijfsarts pas na je registratie. Laat het ons wel weten: we denken graag mee over de weg daarnaartoe."
+          }
+        ]
+      }
+    },
+    {
+      "type": "bcAanmelden",
+      "label": "Kennismaken: formulier",
+      "data": {
+        "anchor": "aanmelden",
+        "eyebrow": "Kennismaken",
+        "heading": "Zullen we\nkennismaken?",
+        "text": "Laat je gegevens achter. We bellen je binnen twee werkdagen voor een eerste gesprek, zonder verplichting.",
+        "ontvangKop": "Wat je kunt verwachten",
+        "ontvang": [
+          "Een gesprek in Eindhoven of online, met de bestuurder en een casemanager",
+          "Een voorstel voor jouw regio, je dagen en je eerste klanten",
+          "De conceptovereenkomst om rustig na te lezen"
+        ],
+        "direct": "Liever direct? Bel {telefoon} of mail naar {email}.",
+        "telefoon": "085 620 58 00",
+        "email": "info@react2u.nl",
+        "form": {
+          "naam": "Naam",
+          "email": "E-mailadres",
+          "telefoon": "Telefoonnummer",
+          "situatie": "Je situatie",
+          "regio": "Je regio",
+          "regioLeeg": "Kies een regio",
+          "beschikbaarheid": "Beschikbaarheid",
+          "beschikbaarheidLeeg": "Kies wat past",
+          "toelichting": "Toelichting (niet verplicht)",
+          "toelichtingPlaceholder": "Bijvoorbeeld: je huidige praktijk, wanneer je zou kunnen starten, wat je wilt weten.",
+          "privacyVoor": "Ik ga akkoord met de",
+          "privacyLink": "privacyverklaring",
+          "privacyNa": ".",
+          "knop": "Vraag een kennismaking aan",
+          "bedankt": "Bedankt, we bellen je",
+          "bedanktTekst": "Binnen twee werkdagen neemt Rens van Eyck of een casemanager contact met je op voor een eerste gesprek."
+        }
+      }
+    }
+  ]
+}

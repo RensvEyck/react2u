@@ -27,6 +27,11 @@ export const WEBMCP = {
     tooldescription:
       "Sign up an accountancy or HR advisory firm for the React2u partner program, to refer employers who need absence management.",
   },
+  bedrijfsarts: {
+    toolname: "request_introduction_as_occupational_physician",
+    tooldescription:
+      "For an independent occupational physician (bedrijfsarts) who wants to join the React2u collective: request an introductory call about working with React2u as the certified backbone.",
+  },
 } as const;
 
 /** Het lokveld tegen spam (`website`): een agent moet het leeg laten, net als een mens. */

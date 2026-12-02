@@ -1344,6 +1344,64 @@ dan koppelt zijn link geen nieuwe aanvragen meer. Zonder migratie 0022 werkt de
 site gewoon: de code staat dan alleen in de tekst van het bericht en het
 partnerscherm wacht met een melding.
 
+## Bedrijfsartsencollectief
+
+React2u als gecertificeerde ruggengraat voor zelfstandige bedrijfsartsen
+(december 2026, [ADR 0006](docs/adr/0006-bedrijfsartsencollectief.md); het pilotplan
+staat in [docs/pilot-bedrijfsartsencollectief.md](docs/pilot-bedrijfsartsencollectief.md)).
+Twee pagina's, als concept gebouwd en via `MIGRATIE_RESERVE` ook in productie te
+zien tot migratie [0063](supabase/migrations/0063_bedrijfsartsencollectief.sql) draait:
+
+- **/snel-een-bedrijfsarts**, voor werkgevers: de belofte *binnen vijf werkdagen bij
+  de bedrijfsarts*, met een meter die de gemeten wachttijd naast de belofte zet, de
+  vaste bedrijfsarts met naam, de vier stappen, de spelregels van de belofte en de
+  vragen. Een werkgeverspagina (`WERKGEVER_PADEN` in `lib/nav.ts`), in de footer onder
+  Voor werkgevers en als eerste "Lees ook" in de gids /bedrijfsarts.
+- **/zelfstandig-bedrijfsarts**, voor bedrijfsartsen: wat jij houdt en wat wij doen,
+  zes afspraken, vier stappen om aan te sluiten, een citaat en het kennismaakformulier.
+  Een gedeelde pagina (geen doelgroep), onder Over ons in het menu ("Voor
+  bedrijfsartsen") en als kaart op /vacatures: React2u neemt geen werknemers meer aan,
+  maar sluit wel artsen aan.
+
+De blokken `bc*` staan in [`Collectief.tsx`](src/components/blocks/Collectief.tsx)
+(ook als sjabloon in de blokeditor), de keuzes van het formulier en de instelling in
+[`lib/collectief.ts`](src/lib/collectief.ts). De belofte zelf is één getal,
+`BELOFTE_WERKDAGEN`; de teksten in de JSON schrijven hem uit ("vijf werkdagen").
+
+**De meter.** `site_settings.belofte` (`wachttijd`, `periode`, `aantal`) vult het team
+elke maand onder Instellingen → *Belofte: gemeten wachttijd*: de werkdagen tussen de
+ziekmelding bij de casemanager en het eerste spreekuur, gemiddeld over alle eerste
+spreekuren van die maand. De pagina laadt de instelling alleen met een
+`bcBelofte`-blok (`needsBelofte`). Leeg betekent: nog geen meting; de pagina zegt dan
+dat de eerste meting volgt. De planning zelf staat in XpertSuite; de site krijgt alleen
+het gemiddelde, geen dossiers (zie *Bewaartermijnen en privacy*). Een meting boven de
+vijf werkdagen staat er in roze, niet verborgen: de pagina belooft openbaar te meten,
+ook als het tegenvalt.
+
+**Pas live na bevestiging.** Een bedrijfsarts in `bcGezichten` staat live met
+`bevestigd: true`, het citaat in `bcWoord` met `goedgekeurd: true`; zonder die vlag
+toont alleen staging ze, met het label Concept (zoals `ptQuotes` op /partners). Zonder
+bevestigde arts toont productie één kaart: wie je bedrijfsarts wordt, hoor je bij de
+kennismaking. Teksten met `_beslissing` in de JSON zijn aannames die Rens bevestigt
+vóór de livegang: de consequentie als de vijf werkdagen niet gehaald worden (het
+eerste spreekuur gratis), uitbetaling aan de arts per maand, de proefperiode van drie
+maanden en het citaat.
+
+**Het formulier** (`submitBedrijfsarts` in `(site)/actions.ts`) vraagt naam, e-mail,
+telefoon, situatie, regio, beschikbaarheid en een toelichting; geen BIG-nummer en geen
+cv, dat komt pas in het gesprek. Het komt als "Bedrijfsarts wil kennismaken: <naam>"
+in het Postvak IN en gaat per mail naar `NOTIFY_BEDRIJFSARTS_TO` (anders
+`NOTIFY_OFFERTE_TO`, anders sales@react2u.nl). In de conversies en de limiet telt het
+als `terugbel`, zoals de partneraanmelding. WebMCP-naam:
+`request_introduction_as_occupational_physician`.
+
+**Twee grenzen** die op beide pagina's staan en in de overeenkomst met een arts horen:
+de vergoeding van een bedrijfsarts hangt nooit af van de duur of de uitkomst van een
+verzuimtraject (de onafhankelijkheid uit de Arbowet en de NVAB-richtlijnen), en de
+samenwerking is ingericht op de Wet DBA (eigen onderneming, geen gezag, vervanging
+binnen het collectief, meerdere opdrachtgevers) en wordt juridisch getoetst voordat de
+eerste arts tekent.
+
 ## Offertes
 
 Sales stelt in `/admin/offertes` een offerte samen en stuurt de klant een link.

@@ -35,6 +35,8 @@ import loonsanctie from "@/content/loonsanctie.json";
 import rie from "@/content/rie.json";
 import eigenrisicodragerZiektewet from "@/content/eigenrisicodrager-ziektewet.json";
 import tweeJaarZiek from "@/content/twee-jaar-ziek.json";
+import snelEenBedrijfsarts from "@/content/snel-een-bedrijfsarts.json";
+import zelfstandigBedrijfsarts from "@/content/zelfstandig-bedrijfsarts.json";
 import enHome from "@/content/en/home.json";
 import enEmployees from "@/content/en/employees.json";
 import enSickWhatNow from "@/content/en/sick-what-now.json";
@@ -72,6 +74,8 @@ const CONCEPTEN: ConceptBestand[] = [
   // De gidsen (HALO-herstelplan, november 2026; lib/gidsen.ts): de eerste reeks (0060) en de tweede (0061).
   reIntegratie, wetVerbeteringPoortwachter, bedrijfsarts, arbeidsdeskundigOnderzoek, preventiemedewerker,
   arbodienst, ziekeWerknemer, verzuimverzekering, casemanagerVerzuim, loonsanctie, rie, eigenrisicodragerZiektewet, tweeJaarZiek,
+  // Het bedrijfsartsencollectief (december 2026; lib/collectief.ts): de belofte voor werkgevers en de aansluitpagina voor artsen.
+  snelEenBedrijfsarts, zelfstandigBedrijfsarts,
 ];
 
 /**
@@ -136,9 +140,11 @@ export const reserveActief = false;
  * op een 404 uitkomen. De tweede reeks (de kennisbank, migratie 0061) stond
  * er om dezelfde reden, van de merge van PR #117 tot 0061 op productie draaide
  * (25 november 2026): /blog/loonsanctie-uwv gaat met een 301 naar /loonsanctie.
- * Nu leeg; alle gidsen komen uit de database.
+ * De twee pagina's van het bedrijfsartsencollectief (lib/collectief.ts) staan
+ * hier van de merge tot migratie 0063 op productie draait: het menu (Over ons),
+ * de footer en de kaart op /vacatures linken ernaar vanaf de eerste deploy.
  */
-export const MIGRATIE_RESERVE: string[] = [];
+export const MIGRATIE_RESERVE: string[] = ["snel-een-bedrijfsarts", "zelfstandig-bedrijfsarts"];
 
 /** Het concept als reserve voor een pagina die niet gepubliceerd is; null zolang de reserve voor die pagina uit staat. */
 export function reserveConcept(slug: string): Concept | null {
