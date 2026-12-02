@@ -2,6 +2,8 @@ import type { ContactInfo } from "./content";
 import type { Certificate } from "./nav";
 import { CHECKLIST_NAAM, CHECKLIST_UITLEG } from "./contractChecklist";
 import { CONTRACT_SOORT, soortVan, type ContractSoort } from "./contracten";
+import { BEZWAAR_TERMIJN } from "./contractVersies";
+import { datumLang } from "./offertes";
 import { MERKEN } from "./offerteMerk";
 import {
   afzenderKaart, alineasUit, esc, eyebrow, FONT, FONT_KOP, heldAchtergrond, KLEUR, knop, linkAlsTekst, omhulsel, p, pil, scheiding, stappen,
@@ -17,6 +19,8 @@ import {
  * zijn eigen woorden. Bij een basiscontract gaat de Checklist
  * arbeidsomstandigheden (0042) mee: een blok in de contractmail, een kopie aan
  * de klant als hij hem invult, en een regel in de bevestiging na het tekenen.
+ * Sinds 0064 ook de aankondiging van een aangepaste tekst (artikel 8.4), met
+ * de nieuwe tekst als pdf in de bijlage.
  */
 
 /** De indigo tint van React2u Ready als kleur van de kop, net als bij de brochure. */
@@ -150,6 +154,102 @@ ${linkAlsTekst(c.link)}`);
       : `${reseller ? "De resellerovereenkomst" : "Het basiscontract arbodienstverlening"} voor ${c.bedrijf}: lezen en online ondertekenen.`,
     kaart: kop + romp,
     voetnoot: "Deze link is persoonlijk: stuur hem alleen door aan wie mag meebeslissen of tekenen.",
+    contact: c.contact,
+    certificaten: c.certificaten,
+  });
+}
+
+/* ---------- een aangepaste tekst (0064) ---------- */
+
+export type ContractVersieMail = {
+  basis: string;
+  aanhef: string | null;
+  bedrijf: string;
+  nummer: string;
+  /** De contractpagina, waar de aangepaste tekst naast de getekende versie staat. */
+  link: string;
+  /** "maart 2027": de versie van de nieuwe tekst. */
+  versie: string;
+  /** jjjj-mm-dd: vanaf die dag geldt de tekst. */
+  vanaf: string;
+  /** De versie die tot dan geldt, of null bij een aangepaste tekst. */
+  vorige: string | null;
+  /** De toelichting van de collega: wat er verandert en waarom. */
+  toelichting: string | null;
+  /** "artikel 8.4": het wijzigingsbeding in het getekende contract. */
+  beding: string;
+  getekendOp: string;
+  getekendDoor: string;
+  afzender: MailAfzender;
+  contact?: ContactInfo;
+  certificaten: Certificate[];
+};
+
+/**
+ * De aankondiging van een aangepaste tekst, zoals het wijzigingsbeding vraagt:
+ * de tekst zelf als pdf in de bijlage, een toelichting en de ingangsdatum. Met
+ * de weg naar bezwaar, en dat de rest van het contract blijft zoals het is.
+ */
+export function contractVersieHtml(c: ContractVersieMail): string {
+  const bedrijf = esc(c.bedrijf);
+  const vanaf = datumLang(c.vanaf);
+  const feiten: Feit[] = [
+    { label: "Nieuwe tekst", waarde: `versie ${c.versie}`, sub: c.vorige ? `vervangt versie ${c.vorige}` : "vervangt de aangepaste tekst" },
+    { label: "Geldt vanaf", waarde: vanaf, sub: "zonder nieuwe handtekening" },
+    { label: "Getekend op", waarde: datumLang(c.getekendOp), sub: `door ${c.getekendDoor}` },
+  ];
+  const kaart = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="background:#ffffff;border-radius:20px;padding:26px 28px 28px" class="binnen">
+  ${eyebrow(`Contract ${esc(c.nummer)}`, HUIS.tekst)}
+  <p class="kop-groot" style="margin:0;font-family:${FONT_KOP};font-size:28px;line-height:1.18;font-weight:700;letter-spacing:-0.015em;color:${KLEUR.inkt}">${bedrijf}</p>
+  <p style="margin:6px 0 0;font-family:${FONT};font-size:16px;line-height:1.5;color:${KLEUR.tekst}">De tekst van het basiscontract tussen React2u en ${bedrijf} is aangepast. De nieuwe tekst zit als pdf bij deze mail en geldt vanaf ${esc(vanaf)}.</p>
+  ${feitenRij(feiten)}
+  ${ruimte(26)}
+  ${knop("Bekijk je contract", c.link)}
+</td></tr></table>`;
+
+  const kop = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="held" style="${heldAchtergrond(c.basis, HUIS)};border-radius:27px 27px 0 0;padding:38px 40px 36px">
+  ${pil("Aangepaste contracttekst", KLEUR.roze)}
+  ${ruimte(26)}
+  ${woordmerk("basiscontract")}
+  ${ruimte(28)}
+  ${kaart}
+</td></tr></table>`;
+
+  const brief = [
+    `Beste ${esc(c.aanhef?.trim() || "relatie")},`,
+    `Op ${esc(datumLang(c.getekendOp))} tekende ${esc(c.getekendDoor)} namens ${bedrijf} het basiscontract arbodienstverlening met React2u. We hebben de tekst van dat contract aangepast. Hieronder lees je wat er verandert en waarom; de volledige nieuwe tekst zit als pdf bij deze mail.`,
+    ...alineasUit(c.toelichting),
+    `Volgens ${esc(c.beding)} van je contract mogen we de tekst aanpassen aan gewijzigde wet- en regelgeving en aan de eisen van de certificatieregeling arbodiensten, en hem verduidelijken zonder de strekking te wijzigen. We sturen je de aangepaste tekst dan per e-mail, met een toelichting en de datum waarop hij ingaat. Dat is deze mail: de nieuwe tekst geldt vanaf ${esc(vanaf)}.`,
+  ].map((a) => p(a));
+
+  const werkwijze = [
+    { kop: "Lezen", tekst: "De volledige aangepaste tekst zit als pdf bij deze mail en staat op je contractpagina, naast de versie die je tekende." },
+    {
+      kop: "Vragen of bezwaar",
+      tekst: `Heb je vragen, bel of mail ons gerust. Gaat een aanpassing niet rechtstreeks over gewijzigde wet- en regelgeving en ben je het er niet mee eens? Laat het ons dan binnen ${BEZWAAR_TERMIJN} dagen na deze mail schriftelijk weten: dan blijft voor dat onderdeel de bestaande tekst gelden en overleggen we.`,
+    },
+    { kop: `Vanaf ${vanaf}`, tekst: `Dan geldt de aangepaste tekst zonder nadere ondertekening. Je getekende contract en de afspraken uit je offerte blijven zoals ze zijn.` },
+  ];
+
+  const romp = vak(`${brief.join("")}
+${ruimte(8)}
+${eyebrow("Zo werkt het", HUIS.tekst)}
+${stappen(HUIS, werkwijze)}
+${ruimte(34)}
+${scheiding}
+${ruimte(28)}
+${afzenderKaart(c.afzender, HUIS)}
+${ruimte(30)}
+${linkAlsTekst(c.link)}`);
+
+  return omhulsel({
+    basis: c.basis,
+    titel: `Aangepaste tekst van basiscontract ${c.nummer} voor ${c.bedrijf}`,
+    preheader: `De tekst van je basiscontract is aangepast; de nieuwe versie geldt vanaf ${vanaf}. De tekst zit als pdf bij deze mail.`,
+    kaart: kop + romp,
+    voetnoot: "Je krijgt deze mail omdat je het basiscontract met React2u ondertekende. De link naar je contract is persoonlijk.",
     contact: c.contact,
     certificaten: c.certificaten,
   });

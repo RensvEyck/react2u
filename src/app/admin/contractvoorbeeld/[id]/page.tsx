@@ -3,6 +3,7 @@ import { requirePerm } from "@/lib/admin";
 import ContractPagina from "@/components/contract/ContractPagina";
 import type { ChecklistStand } from "@/lib/contractChecklist";
 import type { Contract, ContractPubliek } from "@/lib/contracten";
+import { actieveVersies, type ContractVersie } from "@/lib/contractVersies";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +16,21 @@ export const dynamic = "force-dynamic";
 export default async function ContractVoorbeeld({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { sb } = await requirePerm("bellijst");
-  const [{ data }, { data: checklist }, huis] = await Promise.all([
+  const [{ data }, { data: checklist }, { data: versies }, huis] = await Promise.all([
     sb.from("contracten").select("*").eq("id", id).maybeSingle(),
     sb.from("contract_checklists").select("*").eq("contract_id", id).maybeSingle(),
+    sb.from("contract_versies").select("*").eq("contract_id", id),
     offerteHuisstijl(),
   ]);
   if (!data) notFound();
   const contract: ContractPubliek = data as Contract;
-  return <ContractPagina contract={contract} modus="voorbeeld" contact={huis.contact} checklist={(checklist as ChecklistStand | null) ?? null} />;
+  return (
+    <ContractPagina
+      contract={contract}
+      modus="voorbeeld"
+      contact={huis.contact}
+      checklist={(checklist as ChecklistStand | null) ?? null}
+      versies={actieveVersies((versies as ContractVersie[] | null) || [])}
+    />
+  );
 }

@@ -9,14 +9,18 @@ import {
 } from "@/lib/contracten";
 import { heeftChecklist, type ChecklistStand } from "@/lib/contractChecklist";
 import { checklistPdfBijlage } from "@/lib/contractChecklistBestand";
-import { contractStructuur, standaardTekst, versieVan } from "@/lib/contractTekst";
-import { contractUrl, sendContract } from "@/lib/mail";
+import { contractStructuur, standaardTekst, standaardVersie, versieVan } from "@/lib/contractTekst";
+import { tekstHash, versiePdfBijlage } from "@/lib/contractVersieBestand";
+import { aankondigbaar, AANKONDIGBAAR_UITLEG, bedingArtikel, controleerVanaf, versieOntvanger, type ContractVersie } from "@/lib/contractVersies";
+import { contractUrl, sendContract, sendContractVersie } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import type { VersturenState } from "./offerteActions";
 
 /*
  * Contracten in het beheer (migratie 0031, de resellerovereenkomst sinds 0033):
- * aanmaken, versturen, intrekken.
+ * aanmaken, versturen, intrekken. Sinds 0064 ook een aangepaste tekst
+ * aankondigen bij getekende contracten (artikel 8.4) en die aankondiging
+ * intrekken.
  * Alles achter het salesrecht (`bellijst`), net als offertes. Wat de klant doet
  * (bekijken, tekenen) staat in app/(offerte)/contract/actions.ts; de database
  * laat het beheer die velden ook niet schrijven.
@@ -274,4 +278,136 @@ export async function saveContractNotitie(id: string, fd: FormData) {
   await sb.from("contracten").update({ notitie: tekst(fd, "notitie", 5000) }).eq("id", id);
   ververs(id);
   redirect(`/admin/contracten/${id}?opgeslagen=notitie`);
+}
+
+/* ---------- een aangepaste tekst aankondigen (0064, artikel 8.4) ---------- */
+
+export type AankondigenState = {
+  ok?: boolean;
+  fout?: string;
+  /** Per contract hoe het ging: gemaild, of waarom niet. */
+  uitkomst?: { id: string; bedrijf: string; nummer: string; ok: boolean; melding: string }[];
+} | null;
+
+function versieFoutUit(error: { code?: string; hint?: string; message?: string } | null): string {
+  if (!error) return "Opslaan mislukt.";
+  switch (error.hint) {
+    case "versie-niet-getekend": return "Dit contract is niet getekend.";
+    case "versie-soort": return "Alleen een basiscontract kent een wijzigingsbeding.";
+    case "versie-geen-beding": return "De getekende tekst heeft geen wijzigingsbeding.";
+    case "versie-geldt": return "Deze tekst geldt al en kan niet meer worden ingetrokken.";
+    case "versie-ingetrokken": return "Deze aankondiging was al ingetrokken.";
+    case "versie-vast": return "Een aankondiging kan niet worden gewijzigd.";
+  }
+  if (error.code === "PGRST205" || error.code === "42P01") return "Aankondigen staat nog niet aan: migratie 0064 moet eerst in Supabase worden uitgevoerd.";
+  if (error.code === "23505") return "De huidige tekst is bij dit contract al aangekondigd.";
+  if (error.code === "23514") return "De ingangsdatum ligt te vroeg (ten minste 30 dagen na vandaag, tenzij de wet eerder eist).";
+  return "Opslaan mislukt.";
+}
+
+/**
+ * De huidige standaardtekst aankondigen bij een of meer getekende contracten:
+ * per contract een rij in contract_versies (de database bewaakt het beding en
+ * de termijn), dan de mail met de tekst als pdf aan wie tekende. Lukt de mail
+ * niet, dan wordt de aankondiging meteen ingetrokken, zodat er niets geldt wat
+ * de klant nooit kreeg. Elk contract apart: één mislukking houdt de rest niet op.
+ */
+export async function kondigVersieAan(_prev: AankondigenState, fd: FormData): Promise<AankondigenState> {
+  const { sb, admin } = await requirePerm("bellijst");
+  const ids = fd.getAll("ids").map(String).filter((id) => UUID.test(id));
+  if (!ids.length) return { fout: "Kies ten minste één contract." };
+  const vanaf = String(fd.get("vanaf") || "");
+  const wettelijk = fd.get("wettelijk") === "1";
+  const toelichting = tekst(fd, "toelichting", 5000);
+  const datumFout = controleerVanaf(vanaf, wettelijk);
+  if (datumFout) return { fout: datumFout };
+  if (!toelichting) return { fout: "Schrijf een toelichting: wat er verandert en waarom. Die komt in de mail en in de pdf." };
+
+  const versie = standaardVersie("basiscontract");
+  const nieuweTekst = standaardTekst("basiscontract");
+  const hash = tekstHash(nieuweTekst);
+  const { contact, certificaten } = await offerteHuisstijl();
+  const [{ data: rijen }, { data: bestaand }] = await Promise.all([
+    sb.from("contracten").select("*").in("id", ids),
+    sb.from("contract_versies").select("contract_id, tekst_versie, vanaf, aangekondigd_at, ingetrokken_at").in("contract_id", ids),
+  ]);
+  const contracten = (rijen as Contract[] | null) || [];
+  const versies = (bestaand as Pick<ContractVersie, "contract_id" | "tekst_versie" | "vanaf" | "aangekondigd_at" | "ingetrokken_at">[] | null) || [];
+
+  const uitkomst: NonNullable<AankondigenState>["uitkomst"] = [];
+  for (const id of ids) {
+    const c = contracten.find((r) => r.id === id);
+    if (!c) { uitkomst.push({ id, bedrijf: "Onbekend contract", nummer: "", ok: false, melding: "Dit contract bestaat niet meer." }); continue; }
+    const kan = aankondigbaar(c, versies.filter((v) => v.contract_id === id));
+    if (kan !== "ja") { uitkomst.push({ id, bedrijf: c.bedrijf, nummer: c.nummer, ok: false, melding: AANKONDIGBAAR_UITLEG[kan] }); continue; }
+    const aan = versieOntvanger(c);
+    if (!aan || !EMAIL.test(aan)) { uitkomst.push({ id, bedrijf: c.bedrijf, nummer: c.nummer, ok: false, melding: "Geen e-mailadres bekend." }); continue; }
+    const inhoud = c.getekend_inhoud!;
+
+    const { data, error } = await sb
+      .from("contract_versies")
+      .insert({ contract_id: id, tekst: nieuweTekst, tekst_versie: versie, hash, vanaf, toelichting, wettelijk, aangekondigd_door: admin.email, aan })
+      .select("*")
+      .single();
+    if (error || !data) { uitkomst.push({ id, bedrijf: c.bedrijf, nummer: c.nummer, ok: false, melding: versieFoutUit(error) }); continue; }
+    const v = data as ContractVersie;
+
+    let melding = "";
+    try {
+      const pdf = await versiePdfBijlage(inhoud, v, contractUrl(c.token));
+      const res = await sendContractVersie({
+        to: aan,
+        aanhef: inhoud.getekend_naam.split(" ")[0] || c.contactpersoon?.split(" ")[0] || null,
+        bedrijf: inhoud.opdrachtgever?.naam || c.bedrijf,
+        nummer: c.nummer,
+        link: contractUrl(c.token),
+        versie,
+        vanaf,
+        vorige: versieVan(inhoud.tekst),
+        toelichting,
+        beding: bedingArtikel(inhoud.tekst),
+        getekendOp: inhoud.getekend_at,
+        getekendDoor: inhoud.getekend_naam,
+        afzender: { naam: c.afzender_naam, functie: c.afzender_functie, email: c.afzender_email || CONTRACT_EMAIL, telefoon: c.afzender_telefoon },
+        contact,
+        certificaten,
+        pdf,
+      });
+      if (!res.ok) melding = res.reden === "uit" ? "Mailen staat uit (Resend is niet ingesteld)." : `De mail is niet verstuurd${res.melding ? `: ${res.melding}` : ""}.`;
+    } catch (e) {
+      console.error("[contract] aankondiging mislukt:", e);
+      melding = "De pdf of de mail lukte niet.";
+    }
+    if (melding) {
+      // Niets laten gelden wat de klant nooit kreeg: de aankondiging meteen weer intrekken.
+      await sb.from("contract_versies").update({ ingetrokken_at: new Date().toISOString(), ingetrokken_door: "mail mislukt" }).eq("id", v.id);
+      await log(sb, id, "versie", admin.email, { versie, vanaf, aan, ingetrokken: true, reden: "mail mislukt" });
+      uitkomst.push({ id, bedrijf: c.bedrijf, nummer: c.nummer, ok: false, melding: `${melding} De aankondiging is niet doorgegaan.` });
+      continue;
+    }
+    await log(sb, id, "versie", admin.email, { versie, vanaf, aan, wettelijk });
+    uitkomst.push({ id, bedrijf: c.bedrijf, nummer: c.nummer, ok: true, melding: `Gemaild naar ${aan}` });
+  }
+  ververs();
+  for (const u of uitkomst) if (u.ok) revalidatePath(`/admin/contracten/${u.id}`);
+  revalidatePath("/admin/contracten/versie");
+  return { ok: uitkomst.some((u) => u.ok), uitkomst };
+}
+
+/** Een aankondiging intrekken, zolang de tekst nog niet geldt. De klant krijgt daar geen mail over: dat doe je zelf, met uitleg. */
+export async function trekVersieIn(contractId: string, versieId: string) {
+  const { sb, admin } = await requirePerm("bellijst");
+  const { data, error } = await sb
+    .from("contract_versies")
+    .update({ ingetrokken_at: new Date().toISOString(), ingetrokken_door: admin.email })
+    .eq("id", versieId)
+    .eq("contract_id", contractId)
+    .select("tekst_versie, vanaf, aan")
+    .maybeSingle();
+  if (error || !data) redirect(`/admin/contracten/${contractId}?fout=versie-intrekken`);
+  const v = data as Pick<ContractVersie, "tekst_versie" | "vanaf" | "aan">;
+  await log(sb, contractId, "versie", admin.email, { versie: v.tekst_versie, vanaf: v.vanaf, aan: v.aan, ingetrokken: true });
+  ververs(contractId);
+  revalidatePath("/admin/contracten/versie");
+  redirect(`/admin/contracten/${contractId}?opgeslagen=versie-ingetrokken`);
 }

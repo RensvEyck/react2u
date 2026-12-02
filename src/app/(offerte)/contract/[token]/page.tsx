@@ -8,6 +8,7 @@ import { isCollega } from "@/lib/isCollega";
 import { contractAdminUrl, notifyContractBekeken } from "@/lib/mail";
 import { CONTRACT_EMAIL, CONTRACT_SOORT, soortVan, type ContractPubliek } from "@/lib/contracten";
 import type { ChecklistStand } from "@/lib/contractChecklist";
+import type { ContractVersiePubliek } from "@/lib/contractVersies";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +33,11 @@ export default async function ContractRoute({ params }: { params: Promise<{ toke
   const [collega, huis] = await Promise.all([isCollega(), offerteHuisstijl()]);
   const sb = supabasePublic();
   // De checklist (0042) erbij: null bij een resellerovereenkomst, en zolang er niets is ingevuld.
-  const [{ data }, { data: checklist }] = await Promise.all([
+  // En de aangekondigde teksten (0064): alleen bij een getekend basiscontract, anders null of leeg.
+  const [{ data }, { data: checklist }, { data: versies }] = await Promise.all([
     sb.rpc("contract_bekijken", { p_token: token, p_tel: !collega }),
     sb.rpc("contract_checklist_bekijken", { p_token: token }),
+    sb.rpc("contract_versies_bekijken", { p_token: token }),
   ]);
   const contract = data as ContractPubliek | null;
   if (!contract) notFound();
@@ -60,6 +63,7 @@ export default async function ContractRoute({ params }: { params: Promise<{ toke
       contact={huis.contact}
       vers={netGetekend(contract.getekend_at)}
       checklist={(checklist as ChecklistStand | null) ?? null}
+      versies={(versies as ContractVersiePubliek[] | null) ?? []}
     />
   );
 }

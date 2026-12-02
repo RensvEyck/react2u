@@ -135,6 +135,7 @@ const FOUT_TEKST: Record<string, string> = {
   "migratie-0030": "Brochures staan nog niet aan: migratie 0030 moet eerst in Supabase worden uitgevoerd.",
   // Contracten
   "contract-onvolledig": "Het contract is nog niet compleet: kijk bij Versturen wat er ontbreekt.",
+  "versie-intrekken": "Intrekken lukte niet: de tekst geldt al, of de aankondiging was al ingetrokken.",
   "migratie-0031": "Contracten staan nog niet aan: migratie 0031 moet eerst in Supabase worden uitgevoerd.",
   // Klantevaluaties (0043)
   "evaluatie-onvolledig": "Vul de naam van het bedrijf in voordat je de evaluatie openzet.",
@@ -235,6 +236,7 @@ const OK_TEKST: Record<string, string> = {
   "contract-ingetrokken": "Ingetrokken: de link toont alleen nog je contactgegevens.",
   "contract-heropend": "Het contract staat weer open.",
   "contract-link": "Nieuwe link gemaakt. De oude werkt niet meer.",
+  "versie-ingetrokken": "De aankondiging is ingetrokken. Laat de klant dat zelf weten, met uitleg.",
   sjabloon: "Bewaard als sjabloon. Nieuwe offertes van deze vorm beginnen voortaan hiermee.",
   evaluatie: "Evaluatie opgeslagen.",
   "evaluatie-nieuw": "Evaluatie aangemaakt. Bekijk het voorbeeld en verstuur hem.",

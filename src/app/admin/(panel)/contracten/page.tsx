@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/admin";
 import { CONTRACT_SOORT, CONTRACT_WEERGAVE, contractWeergave, looptijdNu, soortVan, type Contract, type ContractSoort } from "@/lib/contracten";
+import { aankondigbaar, actieveVersies, geldendeVersie, komendeVersies, type ContractVersie } from "@/lib/contractVersies";
+import { standaardVersie } from "@/lib/contractTekst";
 import { datumLang, datumOver, momentLang } from "@/lib/offertes";
-import { LuChevronRight, LuDatabase, LuEye, LuScrollText, LuPlus, LuHandshake, LuClipboardList } from "react-icons/lu";
+import { LuChevronRight, LuDatabase, LuEye, LuScrollText, LuPlus, LuHandshake, LuClipboardList, LuHistory, LuMailPlus } from "react-icons/lu";
 
 /**
  * Alle contracten (migratie 0031 en 0033): de basiscontracten met klanten en
@@ -29,19 +31,25 @@ export default async function Contracten({ searchParams }: { searchParams: Promi
   const { sb } = await requirePerm("bellijst");
   const filter = (await searchParams).soort;
   const gekozen: ContractSoort | null = filter === "reseller" || filter === "basiscontract" ? filter : null;
-  const [{ data, error }, checklistRes] = await Promise.all([
+  const [{ data, error }, checklistRes, versieRes] = await Promise.all([
     sb.from("contracten").select("*").order("created_at", { ascending: false }).limit(300),
     sb.from("contract_checklists").select("contract_id").limit(1000),
+    sb.from("contract_versies").select("*").limit(2000),
   ]);
   const tabel = !error || (error.code !== "PGRST205" && error.code !== "42P01");
   // Welke basiscontracten een ingevulde Checklist arbeidsomstandigheden hebben (0042).
   const metChecklist = new Set(((checklistRes.data as { contract_id: string }[] | null) || []).map((k) => k.contract_id));
+  // Aangekondigde teksten per contract (0064); zonder de tabel gewoon leeg.
+  const versiesPer = new Map<string, ContractVersie[]>();
+  for (const v of (versieRes.data as ContractVersie[] | null) || []) versiesPer.set(v.contract_id, [...(versiesPer.get(v.contract_id) || []), v]);
   const vandaag = datumOver(0);
   const rijen = ((data as Contract[] | null) || []).map((c) => ({ c, w: contractWeergave(c) }));
   const alle = gekozen ? rijen.filter(({ c }) => soortVan(c) === gekozen) : rijen;
   const getekend = alle.filter(({ c }) => c.status === "getekend");
   const open = alle.filter(({ c }) => c.status === "verstuurd");
   const binnenkort = getekend.filter(({ c }) => opzeggenKrap(c, vandaag));
+  // Getekende basiscontracten met een ouder tekstversie die via het wijzigingsbeding bijgewerkt kunnen worden.
+  const aanTeKondigen = rijen.filter(({ c }) => aankondigbaar(c, versiesPer.get(c.id) || []) === "ja");
 
   return (
     <div className="space-y-6">
@@ -53,10 +61,28 @@ export default async function Contracten({ searchParams }: { searchParams: Promi
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/admin/contracten/versie" className="abtn-ghost" title="Een nieuwe tekst van het basiscontract aankondigen bij klanten die al getekend hebben (artikel 8.4)"><LuMailPlus /> Tekst aankondigen</Link>
           <Link href="/admin/contracten/nieuw?soort=reseller" className="abtn-ghost"><LuHandshake /> Nieuwe resellerovereenkomst</Link>
           <Link href="/admin/contracten/nieuw" className="abtn"><LuPlus /> Nieuw basiscontract</Link>
         </div>
       </div>
+
+      {aanTeKondigen.length > 0 && (
+        <section className="acard flex flex-wrap items-center justify-between gap-4 border-[#312e82]/15 bg-[#eef0ff] p-5">
+          <div className="flex items-start gap-3">
+            <LuHistory className="mt-0.5 shrink-0 text-[20px] text-[#312e82]" />
+            <div>
+              <p className="font-heading text-[15px] font-bold text-[#312e82]">
+                {aanTeKondigen.length === 1 ? "Eén getekend basiscontract heeft" : `${aanTeKondigen.length} getekende basiscontracten hebben`} nog een oudere tekst
+              </p>
+              <p className="mt-0.5 text-[13.5px] text-[#312e82]/75">
+                De standaardtekst is nu de versie {standaardVersie("basiscontract")}. Via het wijzigingsbeding (artikel 8.4) kondig je de nieuwe tekst per mail aan; hij geldt dan na dertig dagen zonder nieuwe handtekening.
+              </p>
+            </div>
+          </div>
+          <Link href="/admin/contracten/versie" className="abtn"><LuMailPlus /> Nieuwe tekst aankondigen</Link>
+        </section>
+      )}
 
       {rijen.some(({ c }) => soortVan(c) === "reseller") && (
         <nav aria-label="Soort contract" className="flex flex-wrap gap-2">
@@ -127,6 +153,9 @@ export default async function Contracten({ searchParams }: { searchParams: Promi
                   const reseller = soortVan(c) === "reseller";
                   const n = !reseller && c.ingangsdatum && c.einddatum ? looptijdNu(c.ingangsdatum, c.einddatum, vandaag) : null;
                   const krap = opzeggenKrap(c, vandaag);
+                  const versies = actieveVersies(versiesPer.get(c.id));
+                  const geldend = geldendeVersie(versies, vandaag);
+                  const komend = komendeVersies(versies, vandaag)[0];
                   const activiteit = c.getekend_at
                     ? `Getekend ${momentLang(c.getekend_at)}`
                     : c.laatst_bekeken_at
@@ -147,6 +176,11 @@ export default async function Contracten({ searchParams }: { searchParams: Promi
                           <span className="apill" style={{ background: s.achter, color: s.kleur }}>{s.label}</span>
                           {c.aantal_bekeken > 0 && c.status !== "getekend" && <span className="inline-flex items-center gap-1 text-[12.5px] text-black/45"><LuEye /> {c.aantal_bekeken}</span>}
                           {metChecklist.has(c.id) && <span className="inline-flex items-center gap-1 text-[12.5px] text-[#0b5f5a]" title="Checklist arbeidsomstandigheden ingevuld"><LuClipboardList /> Checklist</span>}
+                          {komend ? (
+                            <span className="inline-flex items-center gap-1 text-[12.5px] text-[#312e82]" title={`Aangekondigd op ${datumLang(komend.aangekondigd_at)}: de tekst ${komend.tekst_versie} geldt vanaf ${datumLang(komend.vanaf)}`}><LuHistory /> Tekst {komend.tekst_versie} vanaf {datumLang(komend.vanaf)}</span>
+                          ) : geldend ? (
+                            <span className="inline-flex items-center gap-1 text-[12.5px] text-black/45" title={`Aangekondigd op ${datumLang(geldend.aangekondigd_at)}, geldt sinds ${datumLang(geldend.vanaf)}`}><LuHistory /> Tekst {geldend.tekst_versie}</span>
+                          ) : null}
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-black/60">

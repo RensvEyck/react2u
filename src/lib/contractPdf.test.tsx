@@ -8,7 +8,7 @@ const { CONTACT_FALLBACK } = await import("./content");
 const CERTIFICATEN = [{ alt: "ISO 9001:2015", href: "https://react2u.nl/certificaten/iso-9001.pdf", image: "" }, { alt: "FD Certificaat", href: "", image: "" }];
 const { CONTRACT_STANDAARD, CONTRACT_VERSIE, RESELLER_VERSIE, resellerTekst } = await import("./contractTekst");
 const { opdrachtnemerUit } = await import("./contracten");
-const { contractMailHtml, contractCodeHtml, contractGetekendHtml, contractChecklistHtml } = await import("./contractMail");
+const { contractMailHtml, contractCodeHtml, contractGetekendHtml, contractChecklistHtml, contractVersieHtml } = await import("./contractMail");
 import type { ContractCertificaat, GetekendContract } from "./contracten";
 
 const inhoud: GetekendContract = {
@@ -43,6 +43,39 @@ describe("contractPdf", () => {
     const concept = await contractPdf({ inhoud: leeg, hash: "", handtekening: null, certificaat: null, contact: CONTACT_FALLBACK, certificaten: CERTIFICATEN, link: "https://react2u.nl/contract/abc", concept: true });
     expect(concept.toString("latin1")).toContain("arbodienstverlening, concept");
   }, 60_000);
+});
+
+describe("een aangepaste tekst (0064)", () => {
+  const versie = {
+    id: "v1", tekst: `${CONTRACT_STANDAARD}\n\n8.5. Een bepaling die er in een latere versie bij kwam.`, tekst_versie: "maart 2027", hash: "c".repeat(64),
+    vanaf: "2027-04-01", toelichting: "De tekst is aangepast aan de nieuwe regeling.\n\nDe looptijd en de tarieven veranderen niet.", aangekondigd_at: "2027-03-01T10:00:00Z",
+  };
+
+  it("als pdf: op de getekende kop, zonder handtekeningen en certificaat, met ingangsdatum en kenmerk", async () => {
+    const pdf = await contractPdf({ inhoud, hash: "", handtekening: null, certificaat: null, contact: CONTACT_FALLBACK, certificaten: CERTIFICATEN, link: "https://react2u.nl/contract/abc", versie });
+    const t = pdf.toString("latin1");
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(t).toContain("basiscontract, arbodienstverlening, aangepaste tekst");
+    expect(t).not.toContain("ondertekeningscertificaat");
+    // De hele tekst van acht artikelen plus 8.5, de lettertypen en het logo; geen handtekening van de bestuurder.
+    expect(pdf.length).toBeGreaterThan(30_000);
+  }, 60_000);
+
+  it("als mail: de toelichting, het beding, de ingangsdatum en de weg naar bezwaar", () => {
+    const html = contractVersieHtml({
+      basis: "https://react2u.nl", aanhef: "Marieke", bedrijf: "Bakkerij Jansen", nummer: "C2026-0001", link: "https://react2u.nl/contract/abc",
+      versie: "maart 2027", vanaf: "2027-04-01", vorige: "december 2026", toelichting: versie.toelichting, beding: "artikel 8.4",
+      getekendOp: "2026-11-04T09:12:33Z", getekendDoor: "Marieke Jansen",
+      afzender: { naam: "Rens van Eyck", functie: "Bestuurder", email: "sales@react2u.nl", telefoon: null }, contact: CONTACT_FALLBACK, certificaten: CERTIFICATEN,
+    });
+    expect(html).toContain("Beste Marieke,");
+    expect(html).toContain("De tekst is aangepast aan de nieuwe regeling.");
+    expect(html).toContain("Volgens artikel 8.4 van je contract");
+    expect(html).toContain("geldt vanaf 1 april 2027");
+    expect(html).toContain("vervangt versie december 2026");
+    expect(html).toContain("binnen 30 dagen na deze mail schriftelijk weten");
+    expect(html).toContain("Aangepaste tekst van basiscontract C2026-0001 voor Bakkerij Jansen");
+  });
 });
 
 describe("resellerovereenkomst als pdf", () => {
