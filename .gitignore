@@ -50,3 +50,6 @@ next-env.d.ts
 
 # lokale databaseback-ups (zie backups/*.sql), nooit committen
 /backups
+
+# De Supabase CLI zet hier zijn koppeling; die hoort niet in de repo (koppel in een scratch-map).
+supabase/.temp/

@@ -1,10 +1,15 @@
 import Link from "next/link";
+import { LuCheck, LuMinus } from "react-icons/lu";
 import { outfit } from "./HomeVerhaal";
 import { NAVY, PINK, TEAL, ORANGE, SKY, BODY, MUTE, LINE, SOFT, LAV, kop, BREED, Eyebrow, Kruimels, Pijl, Vink, Strook } from "./Gedeeld";
 import Beeld from "@/components/site/Beeld";
 import BedrijfsartsFormulier from "./BedrijfsartsFormulier";
+import WachttijdTool from "./collectief/WachttijdTool";
+import WeekPlanner from "./collectief/WeekPlanner";
+import { Zegel } from "./collectief/Zegel";
 import { conceptenActief } from "@/lib/concept";
-import { BELOFTE_WERKDAGEN, binnenBelofte, heeftMeting, wachttijdGetal, type BelofteSettings } from "@/lib/collectief";
+import { BELOFTE_WERKDAGEN, binnenBelofte, heeftMeting, metingReeks, periodeKort, wachttijdGetal, type BelofteSettings } from "@/lib/collectief";
+import { metJaar, type TarievenSettings } from "@/lib/tarieven";
 import { pad, telefoonInTaal, type Taal } from "@/lib/taal";
 import { woordenboek } from "@/lib/woordenboek";
 
@@ -12,22 +17,34 @@ import { woordenboek } from "@/lib/woordenboek";
 
 /*
  * De blokken van het bedrijfsartsencollectief (lib/collectief.ts), in de taal
- * van de doelgroeppagina's (Doelgroep.tsx): koppen in Outfit, tekst in DM Sans,
- * vlakken in lavendel, zand en indigo, roze alleen voor de hoofdactie.
+ * van het startscherm en de homepage (HomeVerhaal.tsx): grote koppen in drie
+ * kleuren, mensen in ronde foto's tussen gekleurde stippen, zand en wit om en
+ * om, indigo voor het slot, roze alleen voor de hoofdactie.
  *
- * - bcBelofte:   de kop van /snel-een-bedrijfsarts, met de meter die de
- *                gemeten wachttijd uit Instellingen naast de belofte zet;
- * - bcGezichten: de vaste bedrijfsartsen met naam en regio; een arts staat pas
- *                live met `bevestigd: true`, staging toont de rest als concept;
- * - bcVerdeling: wat jij houdt, wat wij doen (twee kolommen);
- * - bcPunten:    een raster van korte punten met een gekleurde streep;
- * - bcWoord:     een citaat, pas live met `goedgekeurd: true` (zoals ptQuotes);
- * - bcStrook:    een indigo band met één knop;
- * - bcAanmelden: het kennismaakformulier voor bedrijfsartsen, zoals ptAanmelden.
+ * /zelfstandig-bedrijfsarts (voor artsen)
+ * - bcManifest:    de kop als manifest, met de constellatie van foto's;
+ * - bcVerdeling:   wat jij houdt, wat wij doen;
+ * - bcWeek:        de weekplanner (collectief/WeekPlanner.tsx);
+ * - bcVergelijk:   loondienst, detachering of het collectief, naast elkaar;
+ * - bcTransparant: wat de werkgever betaalt staat open, jouw aandeel is afgesproken;
+ * - bcPunten:      korte punten met een gekleurde streep;
+ * - bcWoord:       een citaat, pas live met `goedgekeurd: true`;
+ * - bcAanmelden:   het kennismaakformulier.
+ *
+ * /snel-een-bedrijfsarts (voor werkgevers)
+ * - bcBelofte:     de kop met het zegel en de meter (gemeten wachttijd uit
+ *                  Instellingen, met de maanden ervoor);
+ * - bcDagen:       van melding tot spreekuur, dag voor dag;
+ * - bcWachttijd:   de rekenhulp (collectief/WachttijdTool.tsx);
+ * - bcGezichten:   de vaste bedrijfsartsen als constellatie; een arts staat
+ *                  pas live met `bevestigd: true`, tot die tijd de regio's;
+ * - bcVergelijk, bcPunten, bcStrook zoals hierboven.
  */
 
 type Crumb = { label: string; href: string };
-type Ctx = { lang?: Taal; crumbs?: Crumb[]; belofte?: BelofteSettings };
+type Ctx = { lang?: Taal; crumbs?: Crumb[]; belofte?: BelofteSettings; tarieven?: TarievenSettings };
+
+const ROOD = "#CA152A";
 
 function anker(d: any) {
   return d.anchor ? { id: d.anchor, className: "scroll-mt-28" } : {};
@@ -40,56 +57,167 @@ function Knop({ href, children, stijl = "roze" }: { href: string; children: Reac
     wit: "hv-btn bg-white text-[#322E83] border-[1.5px] border-white hover:bg-[#ECEBF5]",
     witrand: "hv-btn border-[1.5px] border-white/50 text-white hover:bg-white/10",
   }[stijl];
-  const cls = `${kleur} inline-flex h-[52px] items-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[15px] font-bold`;
+  const cls = `${kleur} inline-flex h-[54px] items-center gap-2.5 whitespace-nowrap rounded-full px-6 text-[15px] font-bold`;
   const extern = /^(tel:|mailto:|#|https?:)/.test(href);
   return extern ? <a href={href} className={cls}>{children}<Pijl /></a> : <Link href={href} className={cls}>{children}<Pijl /></Link>;
 }
 
+function Knoppen({ list }: { list: any[] }) {
+  if (!list?.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2.5 pt-1">
+      {list.map((k, i) => <Knop key={i} href={k.href} stijl={i ? "rand" : "roze"}>{k.label}</Knop>)}
+    </div>
+  );
+}
+
 /** Eyebrow en kop links, de toelichting rechts: dezelfde sectiekop als op /werkgevers. */
-function Sectiekop({ d, size = 44 }: { d: any; size?: number }) {
+function Sectiekop({ d, size = 46, kleur = PINK }: { d: any; size?: number; kleur?: string }) {
   return (
     <div className="grid gap-5 lg:grid-cols-12 lg:items-end lg:gap-6">
       <div className="flex flex-col gap-4 lg:col-span-7">
-        {d.eyebrow && <Eyebrow>{d.eyebrow}</Eyebrow>}
-        <h2 className={`${kop} m-0 whitespace-pre-line leading-[1.1] tracking-[-0.9px]`} style={{ color: NAVY, fontSize: `clamp(32px, 4vw, ${size}px)` }}>{d.heading}</h2>
+        {d.eyebrow && <Eyebrow kleur={kleur}>{d.eyebrow}</Eyebrow>}
+        <h2 className={`${kop} m-0 whitespace-pre-line text-balance leading-[1.08] tracking-[-0.9px]`} style={{ color: NAVY, fontSize: `clamp(32px, 4vw, ${size}px)` }}>{d.heading}</h2>
       </div>
-      {d.text && <p className="m-0 text-[16px] leading-[1.7] md:text-[17px] lg:col-span-4 lg:col-start-9" style={{ color: BODY }}>{d.text}</p>}
+      {d.text && <p className="m-0 text-[16.5px] leading-[1.7] md:text-[17.5px] lg:col-span-4 lg:col-start-9" style={{ color: BODY }}>{d.text}</p>}
     </div>
   );
 }
 
 /** Het label Concept op iets dat alleen staging toont. */
-function ConceptLabel({ tekst }: { tekst?: string }) {
+function ConceptLabel({ tekst, className = "absolute right-5 top-5 z-10" }: { tekst?: string; className?: string }) {
   return (
-    <span className="absolute right-5 top-5 z-10 rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[1px]" style={{ background: "#FFF4D6", color: "#8A5A00" }}>
+    <span className={`${className} rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-[1px]`} style={{ background: "#FFF4D6", color: "#8A5A00" }}>
       {tekst || "Concept"}
     </span>
   );
 }
 
-/* ---------- De belofte, met de meter ---------- */
-
-/** Vult {periode}, {wachttijd} en {aantal} in een tekst uit de blokdata. */
-function vul(s: unknown, b: BelofteSettings | null): string {
-  return String(s ?? "").replace("{periode}", b?.periode ?? "").replace("{wachttijd}", b?.wachttijd ?? "").replace("{aantal}", b?.aantal ?? "");
+function initialen(naam: string): string {
+  return naam.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 }
 
+/** Home › … › deze pagina, uit het kruimelpad dat de pagina meegeeft. */
+function kruimels(ctx: Ctx | undefined, taal: Taal) {
+  const t = woordenboek(taal);
+  const crumbs = ctx?.crumbs ?? [];
+  return [{ label: t.algemeen.home, href: pad(taal, "home") }, ...crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c))];
+}
+
+/* ---------- De constellatie: ronde foto's tussen gekleurde stippen ---------- */
+
+// Op een vlak van 640×620, in procenten zodat hij meeschaalt (zoals op de homepage).
+const CW = 640, CH = 620;
+const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+const STIPPEN: [number, number, number, string, number][] = [
+  [250, 10, 46, TEAL, 2], [318, 36, 34, TEAL, 1], [560, 60, 40, NAVY, 3], [140, 96, 30, SKY, 1],
+  [40, 410, 54, ORANGE, 2], [96, 478, 30, ORANGE, 1],
+  [470, 320, 62, PINK, 3], [480, 420, 38, ROOD, 1], [550, 390, 30, ROOD, 2], [596, 340, 44, ROOD, 3],
+  [200, 560, 34, PINK, 1], [450, 540, 26, PINK, 2],
+];
+const PLEKKEN: [number, number, number, number][] = [[330, 70, 200, 1], [70, 160, 220, 3], [320, 380, 170, 2]];
+const CIRKEL_TINT = [LAV, "#E5F5F4", "#FDECF4"];
+const CIRKEL_KLEUR = [NAVY, TEAL, PINK];
+
+type Cirkel = { image?: string; alt?: string; focus?: string; naam?: string; sub?: string; concept?: string };
+
 /**
- * De schaal onder de meter: nul tot zeven werkdagen, groen tot aan de belofte,
- * roze erna, met een stip op de gemeten waarde. Zonder meting alleen de schaal.
+ * Drie cirkels: een foto, of zonder foto een tint met de initialen (of een
+ * stip) en daaronder een naam en een regel. Decoratie als er niets te zeggen
+ * is; met namen een lijst, want dan staan er mensen op.
  */
+function Constellatie({ cirkels, decoratie }: { cirkels: Cirkel[]; decoratie?: boolean }) {
+  const drie = cirkels.slice(0, 3);
+  return (
+    <div aria-hidden={decoratie || undefined} className="relative mx-auto w-full max-w-[600px] lg:ml-auto" style={{ aspectRatio: `${CW} / ${CH}` }}>
+      {STIPPEN.map(([x, y, s, c, f], i) => (
+        <span key={`s${i}`} aria-hidden className={`hv-f${f} absolute rounded-full`} style={{ left: pct(x, CW), top: pct(y, CH), width: pct(s, CW), aspectRatio: "1", background: c }} />
+      ))}
+      {drie.map((c, i) => {
+        const [x, y, s, f] = PLEKKEN[i];
+        return (
+          <div key={`c${i}`} className={`hv-f${f} absolute flex flex-col items-center gap-2`} style={{ left: pct(x, CW), top: pct(y, CH), width: pct(s, CW) }}>
+            <span className="relative block w-full overflow-hidden rounded-full" style={{ aspectRatio: "1", containerType: "inline-size", background: CIRKEL_TINT[i], boxShadow: "0 0 0 6px #ffffff, 0 30px 60px -30px rgba(50,46,131,.5)" }}>
+              {c.image ? (
+                <Beeld src={c.image} alt={c.alt || c.naam || ""} fill sizes={`(min-width: 1440px) ${s}px, (min-width: 768px) ${Math.round((s / CW) * 50)}vw, ${Math.round((s / CW) * 100)}vw`} className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: c.focus || "50% 40%" }} />
+              ) : c.naam ? (
+                <span className={`${kop} absolute inset-0 grid place-items-center text-[clamp(22px,22cqw,44px)] tracking-[-1px]`} style={{ color: CIRKEL_KLEUR[i] }}>{initialen(c.naam)}</span>
+              ) : (
+                <span className="absolute inset-0 grid place-items-center px-[12%] text-center text-[clamp(12px,8cqw,17px)] font-bold leading-[1.25]" style={{ color: CIRKEL_KLEUR[i] }}>
+                  <span className="flex flex-col items-center gap-2">
+                    <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: CIRKEL_KLEUR[i] }} />{c.sub}
+                  </span>
+                </span>
+              )}
+            </span>
+            {(c.naam || c.concept) && (
+              <span className="flex flex-col items-center gap-0.5 text-center">
+                {c.naam && <span className="rounded-full bg-white px-3 py-1 text-[13.5px] font-bold leading-tight md:text-[15px]" style={{ color: NAVY, boxShadow: "0 6px 16px -8px rgba(50,46,131,.35)" }}>{c.naam}</span>}
+                {c.naam && c.sub && <span className="text-[12.5px] font-bold md:text-[13.5px]" style={{ color: MUTE }}>{c.sub}</span>}
+                {c.concept && <ConceptLabel tekst={c.concept} className="mt-1" />}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- Manifest: de kop van /zelfstandig-bedrijfsarts ---------- */
+
+const KOP_KLEUREN = [NAVY, TEAL, PINK];
+
+export function BcManifest({ d, asH1, ctx }: { d: any; asH1?: boolean; ctx?: Ctx }) {
+  const H = asH1 ? "h1" : "h2";
+  const taal: Taal = ctx?.lang ?? "nl";
+  const lines: string[] = (d.lines || []).filter(Boolean);
+  const kern: string[] = d.kern || [];
+  const fotos: Cirkel[] = (d.photos || []).filter((p: any) => p?.image);
+  return (
+    <section aria-label={d.eyebrow || lines[0] || d.heading} className={`hv ${outfit.variable}`} style={{ background: SOFT }}>
+      <div className={`${BREED} grid items-center gap-10 pb-14 pt-6 md:grid-cols-12 md:gap-6 md:pb-24 md:pt-10 lg:pb-[104px] lg:pt-14`}>
+        <div className="flex flex-col gap-6 md:col-span-6 lg:col-span-5">
+          <Kruimels items={kruimels(ctx, taal)} taal={taal} />
+          {d.eyebrow && <Eyebrow kleur={TEAL}>{d.eyebrow}</Eyebrow>}
+          <H className={`${kop} m-0 text-balance text-[40px] leading-[1.02] tracking-[-1.2px] md:text-[46px] lg:text-[58px] lg:tracking-[-1.8px]`}>
+            {lines.map((l, i) => <span key={i} className="block" style={{ color: KOP_KLEUREN[i % 3] }}>{l}</span>)}
+          </H>
+          {d.text && <p className="m-0 max-w-[560px] text-[17px] leading-[1.7] md:text-[19px]" style={{ color: BODY }}>{d.text}</p>}
+          <Knoppen list={d.buttons} />
+          {kern.length > 0 && (
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0 pt-2">
+              {kern.map((k, i) => (
+                <li key={i} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[14px] font-bold" style={{ color: NAVY }}>
+                  <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: KOP_KLEUREN[i % 3] }} />{k}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="md:col-span-6 lg:col-span-7 lg:col-start-6">
+          <Constellatie cirkels={fotos} decoratie={fotos.every((f) => !f.alt)} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- De belofte: kop met zegel en meter (/snel-een-bedrijfsarts) ---------- */
+
+function vul(s: unknown, w: Record<string, string>): string {
+  return String(s ?? "").replace(/\{(\w+)\}/g, (_, k) => w[k] ?? "");
+}
+
+/** De schaal onder de meter: nul tot zeven werkdagen, groen tot de belofte, roze erna, een stip op de meting. */
 function Schaal({ n }: { n: number | null }) {
   const max = 7;
   const grens = (BELOFTE_WERKDAGEN / max) * 100;
   const pos = n === null ? null : (Math.min(Math.max(n, 0.15), max) / max) * 100;
   const binnen = n !== null && n <= BELOFTE_WERKDAGEN;
   return (
-    <div
-      role={n === null ? undefined : "img"}
-      aria-hidden={n === null ? true : undefined}
-      aria-label={n === null ? undefined : `Gemeten ${String(n).replace(".", ",")} werkdagen; de belofte is binnen ${BELOFTE_WERKDAGEN} werkdagen`}
-      className="flex flex-col gap-2"
-    >
+    <div role={n === null ? undefined : "img"} aria-hidden={n === null ? true : undefined}
+      aria-label={n === null ? undefined : `Gemeten ${String(n).replace(".", ",")} werkdagen; de belofte is binnen ${BELOFTE_WERKDAGEN} werkdagen`} className="flex flex-col gap-2">
       <div className="relative flex h-3 w-full">
         <span className="h-full rounded-l-full" style={{ width: `${grens}%`, background: "#CDEBE9" }} />
         <span className="h-full flex-1 rounded-r-full" style={{ background: "#F9D7E6" }} />
@@ -107,9 +235,37 @@ function Schaal({ n }: { n: number | null }) {
   );
 }
 
-function Meter({ m, b }: { m: any; b: BelofteSettings | null }) {
-  const n = b ? wachttijdGetal(b) : null;
-  const ok = b ? binnenBelofte(b) : null;
+/** De maanden ervoor als staafjes: hoe hoger, hoe langer de wachttijd; groen binnen de belofte, roze erbuiten. */
+function Maanden({ b, m }: { b: BelofteSettings; m: any }) {
+  const reeks = metingReeks(b, 6);
+  if (reeks.length < 2) return null;
+  const max = 7;
+  return (
+    <div className="flex flex-col gap-2 border-t pt-4" style={{ borderColor: LINE }}>
+      <span className="text-[12.5px] font-bold uppercase tracking-[1.2px]" style={{ color: MUTE }}>{m.maandenKop || "De maanden ervoor"}</span>
+      <ol className="m-0 flex list-none items-end gap-2 p-0" aria-label={m.maandenKop || "De maanden ervoor"}>
+        {reeks.map((x) => {
+          const n = wachttijdGetal(x) ?? 0;
+          const h = Math.max(8, Math.min(n / max, 1) * 56);
+          const binnen = n <= BELOFTE_WERKDAGEN;
+          return (
+            <li key={x.periode} className="flex flex-1 flex-col items-center gap-1" aria-label={`${x.periode}: ${x.wachttijd} werkdagen`}>
+              <span className="text-[12px] font-bold" style={{ color: binnen ? TEAL : PINK }}>{x.wachttijd}</span>
+              <span className="w-full rounded-t-[6px]" style={{ height: h, background: binnen ? TEAL : PINK, opacity: 0.85 }} />
+              <span className="text-[11.5px] font-bold uppercase" style={{ color: MUTE }}>{periodeKort(x.periode)}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function Meter({ m, b }: { m: any; b: BelofteSettings | undefined }) {
+  const meting = b && heeftMeting(b) ? b : null;
+  const n = meting ? wachttijdGetal(meting) : null;
+  const ok = meting ? binnenBelofte(meting) : null;
+  const w = { periode: meting?.periode ?? "", wachttijd: meting?.wachttijd ?? "", aantal: meting?.aantal ?? "" };
   return (
     <div className="relative z-10 mx-3 -mt-10 flex flex-col gap-5 rounded-[24px] bg-white p-6 shadow-[0_30px_60px_-30px_rgba(50,46,131,0.35)] md:mx-8 md:-mt-14 md:p-7">
       <span className="flex items-center gap-2.5 text-[13px] font-bold uppercase tracking-[1.6px]" style={{ color: NAVY }}>
@@ -121,11 +277,11 @@ function Meter({ m, b }: { m: any; b: BelofteSettings | null }) {
           <span className={`${kop} text-[26px] leading-[1.05] tracking-[-0.7px] md:text-[28px]`} style={{ color: NAVY }}>{m.belofteWaarde}</span>
         </div>
         <div className="flex flex-col gap-1">
-          {b ? (
+          {meting ? (
             <>
-              <span className="text-[13.5px] font-bold" style={{ color: MUTE }}>{vul(m.gemetenLabel, b)}</span>
-              <span className={`${kop} text-[26px] leading-[1.05] tracking-[-0.7px] md:text-[28px]`} style={{ color: ok ? TEAL : PINK }}>{vul(m.gemetenWaarde, b)}</span>
-              {b.aantal && <span className="text-[13.5px]" style={{ color: MUTE }}>{vul(m.gemetenSub, b)}</span>}
+              <span className="text-[13.5px] font-bold" style={{ color: MUTE }}>{vul(m.gemetenLabel, w)}</span>
+              <span className={`${kop} text-[26px] leading-[1.05] tracking-[-0.7px] md:text-[28px]`} style={{ color: ok ? TEAL : PINK }}>{vul(m.gemetenWaarde, w)}</span>
+              {meting.aantal && <span className="text-[13.5px]" style={{ color: MUTE }}>{vul(m.gemetenSub, w)}</span>}
             </>
           ) : (
             <span className="text-[14.5px] leading-[1.55]" style={{ color: BODY }}>{m.leeg}</span>
@@ -133,48 +289,43 @@ function Meter({ m, b }: { m: any; b: BelofteSettings | null }) {
         </div>
       </div>
       <Schaal n={n} />
+      {b && <Maanden b={b} m={m} />}
       {m.uitleg && <p className="m-0 text-[13px] leading-[1.55]" style={{ color: MUTE }}>{m.uitleg}</p>}
     </div>
   );
 }
 
-/** De kleuren van de drie feiten onder de kop, in deze volgorde. */
 const FEIT_KLEUREN = [PINK, ORANGE, TEAL];
 
 export function BcBelofte({ d, asH1, ctx }: { d: any; asH1?: boolean; ctx?: Ctx }) {
   const H = asH1 ? "h1" : "h2";
   const taal: Taal = ctx?.lang ?? "nl";
-  const t = woordenboek(taal);
-  const crumbs = ctx?.crumbs ?? [];
-  const kruimels = [
-    { label: t.algemeen.home, href: pad(taal, "home") },
-    ...crumbs.map((c, i) => (i === crumbs.length - 1 ? { label: c.label } : c)),
-  ];
-  const knoppen: any[] = d.buttons || [];
+  const lines: string[] = (d.lines || (d.heading ? String(d.heading).split("\n") : [])).filter(Boolean);
   const feiten: any[] = d.feiten || [];
-  const meting = ctx?.belofte && heeftMeting(ctx.belofte) ? ctx.belofte : null;
   return (
-    <section aria-label={d.eyebrow || d.heading} className={`hv ${outfit.variable} bg-white px-[6px] pt-4 md:px-10 md:pt-8 lg:px-16 xl:mx-auto xl:max-w-[1440px] xl:px-[120px]`} style={{ color: NAVY }}>
+    <section aria-label={d.eyebrow || lines.join(" ")} className={`hv ${outfit.variable} bg-white px-[6px] pt-4 md:px-10 md:pt-8 lg:px-16 xl:mx-auto xl:max-w-[1440px] xl:px-[120px]`} style={{ color: NAVY }}>
       <div className="relative overflow-hidden rounded-[28px] md:rounded-[36px]" style={{ background: LAV }}>
         <span aria-hidden className="absolute right-[-160px] top-[-220px] h-[640px] w-[640px] rounded-full" style={{ background: NAVY, opacity: 0.07 }} />
         <span aria-hidden className="absolute bottom-[-260px] left-[-120px] h-[420px] w-[420px] rounded-full" style={{ background: TEAL, opacity: 0.08 }} />
         <div className="relative grid gap-10 px-5 pb-6 pt-9 md:gap-12 md:px-14 md:pb-10 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-8 lg:px-16 lg:py-16">
           <div className="flex flex-col gap-6 lg:col-span-6">
-            <Kruimels items={kruimels} taal={taal} />
-            {d.eyebrow && <Eyebrow>{d.eyebrow}</Eyebrow>}
-            <H className={`${kop} m-0 whitespace-pre-line text-[42px] leading-[0.98] tracking-[-1.4px] md:text-[64px] md:tracking-[-2.2px] xl:text-[72px] xl:tracking-[-2.6px]`}>{d.heading}</H>
+            <Kruimels items={kruimels(ctx, taal)} taal={taal} />
+            {d.eyebrow && <Eyebrow kleur={TEAL}>{d.eyebrow}</Eyebrow>}
+            <H className={`${kop} m-0 text-balance text-[42px] leading-[0.98] tracking-[-1.4px] md:text-[60px] md:tracking-[-2.2px] xl:text-[68px] xl:tracking-[-2.6px]`}>
+              {lines.map((l, i) => <span key={i} className="block" style={{ color: KOP_KLEUREN[i % 3] }}>{l}</span>)}
+            </H>
             {d.text && <p className="m-0 max-w-[560px] text-[17px] leading-[1.65] md:text-[19px]" style={{ color: BODY }}>{d.text}</p>}
-            {knoppen.length > 0 && (
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                {knoppen.map((k, i) => <Knop key={i} href={k.href} stijl={i ? "rand" : "roze"}>{k.label}</Knop>)}
-              </div>
-            )}
+            <Knoppen list={d.buttons} />
           </div>
-          <div className="relative flex flex-col lg:col-span-6">
-            <div className="relative h-[260px] overflow-hidden rounded-[24px] md:h-[400px] lg:h-[460px]">
+          <div className="relative flex flex-col pt-10 lg:col-span-6 lg:pt-12">
+            <div className="relative h-[260px] overflow-hidden rounded-[24px] md:h-[400px] lg:h-[440px]">
               <Beeld src={d.image} alt={d.alt || ""} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: d.focus || "50% 35%" }} />
             </div>
-            {d.meter && <Meter m={d.meter} b={meting} />}
+            <div className="absolute left-2 top-0 z-20 md:left-4 md:top-0">
+              <Zegel size={128} className="md:hidden" />
+              <Zegel size={176} className="hidden md:block" />
+            </div>
+            {d.meter && <Meter m={d.meter} b={ctx?.belofte} />}
           </div>
         </div>
       </div>
@@ -195,91 +346,139 @@ export function BcBelofte({ d, asH1, ctx }: { d: any; asH1?: boolean; ctx?: Ctx 
   );
 }
 
-/* ---------- Gezichten: de vaste bedrijfsartsen ---------- */
+/* ---------- Van melding tot spreekuur, dag voor dag ---------- */
 
-/** De initialen voor de plek van een foto die er nog niet is. */
-function initialen(naam: string): string {
-  return naam.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
-}
+const DAG_KLEUR: Record<string, string> = { jij: NAVY, casemanager: TEAL, bedrijfsarts: PINK };
 
-function ArtsKaart({ a, d }: { a: any; d: any }) {
-  const naam: string = a.naam || "";
+export function BcDagen({ d }: { d: any }) {
+  const items: any[] = d.items || [];
   return (
-    <div className="relative flex flex-col gap-4 rounded-[26px] bg-white p-5 md:p-6">
-      {!a.bevestigd && <ConceptLabel tekst={d.conceptLabel} />}
-      <div className="relative h-[200px] overflow-hidden rounded-[18px]" style={{ background: LAV }}>
-        {a.foto ? (
-          <Beeld src={a.foto} alt={naam ? `${naam}, ${d.rol || "bedrijfsarts"}` : ""} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: a.focus || "50% 30%" }} />
-        ) : (
-          <span aria-hidden className={`${kop} absolute left-1/2 top-1/2 grid h-24 w-24 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[30px] tracking-[-1px]`} style={{ color: NAVY }}>
-            {naam ? initialen(naam) : <span className="h-3 w-3 rounded-full" style={{ background: PINK }} />}
-          </span>
-        )}
+    <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable} bg-white`}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
+        <Sectiekop d={d} kleur={TEAL} />
+        <div className="relative pt-5">
+          <Strook n={items.length} label={d.heading} className={`grid gap-4 sm:grid-cols-2 ${items.length === 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"} lg:gap-5`}>
+            {items.map((it, i) => {
+              const kleur = DAG_KLEUR[String(it.wie || "").toLowerCase()] || NAVY;
+              return (
+                <div key={i} className="relative flex flex-col gap-3 rounded-[24px] px-5 pb-5 pt-7" style={{ background: SOFT }}>
+                  {/* Het nummer hangt half over de bovenrand van de kaart. */}
+                  <span aria-hidden className="absolute -top-5 left-5 grid h-11 w-11 place-items-center rounded-full border-[5px] border-white text-[13px] font-bold text-white" style={{ background: kleur, boxShadow: `0 10px 24px -12px ${kleur}` }}>{i + 1}</span>
+                  <span className="self-start rounded-full px-3 py-1 text-[12.5px] font-bold uppercase tracking-[1px]" style={{ background: "#ffffff", color: kleur, border: `1.5px solid ${LINE}` }}>{it.dag}</span>
+                  <span className={`${kop} text-[19px] leading-[1.25] md:text-[20px]`} style={{ color: NAVY }}>{it.titel}</span>
+                  <span className="text-[15px] leading-[1.6]" style={{ color: BODY }}>{it.tekst}</span>
+                  {it.wie && <span className="mt-auto text-[13px] font-bold uppercase tracking-[1.1px]" style={{ color: kleur }}>{it.wieLabel || it.wie}</span>}
+                </div>
+              );
+            })}
+          </Strook>
+        </div>
+        {d.slot && <p className="m-0 max-w-[720px] text-[16.5px] leading-[1.7]" style={{ color: BODY }}>{d.slot}</p>}
       </div>
-      <div className="flex flex-col gap-1">
-        <span className={`${kop} text-[22px] leading-[1.15]`} style={{ color: NAVY }}>{naam || d.conceptLabel || "Naam volgt"}</span>
-        {d.rol && <span className="text-[14.5px]" style={{ color: MUTE }}>{d.rol}</span>}
-      </div>
-      <dl className="m-0 flex flex-col gap-2 border-t pt-4 text-[14.5px]" style={{ borderColor: LINE }}>
-        {a.regio && (
-          <div className="flex items-center justify-between gap-4">
-            <dt className="font-bold" style={{ color: MUTE }}>{d.regioLabel || "Regio"}</dt>
-            <dd className="m-0 rounded-full px-3 py-1 font-bold" style={{ background: SOFT, color: NAVY }}>{a.regio}</dd>
-          </div>
-        )}
-        {a.sinds && (
-          <div className="flex items-center justify-between gap-4">
-            <dt className="font-bold" style={{ color: MUTE }}>{d.sindsLabel || "Sinds"}</dt>
-            <dd className="m-0 font-bold" style={{ color: NAVY }}>{a.sinds}</dd>
-          </div>
-        )}
-      </dl>
-    </div>
+    </section>
   );
 }
+
+/* ---------- De rekenhulp ---------- */
+
+export function BcWachttijd({ d }: { d: any }) {
+  return (
+    <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable}`} style={{ background: d.bg || "#ffffff" }}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
+        <Sectiekop d={d} />
+        <WachttijdTool t={d.tool || {}} />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Gezichten: de vaste bedrijfsartsen ---------- */
 
 export function BcGezichten({ d }: { d: any }) {
   const alle: any[] = d.artsen || [];
   // Een arts staat pas live met `bevestigd: true`; staging toont de rest als concept.
   const artsen = alle.filter((a) => a && (a.bevestigd || conceptenActief));
   const punten: string[] = d.punten || [];
+  const regios: any[] = d.regios || [];
+  // Zonder naam alleen de regio en het conceptlabel: geen initialen van een plaatsvervangende tekst.
+  const cirkels: Cirkel[] = artsen.length > 0
+    ? artsen.map((a) => ({ image: a.foto || undefined, alt: a.naam ? `${a.naam}, ${d.rol || "bedrijfsarts"}` : "", focus: a.focus, naam: a.naam || undefined, sub: a.regio, concept: a.bevestigd ? undefined : d.conceptLabel || "Concept" }))
+    : regios.map((r) => ({ sub: typeof r === "string" ? r : r?.label }));
   return (
     <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable}`} style={{ background: SOFT }}>
-      <div className={`${BREED} flex flex-col gap-8 py-14 md:gap-10 md:py-[104px]`}>
+      <div className={`${BREED} grid items-center gap-10 py-14 md:grid-cols-12 md:gap-6 md:py-[104px]`}>
+        <div className="flex flex-col gap-6 md:col-span-6 lg:col-span-5">
+          {d.eyebrow && <Eyebrow>{d.eyebrow}</Eyebrow>}
+          <h2 className={`${kop} m-0 text-balance text-[36px] leading-[1.06] tracking-[-1px] md:text-[44px] lg:text-[50px] lg:tracking-[-1.4px]`} style={{ color: NAVY }}>{d.heading}</h2>
+          {d.text && <p className="m-0 text-[17px] leading-[1.7] md:text-[18px]" style={{ color: BODY }}>{d.text}</p>}
+          {artsen.length === 0 && d.leegKop && (
+            <div className="flex flex-col gap-1.5 rounded-[20px] bg-white p-5">
+              <span className="text-[16px] font-bold" style={{ color: NAVY }}>{d.leegKop}</span>
+              {d.leegTekst && <span className="text-[15px] leading-[1.6]" style={{ color: BODY }}>{d.leegTekst}</span>}
+            </div>
+          )}
+          {punten.length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0 pt-1">
+              {punten.map((p, i) => (
+                <li key={i} className="flex items-start gap-3 text-[16px] leading-[1.5]" style={{ color: NAVY }}>
+                  <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white" style={{ background: TEAL }}><Vink size={11} /></span>{p}
+                </li>
+              ))}
+            </ul>
+          )}
+          {d.toelichting && <p className="m-0 text-[14.5px] leading-[1.6]" style={{ color: MUTE }}>{d.toelichting}</p>}
+        </div>
+        <div className="md:col-span-6 lg:col-span-7 lg:col-start-6">
+          <Constellatie cirkels={cirkels} decoratie={artsen.length === 0 && regios.length === 0} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Vergelijking: kolommen naast elkaar ---------- */
+
+function Waarde({ v }: { v: string }) {
+  if (v === "ja") return <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-white" style={{ background: TEAL }}><LuCheck size={14} strokeWidth={3} aria-label="ja" /></span>;
+  if (v === "deels") return <span className="block h-6 w-6 shrink-0 rounded-full" style={{ background: `linear-gradient(90deg, ${ORANGE} 50%, #FDE2BE 50%)` }} role="img" aria-label="deels" />;
+  if (v === "nee") return <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full" style={{ background: "#E6E5EF", color: MUTE }}><LuMinus size={14} strokeWidth={3} aria-label="nee" /></span>;
+  return null;
+}
+
+export function BcVergelijk({ d }: { d: any }) {
+  const kolommen: string[] = d.kolommen || [];
+  const rijen: any[] = d.rijen || [];
+  const uit: number = typeof d.uitgelicht === "number" ? d.uitgelicht : kolommen.length - 1;
+  // Letterlijke klassen: Tailwind leest ze uit de bron, dus geen samengestelde string.
+  const raster = kolommen.length === 2 ? "md:grid-cols-[1.15fr_repeat(2,minmax(0,1fr))]" : "md:grid-cols-[1.15fr_repeat(3,minmax(0,1fr))]";
+  return (
+    <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable}`} style={{ background: d.bg || "#ffffff" }}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
         <Sectiekop d={d} />
-        {artsen.length > 0 ? (
-          <Strook n={artsen.length} label={d.heading} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
-            {artsen.map((a, i) => <ArtsKaart key={i} a={a} d={d} />)}
-          </Strook>
-        ) : (
-          <div className="grid gap-6 rounded-[28px] bg-white p-7 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-10 md:p-10">
-            <span aria-hidden className="flex -space-x-5">
-              {[LAV, "#E5F5F4", "#FDECF4"].map((kleur, i) => (
-                <span key={i} className="grid h-20 w-20 place-items-center rounded-full border-[3px] border-white" style={{ background: kleur }}>
-                  <span className="h-3 w-3 rounded-full" style={{ background: [NAVY, TEAL, PINK][i] }} />
+        <div className="overflow-hidden rounded-[28px] border bg-white" style={{ borderColor: LINE }}>
+          <div className={`hidden gap-4 px-6 py-4 md:grid ${raster}`} style={{ background: SOFT }}>
+            <span className="text-[12.5px] font-bold uppercase tracking-[1.2px]" style={{ color: MUTE }}>{d.rijLabel || ""}</span>
+            {kolommen.map((k, i) => (
+              <span key={k} className={`text-[13px] font-bold leading-[1.3] ${i === uit ? "rounded-[12px] px-3 py-2 text-white" : ""}`} style={i === uit ? { background: NAVY } : { color: NAVY }}>{k}</span>
+            ))}
+          </div>
+          {rijen.map((r, ri) => (
+            <div key={ri} className={`grid gap-3 border-t px-5 py-5 md:gap-4 md:px-6 ${raster}`} style={{ borderColor: LINE }}>
+              <span className="text-[16px] font-bold leading-[1.35]" style={{ color: NAVY }}>{r.label}</span>
+              {(r.cellen || []).map((c: any, ci: number) => (
+                <span key={ci} className={`flex items-start gap-2.5 text-[15px] leading-[1.5] ${ci === uit ? "rounded-[14px] px-3 py-2 md:-mx-3 md:-my-2" : ""}`} style={ci === uit ? { background: "#E5F5F4", color: NAVY } : { color: BODY }}>
+                  <span className="mt-0.5 md:hidden"><Waarde v={c.waarde} /></span>
+                  <span className="hidden md:block"><Waarde v={c.waarde} /></span>
+                  <span className="flex flex-col">
+                    <span className="text-[12px] font-bold uppercase tracking-[1px] md:hidden" style={{ color: MUTE }}>{kolommen[ci]}</span>
+                    <span className={ci === uit ? "font-bold" : ""}>{c.tekst}</span>
+                  </span>
                 </span>
               ))}
-            </span>
-            <div className="flex flex-col gap-3">
-              <span className={`${kop} text-[24px] leading-[1.2] md:text-[28px]`} style={{ color: NAVY }}>{d.leegKop}</span>
-              {d.leegTekst && <p className="m-0 text-[16.5px] leading-[1.65]" style={{ color: BODY }}>{d.leegTekst}</p>}
             </div>
-          </div>
-        )}
-        {(d.toelichting || punten.length > 0) && (
-          <div className="grid gap-6 lg:grid-cols-12 lg:gap-6">
-            {d.toelichting && <p className="m-0 text-[16px] leading-[1.7] lg:col-span-5" style={{ color: BODY }}>{d.toelichting}</p>}
-            {punten.length > 0 && (
-              <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:col-span-6 lg:col-start-7">
-                {punten.map((p, i) => (
-                  <li key={i} className="flex items-start gap-3 text-[15.5px] leading-[1.5]" style={{ color: NAVY }}>
-                    <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full text-white" style={{ background: TEAL }}><Vink size={11} /></span>{p}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+          ))}
+        </div>
+        {d.noot && <p className="m-0 text-[13.5px] leading-[1.6]" style={{ color: MUTE }}>{d.noot}</p>}
       </div>
     </section>
   );
@@ -308,7 +507,7 @@ export function BcVerdeling({ d }: { d: any }) {
   const wij = d.wij || {};
   return (
     <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable} bg-white`}>
-      <div className={`${BREED} flex flex-col gap-8 py-14 md:gap-10 md:py-[104px]`}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
         <Sectiekop d={d} />
         <div className="relative grid gap-4 lg:grid-cols-2 lg:gap-6">
           <Kolom titel={jij.titel} items={jij.items} />
@@ -323,9 +522,71 @@ export function BcVerdeling({ d }: { d: any }) {
   );
 }
 
+/* ---------- De weekplanner ---------- */
+
+export function BcWeek({ d }: { d: any }) {
+  return (
+    <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable}`} style={{ background: SOFT }}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
+        <Sectiekop d={d} kleur={TEAL} />
+        <WeekPlanner t={d.planner || {}} />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Transparant: wat de werkgever betaalt, wat jij krijgt ---------- */
+
+export function BcTransparant({ d, ctx }: { d: any; ctx?: Ctx }) {
+  const bedragen: any[] = d.bedragen || [];
+  const aandeel = d.aandeel || {};
+  const jaar = ctx?.tarieven?.jaar ?? String(new Date().getFullYear());
+  return (
+    <section aria-label={d.heading} {...anker(d)} className={`hv ${outfit.variable} bg-white`}>
+      <div className={`${BREED} flex flex-col gap-9 py-14 md:gap-12 md:py-[104px]`}>
+        <Sectiekop d={{ ...d, text: metJaar(d.text, jaar) }} />
+        <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+          <div className="flex flex-col gap-6 rounded-[28px] p-7 md:p-10 lg:col-span-7" style={{ background: LAV }}>
+            <div className="grid gap-6 sm:grid-cols-2">
+              {bedragen.map((b, i) => (
+                <div key={i} className="flex flex-col gap-1 border-l-[3px] pl-5" style={{ borderColor: i ? SKY : TEAL }}>
+                  <span className="text-[14px] font-bold" style={{ color: MUTE }}>{b.label}</span>
+                  <span className={`${kop} text-[44px] leading-none tracking-[-1.4px] md:text-[52px]`} style={{ color: NAVY }}>{b.prijs}</span>
+                  <span className="text-[14.5px]" style={{ color: BODY }}>{b.per}</span>
+                </div>
+              ))}
+            </div>
+            {d.noot && <p className="m-0 text-[14px] leading-[1.6]" style={{ color: MUTE }}>{metJaar(d.noot, jaar)}</p>}
+            {d.link?.href && (
+              <Link href={d.link.href} className="inline-flex items-center gap-2 self-start text-[16px] font-bold underline underline-offset-[5px]" style={{ color: NAVY, textDecorationColor: "rgba(50,46,131,0.35)" }}>
+                {d.link.label}<Pijl />
+              </Link>
+            )}
+          </div>
+          <div className="relative flex flex-col gap-5 overflow-hidden rounded-[28px] p-7 md:p-10 lg:col-span-5" style={{ background: NAVY }}>
+            <span aria-hidden className="absolute bottom-[-160px] right-[-120px] h-[360px] w-[360px] rounded-full" style={{ background: "#B4ADF2", opacity: 0.12 }} />
+            <span className="relative text-[13px] font-bold uppercase tracking-[1.6px]" style={{ color: "#F7A8CB" }}>{aandeel.eyebrow || "Jouw aandeel"}</span>
+            <span className={`${kop} relative text-[26px] leading-[1.15] tracking-[-0.5px] md:text-[30px]`} style={{ color: "#ffffff" }}>{aandeel.titel}</span>
+            {aandeel.tekst && <p className="relative m-0 text-[16px] leading-[1.7]" style={{ color: "rgba(255,255,255,0.78)" }}>{aandeel.tekst}</p>}
+            {Array.isArray(aandeel.punten) && aandeel.punten.length > 0 && (
+              <ul className="relative m-0 flex list-none flex-col gap-3 p-0">
+                {aandeel.punten.map((p: string, i: number) => (
+                  <li key={i} className="flex items-start gap-3 text-[15.5px] leading-[1.5]" style={{ color: "#ffffff" }}>
+                    <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full" style={{ background: "#F7A8CB", color: NAVY }}><Vink size={11} /></span>{p}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Korte punten met een gekleurde streep ---------- */
 
-const PUNT_KLEUREN = [PINK, TEAL, ORANGE, SKY, NAVY, "#CA152A"];
+const PUNT_KLEUREN = [PINK, TEAL, ORANGE, SKY, NAVY, ROOD];
 
 export function BcPunten({ d }: { d: any }) {
   const items: any[] = d.items || [];
@@ -354,7 +615,7 @@ export function BcWoord({ d }: { d: any }) {
   if (!d?.tekst || (!d.goedgekeurd && !conceptenActief)) return null;
   return (
     <section aria-label={d.eyebrow || d.naam} className={`hv ${outfit.variable} bg-white`}>
-      <div className={`${BREED} pb-14 md:pb-[104px]`}>
+      <div className={`${BREED} py-14 md:py-[104px]`}>
         <figure className="relative m-0 grid gap-8 overflow-hidden rounded-[28px] px-6 py-10 md:gap-12 md:rounded-[36px] md:p-14 lg:grid-cols-12 lg:items-center" style={{ background: LAV }}>
           {!d.goedgekeurd && <ConceptLabel tekst={d.conceptLabel} />}
           <span aria-hidden className="absolute bottom-[-200px] right-[-120px] h-[460px] w-[460px] rounded-full" style={{ background: NAVY, opacity: 0.07 }} />

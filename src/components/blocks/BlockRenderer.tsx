@@ -29,7 +29,7 @@ import { auteurVoorNaam } from "@/lib/auteurs";
 import { bijgewerktOp, gidsAnker, gidsWoorden } from "@/lib/gidsen";
 import { organisatieRef, WEBSITE_ID } from "@/lib/organisatie";
 import { PtKop, PtRekenhulp, PtQuotes, PtAanmelden } from "./Partners";
-import { BcBelofte, BcGezichten, BcVerdeling, BcPunten, BcWoord, BcStrook, BcAanmelden } from "./Collectief";
+import { BcManifest, BcBelofte, BcDagen, BcWachttijd, BcGezichten, BcVergelijk, BcVerdeling, BcWeek, BcTransparant, BcPunten, BcWoord, BcStrook, BcAanmelden } from "./Collectief";
 import type { BelofteSettings } from "@/lib/collectief";
 import { KlantenStrook, KlantenAanHetWoord, Keurmerken } from "./Gedeeld";
 import {
@@ -1186,9 +1186,15 @@ const REGISTRY: Record<string, (p: BlockProps) => React.ReactNode> = {
   ptRekenhulp: PtRekenhulp,
   ptQuotes: PtQuotes,
   ptAanmelden: PtAanmelden,
+  bcManifest: BcManifest,
   bcBelofte: BcBelofte,
+  bcDagen: BcDagen,
+  bcWachttijd: BcWachttijd,
   bcGezichten: BcGezichten,
+  bcVergelijk: BcVergelijk,
   bcVerdeling: BcVerdeling,
+  bcWeek: BcWeek,
+  bcTransparant: BcTransparant,
   bcPunten: BcPunten,
   bcWoord: BcWoord,
   bcStrook: BcStrook,
@@ -1234,7 +1240,7 @@ const HEADING_BLOCKS = new Set([
   "hero", "intro", "imageText", "ctaBanner", "subSections",
   "twoColumnLists", "contactFaq", "faqAccordion", "richText", "contactDetails",
   "heroStatement", "audienceChoice", "steps", "pillars", "method", "values", "valueCards", "tarieven",
-  "homeSplit", "wgSplit", "wnSplit", "contactSimpel", "dienstLabel", "overReact2u", "kennismaken", "wnKop", "inloggen", "juridischeDocumenten", "sitemapOverzicht", "dgKop", "dgTarieven", "dgCertificeringen", "ptKop", "gidsKop", "bcBelofte",
+  "homeSplit", "wgSplit", "wnSplit", "contactSimpel", "dienstLabel", "overReact2u", "kennismaken", "wnKop", "inloggen", "juridischeDocumenten", "sitemapOverzicht", "dgKop", "dgTarieven", "dgCertificeringen", "ptKop", "gidsKop", "bcBelofte", "bcManifest",
 ]);
 
 // `latestPosts` staat er bewust niet in: dat blok verdwijnt zonder artikelen,
@@ -1345,7 +1351,7 @@ export function needsPosts(blocks: Block[]): boolean {
 
 /** Of een pagina een tariefblok heeft, en dus het tarievenjaar uit de instellingen nodig heeft. */
 export function needsTarieven(blocks: Block[]): boolean {
-  return blocks.some((b) => b.type === "tarieven" || b.type === "dgTarieven" || b.type === "wgTarieven" || b.type === "ptRekenhulp");
+  return blocks.some((b) => b.type === "tarieven" || b.type === "dgTarieven" || b.type === "wgTarieven" || b.type === "ptRekenhulp" || b.type === "bcTransparant");
 }
 
 /** Of een pagina keurmerken toont, en dus de certificaten uit de instellingen nodig heeft (lib/keurmerken.ts). */

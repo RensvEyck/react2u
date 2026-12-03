@@ -1349,51 +1349,74 @@ partnerscherm wacht met een melding.
 React2u als gecertificeerde ruggengraat voor zelfstandige bedrijfsartsen
 (december 2026, [ADR 0006](docs/adr/0006-bedrijfsartsencollectief.md); het pilotplan
 staat in [docs/pilot-bedrijfsartsencollectief.md](docs/pilot-bedrijfsartsencollectief.md)).
-Twee pagina's, **live sinds 2 december 2026** (PR #125; migratie
-[0063](supabase/migrations/0063_bedrijfsartsencollectief.sql) op productie, daarna de
-reservelijst leeg):
+Twee pagina's, **live sinds 2 december 2026** (PR #125, migratie 0063) en op 3 december
+opnieuw opgebouwd in de taal van de homepage (migratie
+[0064](supabase/migrations/0064_collectief_opnieuw.sql); de eerste opbouw staat op de
+verborgen pagina's `<slug>-oud-20261203`):
 
 - **/snel-een-bedrijfsarts**, voor werkgevers: de belofte *binnen vijf werkdagen bij
-  de bedrijfsarts*, met een meter die de gemeten wachttijd naast de belofte zet, de
-  vaste bedrijfsarts met naam, de vier stappen, de spelregels van de belofte en de
-  vragen. Een werkgeverspagina (`WERKGEVER_PADEN` in `lib/nav.ts`), in de footer onder
-  Voor werkgevers en als eerste "Lees ook" in de gids /bedrijfsarts.
-- **/zelfstandig-bedrijfsarts**, voor bedrijfsartsen: wat jij houdt en wat wij doen,
-  zes afspraken, vier stappen om aan te sluiten, een citaat en het kennismaakformulier.
-  Een gedeelde pagina (geen doelgroep), onder Over ons in het menu ("Voor
-  bedrijfsartsen") en als kaart op /vacatures: React2u neemt geen werknemers meer aan,
-  maar sluit wel artsen aan.
+  de bedrijfsarts* met het draaiende zegel en de meter (`bcBelofte`), van melding tot
+  spreekuur dag voor dag (`bcDagen`), de rekenhulp *wat wachten kost aan tijd tot
+  week 6* (`bcWachttijd`), de vaste bedrijfsarts als constellatie van ronde foto's
+  (`bcGezichten`), de vergelijking met veel arbodiensten (`bcVergelijk`), de spelregels
+  (`bcPunten`), de prijslijststrook en de vragen. Een werkgeverspagina
+  (`WERKGEVER_PADEN`), in de footer onder Voor werkgevers en als eerste "Lees ook" in
+  de gids /bedrijfsarts.
+- **/zelfstandig-bedrijfsarts**, voor bedrijfsartsen: het manifest *Weer arts zijn*
+  met de constellatie (`bcManifest`), wat jij houdt en wat wij doen (`bcVerdeling`), de
+  weekplanner (`bcWeek`), loondienst, detachering of het collectief naast elkaar
+  (`bcVergelijk`), wat de werkgever betaalt en jouw aandeel (`bcTransparant`), zes
+  afspraken (`bcPunten`), de stippenreis van de homepage voor de vier stappen
+  (`homeReis`), een citaat, de vragen en het kennismaakformulier (`bcAanmelden`). Een
+  gedeelde pagina (geen doelgroep), onder Over ons in het menu ("Voor bedrijfsartsen",
+  `header.overOns` in het woordenboek) en als kaart op /vacatures.
 
-De blokken `bc*` staan in [`Collectief.tsx`](src/components/blocks/Collectief.tsx)
-(ook als sjabloon in de blokeditor), de keuzes van het formulier en de instelling in
-[`lib/collectief.ts`](src/lib/collectief.ts). De belofte zelf is één getal,
-`BELOFTE_WERKDAGEN`; de teksten in de JSON schrijven hem uit ("vijf werkdagen").
+De blokken staan in [`Collectief.tsx`](src/components/blocks/Collectief.tsx) (ook als
+sjabloon in de blokeditor), de twee hulpmiddelen in
+[`components/blocks/collectief/`](src/components/blocks/collectief/), de keuzes van het
+formulier, de instelling en het rekenwerk in [`lib/collectief.ts`](src/lib/collectief.ts).
+De belofte zelf is één getal, `BELOFTE_WERKDAGEN`; de teksten in de JSON schrijven hem
+uit ("vijf werkdagen").
 
-**De meter.** `site_settings.belofte` (`wachttijd`, `periode`, `aantal`) vult het team
-elke maand onder Instellingen → *Belofte: gemeten wachttijd*: de werkdagen tussen de
-ziekmelding bij de casemanager en het eerste spreekuur, gemiddeld over alle eerste
-spreekuren van die maand. De pagina laadt de instelling alleen met een
-`bcBelofte`-blok (`needsBelofte`). Leeg betekent: nog geen meting; de pagina zegt dan
-dat de eerste meting volgt. De planning zelf staat in XpertSuite; de site krijgt alleen
-het gemiddelde, geen dossiers (zie *Bewaartermijnen en privacy*). Een meting boven de
-vijf werkdagen staat er in roze, niet verborgen: de pagina belooft openbaar te meten,
-ook als het tegenvalt.
+**De meter en de maanden ervoor.** `site_settings.belofte` (`wachttijd`, `periode`,
+`aantal`, `geschiedenis`) vult het team elke maand onder Instellingen → *Belofte:
+gemeten wachttijd*: de werkdagen tussen de ziekmelding bij de casemanager en het eerste
+spreekuur, gemiddeld over alle eerste spreekuren van die maand. Sla je een nieuwe periode
+op, dan schuift de vorige maand naar `geschiedenis` (`metNieuweMeting`, hooguit 24); de
+pagina toont de laatste zes als staafjes onder de schaal. De pagina laadt de instelling
+alleen met een `bcBelofte`-blok (`needsBelofte`). Leeg betekent: nog geen meting. De
+planning zelf staat in XpertSuite; de site krijgt alleen het gemiddelde, geen dossiers
+(zie *Bewaartermijnen en privacy*). Een meting boven de vijf werkdagen staat er in roze,
+niet verborgen: de pagina belooft openbaar te meten, ook als het tegenvalt.
+
+**De rekenhulp** (`WachttijdTool.tsx`) rekent met `wachttijdUitkomst()` in
+`lib/collectief.ts`: de eerste ziektedag is dag 1 (zoals in `lib/poortwachter.ts`), het
+spreekuur bij React2u valt uiterlijk op de vijfde werkdag erna (`werkdagenNa`, zonder
+weekend, feestdagen niet), het spreekuur elders op de eerste werkdag na *n* weken, en
+week 6 is de laatste dag van de probleemanalyse. Niets wordt opgeslagen of verstuurd.
+
+**De weekplanner** (`WeekPlanner.tsx`) laat een arts vijf dagen aan- of uitzetten met
+per dag een plek (online, Eindhoven, op locatie). *Neem mee naar de kennismaking* zet de
+keuze als tekst in `sessionStorage` (sleutel `WEEK_OPSLAG`) en het formulier toont hem
+en stuurt hem mee als veld `week`; `weekAlsTekst`/`weekUitTekst` zijn elkaars omkering.
 
 **Pas live na bevestiging.** Een bedrijfsarts in `bcGezichten` staat live met
-`bevestigd: true`, het citaat in `bcWoord` met `goedgekeurd: true`; zonder die vlag
-toont alleen staging ze, met het label Concept (zoals `ptQuotes` op /partners). Zonder
-bevestigde arts toont productie één kaart: wie je bedrijfsarts wordt, hoor je bij de
-kennismaking. Teksten met `_beslissing` in de JSON zijn aannames die Rens bevestigt
-vóór de livegang: de consequentie als de vijf werkdagen niet gehaald worden (het
-eerste spreekuur gratis), uitbetaling aan de arts per maand, de proefperiode van drie
-maanden en het citaat.
+`bevestigd: true` (naam, foto, regio in de constellatie), het citaat in `bcWoord` met
+`goedgekeurd: true`; zonder die vlag toont alleen staging ze, met het label Concept
+(zoals `ptQuotes` op /partners). Zonder bevestigde arts toont productie de drie regio's
+als cirkels en de kaart *wie je bedrijfsarts wordt, hoor je bij de kennismaking*.
+Teksten met `_beslissing` in de JSON zijn aannames die Rens bevestigt: de consequentie
+als de vijf werkdagen niet gehaald worden (het eerste spreekuur gratis), uitbetaling aan
+de arts per maand, de proefperiode van drie maanden, het percentage van het aandeel
+(nergens als getal) en het citaat. De bedragen in `bcTransparant` (bedrijfsarts en POH per
+uur) komen van de prijslijst; verandert die, pas ze hier ook aan.
 
 **Het formulier** (`submitBedrijfsarts` in `(site)/actions.ts`) vraagt naam, e-mail,
-telefoon, situatie, regio, beschikbaarheid en een toelichting; geen BIG-nummer en geen
-cv, dat komt pas in het gesprek. Het komt als "Bedrijfsarts wil kennismaken: <naam>"
-in het Postvak IN en gaat per mail naar `NOTIFY_BEDRIJFSARTS_TO` (anders
-`NOTIFY_OFFERTE_TO`, anders sales@react2u.nl). In de conversies en de limiet telt het
-als `terugbel`, zoals de partneraanmelding. WebMCP-naam:
+telefoon, situatie, regio, beschikbaarheid, de week uit de planner en een toelichting;
+geen BIG-nummer en geen cv, dat komt pas in het gesprek. Het komt als "Bedrijfsarts wil
+kennismaken: <naam>" in het Postvak IN en gaat per mail naar `NOTIFY_BEDRIJFSARTS_TO`
+(anders `NOTIFY_OFFERTE_TO`, anders sales@react2u.nl). In de conversies en de limiet
+telt het als `terugbel`, zoals de partneraanmelding. WebMCP-naam:
 `request_introduction_as_occupational_physician`.
 
 **Twee grenzen** die op beide pagina's staan en in de overeenkomst met een arts horen:

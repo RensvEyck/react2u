@@ -628,7 +628,7 @@ export async function notifyPartner(p: {
  * aanmeldingen zelf op), anders naar het adres van de offertes.
  */
 export async function notifyBedrijfsarts(p: {
-  name: string; email: string; phone: string; situatie: string; regio: string; beschikbaarheid: string | null; toelichting: string | null; path: string;
+  name: string; email: string; phone: string; situatie: string; regio: string; beschikbaarheid: string | null; week?: string | null; toelichting: string | null; path: string;
 }) {
   await send(
     `Bedrijfsarts wil kennismaken: ${p.name}`,
@@ -637,6 +637,7 @@ export async function notifyBedrijfsarts(p: {
       { label: "Situatie", value: p.situatie },
       { label: "Regio", value: p.regio },
       { label: "Beschikbaarheid", value: p.beschikbaarheid },
+      { label: "Week uit de planner", value: p.week ?? null },
       { label: "E-mail", value: p.email },
       { label: "Telefoon", value: p.phone },
     ], p.toelichting),
