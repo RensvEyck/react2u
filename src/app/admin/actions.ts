@@ -12,6 +12,7 @@ import { normalizeTarieven } from "@/lib/tarieven";
 import { normalizeBelofte } from "@/lib/collectief";
 import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
 import type { Verzonden } from "@/lib/mail";
+import { VOORDEUREN, controleerVoordeur, type VoordeurStatus } from "@/lib/voordeuren";
 import type { Application } from "@/lib/types";
 
 type Sb = Awaited<ReturnType<typeof requirePerm>>["sb"];
@@ -587,6 +588,28 @@ function mailFout(r: Exclude<Verzonden, { ok: true }>): string {
   if (r.reden === "uit") return "Mailen staat uit: RESEND_API_KEY of NOTIFY_FROM ontbreekt in Vercel.";
   if (r.reden === "onbereikbaar") return "Resend was niet bereikbaar. Probeer het zo opnieuw.";
   return `Resend weigerde de mail: ${r.melding || "geen reden opgegeven"}`;
+}
+
+export type VoordeurenState =
+  | { status: "idle" }
+  | { status: "klaar"; uitslag: Record<string, { apex: VoordeurStatus; www: VoordeurStatus }>; op: string }
+  | { status: "fout"; melding: string };
+
+/**
+ * Controleert de vijf voordeuren live, met en zonder www: tien HEAD-verzoeken
+ * vanaf de server, tegelijk. Zo ziet wie SEO mag zien of Theiner klaar is.
+ */
+export async function controleerVoordeurenAction(): Promise<VoordeurenState> {
+  await requirePerm("seo");
+  try {
+    const paren = await Promise.all(VOORDEUREN.map(async (v) => {
+      const [apex, www] = await Promise.all([controleerVoordeur(v), controleerVoordeur({ ...v, host: `www.${v.host}` })]);
+      return [v.host, { apex, www }] as const;
+    }));
+    return { status: "klaar", uitslag: Object.fromEntries(paren), op: new Date().toISOString() };
+  } catch (e) {
+    return { status: "fout", melding: e instanceof Error ? e.message : "De controle mislukte." };
+  }
 }
 
 export type KandidaatMailState =

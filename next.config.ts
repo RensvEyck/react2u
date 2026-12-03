@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { DIENST_REDIRECTS, DOCUMENT_REDIRECTS, GIDS_REDIRECTS, INDEX_REDIRECTS, KENNIS_REDIRECTS, WORDPRESS_REDIRECTS, metSlash } from "./src/lib/redirects";
+import { VOORDEUR_REDIRECTS } from "./src/lib/voordeuren";
 
 // Uit de omgeving, zodat een lokale stack (`supabase start`) ook door de CSP
 // komt; op Vercel is dat de vaste project-URL. Als origin geparst, zodat een
@@ -145,6 +146,10 @@ const nextConfig: NextConfig = {
   // ná deze lijst aan de beurt, dus deze wint altijd.
   async redirects() {
     return [
+      // De voordeuren eerst: loonsanctiecheck.nl en de vier andere namen
+      // sturen elk pad naar één pagina op react2u.nl (lib/voordeuren.ts,
+      // ADR 0007). Alleen de host telt; het pad gaat niet mee.
+      ...VOORDEUR_REDIRECTS,
       WWW_REDIRECT,
       ...WORDPRESS_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), permanent: true })),
       // De juridische documenten: een klassieke 301 naar de PDF.

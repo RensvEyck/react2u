@@ -48,6 +48,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Recht** | Toegang tot één onderdeel van het paneel, bv. `bellijst` of `paginas`. De sleutels staan in [`src/lib/permissions.ts`](src/lib/permissions.ts) én in de RLS-policies — hernoemen vraagt dus een migratie. |
 | **Commandopalet** | Zoekveld over het hele paneel: ⌘K, Ctrl+K of `/`. Vindt schermen, acties, pagina's, tekst ín blokken, artikelen, vacatures, inzendingen, leads en gebruikers — alleen wat je mag zien. Zie *Commandopalet en dashboard*. |
 | **Doorverwijzing** (`redirects`) | Een oud adres dat naar een nieuw adres stuurt, beheerd onder SEO → Doorverwijzingen. Permanent (308) of tijdelijk (307). Zie *Doorverwijzingen en 404's*. |
+| **Voordeur** | Een domeinnaam zonder eigen site (loonsanctiecheck.nl, poortwachterwijzer.nl, verzuimvragen.nl, arbodienstvergelijken.nl, arbodienstoverstappen.nl) die met een 308 of 307 uitkomt op één pagina van react2u.nl, met de naam als bron in Bezoek. Lijst in [`src/lib/voordeuren.ts`](src/lib/voordeuren.ts); zie *Voordeuren*. |
 | **404** (`missing_paths`) | Een adres waarop een bezoeker "niet gevonden" kreeg, met een teller en waar de link stond. Geen persoonsgegevens. |
 | **Versie** (`revisions`) | Momentopname van een pagina, blok, artikel, vacature of instelling, gemaakt door een databasetrigger bij elke opslag. Zie *Versies en prullenbak*. |
 | **Prullenbak** | Wat verwijderd is en nog terug kan (`/admin/prullenbak`). Geen tabel: de laatste versie van rijen die niet meer bestaan. Inzendingen en leads komen er nooit in. |
@@ -3123,6 +3124,68 @@ wijzen voortaan direct naar het nieuwe). Na het verwijderen van een
 gepubliceerde pagina of een gepubliceerd artikel opent de admin
 Doorverwijzingen met het oude adres ingevuld. Dit vraagt het recht `seo`; zonder
 dat blijft alleen de doorverwijzing uit.
+
+## Voordeuren
+
+Vijf domeinnamen die Theiner ICT op 10 november 2026 vastlegde
+(verzuimvragen.nl, poortwachterwijzer.nl, loonsanctiecheck.nl,
+arbodienstvergelijken.nl, arbodienstoverstappen.nl) zijn **voordeuren**: geen
+eigen site, maar een doorverwijzing naar één pagina op react2u.nl. Waarom
+geen vijf sites staat in [ADR 0007](docs/adr/0007-vijf-voordeuren.md) en het
+plan in [`docs/plan-domeinnamen.md`](docs/plan-domeinnamen.md).
+
+**Eén lijst**, [`src/lib/voordeuren.ts`](src/lib/voordeuren.ts), en drie
+plekken die eruit lezen:
+
+1. `next.config.ts` zet `VOORDEUR_REDIRECTS` vooraan in `redirects()`, vóór
+   `WWW_REDIRECT`. Per naam één regel met `has: [{ type: "host", value:
+   "(www\\.)?loonsanctiecheck\\.nl" }]` en `source: "/:path*"`: elk pad op de
+   naam, met of zonder `www.`, gaat naar
+   `https://react2u.nl<doel>?utm_source=<naam>&utm_medium=voordeur`. Het pad
+   gaat niet mee; een voordeur heeft één deur.
+2. De voet van een hulpmiddel (`HulpmiddelVoet`) zegt "Dit hulpmiddel is ook
+   te vinden op loonsanctiecheck.nl" als er een voordeur op dat hulpmiddel
+   landt (`voordeurBij`). Zonder link: die zou alleen terugsturen.
+3. Het paneel *Voordeuren* op `/admin/seo` toont per naam de bestemming, de
+   statuscode en de bron zoals hij in Bezoek verschijnt, en controleert met
+   één knop live of de naam werkt (`controleerVoordeurenAction`: tien
+   HEAD-verzoeken vanaf de server, apex én `www.`, zonder de doorverwijzing te
+   volgen). Werkt: 307 of 308 naar de bestemming, of voor `www.` een 308 naar
+   de kale naam (Vercel doet dat soms zelf; een keten van twee, maar hij komt
+   aan). Verkeerd: een ander antwoord, meestal de parkeerpagina van Hostnet
+   (200). Onbereikbaar: de naam bestaat nog niet in DNS, of er is nog geen
+   certificaat; de melding zegt welke van de twee.
+
+**308 of 307 volgt uit `definitief`.** Een naam die al op zijn eigen
+hulpmiddel landt (loonsanctiecheck.nl → `/kennis/loonsanctie-check`,
+poortwachterwijzer.nl → `/kennis/poortwachter-planner`) is permanent. De drie
+andere landen op een tussenstation (`/kennis`, de gids `/arbodienst`) en zijn
+tijdelijk, zodat browsers en Google het tussenstation niet vastzetten. Komt
+het eigen hulpmiddel er (fase 2 van het plan), dan wisselt `doel` en wordt
+`definitief` waar; `voordeuren.test.ts` bewaakt dat alleen een hulpmiddel
+permanent mag zijn en dat elke bestemming bestaat.
+
+**De meting.** `BronOnthouden` leest `utm_source` en `utm_medium` en bewaart
+de bron "campagne: loonsanctiecheck.nl / voordeur" in sessionStorage; die gaat
+mee met elke conversie en elk bezoek, dus `/admin/bezoek` en het klantenbord
+laten per naam zien wat hij oplevert. Zonder die parameters zou een bezoek
+via de voordeur niet van een direct bezoek te onderscheiden zijn.
+
+**Buiten de code**, voordat het werkt: de tien hostnamen (vijf apex, vijf
+`www.`) in het Vercel-project `react2u` (Settings → Domains; het toevoegen
+via de Vercel-MCP blokkeert de automodus-classifier, dus Rens doet het in het
+dashboard of geeft toestemming), en bij Theiner per naam vier records: `A @
+76.76.21.21`, `CNAME www cname.vercel-dns.com`, `TXT @ "v=spf1 -all"` en
+`TXT _dmarc "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s;"`. De laatste
+twee omdat de namen zelf geen mail sturen en niemand anders dat namens ons
+mag doen. Het kant-en-klare bericht staat als bijlage in het plan. Na de
+omzetting het certificaat controleren (in september vroeg Vercel het voor
+react2u.nl niet vanzelf aan) en op `/admin/seo` op *Controleer nu* drukken.
+
+**Een voordeur toevoegen of verleggen** is één regel in `VOORDEUREN` plus de
+hostnamen in Vercel en DNS. Nooit dezelfde pagina op twee hostnamen serveren:
+altijd doorverwijzen. Geen Search Console-property per voordeur: een domein
+dat alleen doorverwijst heeft er niets aan.
 
 ## Media: waar staat dit bestand?
 
