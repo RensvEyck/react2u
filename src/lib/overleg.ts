@@ -245,6 +245,8 @@ export type Notulen = {
   delen: NotulenDeel[];
   acties: { wat: string; door: string; wanneer: string | null; status: "Lopend" | "Gedaan" }[];
   volgend: { titel: string; inbrenger: string | null }[];
+  /** De overige aantekeningen van het overleg (cm_overleggen.notulen): wat niet bij een agendapunt hoort. */
+  overig: string | null;
 };
 
 /**
@@ -254,7 +256,7 @@ export type Notulen = {
  * volgende overleg. Eén bron voor het archief en de mail.
  */
 export function notulenVan(
-  overleg: Pick<Overleg, "datum" | "einde" | "locatie" | "notulist_naam">,
+  overleg: Pick<Overleg, "datum" | "einde" | "locatie" | "notulist_naam" | "notulen">,
   agenda: Agendapunt[],
   aanwezigen: (Pick<Aanwezige, "naam" | "checkin" | "dossiers" | "sort"> & { user_id?: string | null })[],
   acties: Pick<Actiepunt, "wat" | "wie_naam" | "wanneer" | "gedaan_at">[],
@@ -292,6 +294,7 @@ export function notulenVan(
     delen: notulenVolgorde(lijst).map(deel),
     acties: acties.map((a) => ({ wat: a.wat, door: a.wie_naam, wanneer: a.wanneer, status: a.gedaan_at ? "Gedaan" : "Lopend" })),
     volgend: volgend.map((p) => ({ titel: p.titel, inbrenger: inbrengerVan(p) })),
+    overig: overleg.notulen?.trim() || null,
   };
 }
 
@@ -319,4 +322,38 @@ export function korteNamen(namen: string[], inlog: boolean[] = namen.map(() => t
   const telling = new Map<string, number>();
   for (const n of namen) telling.set(voornaam(n), (telling.get(voornaam(n)) ?? 0) + 1);
   return namen.map((n, i) => (!inlog[i] || (telling.get(voornaam(n)) ?? 0) > 1 ? n.trim() : n.trim().split(/\s+/)[0]));
+}
+
+/* ---------- notuleren tijdens het overleg (0065) ---------- */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s: string) => UUID.test(s);
+
+/** Hoe lang een veld van de notulen mag zijn (de checks in 0054, 0056 en 0065). */
+export const MAX_NOTULEN = { punt: 8000, checkin: 2000, dossiers: 4000, overig: 8000 } as const;
+export type NotulenVeldSoort = keyof typeof MAX_NOTULEN;
+export type NotulenVeld = { soort: NotulenVeldSoort; rij: string | null; tekst: string };
+
+/**
+ * Eén veld van het notulenformulier, aan zijn naam te herkennen: `punt:<id>`
+ * (de notulen bij een agendapunt), `checkin:<id>` en `dossiers:<id>` (per
+ * aanwezige) of `overig` (de overige aantekeningen van het overleg). Zo bewaart
+ * het formulier alles in één keer én bewaart elk veld zichzelf terwijl je typt.
+ * Een naam die geen veld is (id, naar) geeft null; te lang geeft de foutsleutel.
+ */
+export function leesNotulenVeld(naam: string, waarde: unknown): NotulenVeld | { fout: "overleg-te-lang" } | null {
+  if (typeof waarde !== "string") return null;
+  const [soort, rij, ...rest] = naam.split(":");
+  if (rest.length) return null;
+  const tekst = waarde.trim();
+  if (soort === "overig" && rij === undefined) return tekst.length > MAX_NOTULEN.overig ? { fout: "overleg-te-lang" } : { soort, rij: null, tekst };
+  if ((soort === "punt" || soort === "checkin" || soort === "dossiers") && rij && UUID.test(rij)) {
+    return tekst.length > MAX_NOTULEN[soort] ? { fout: "overleg-te-lang" } : { soort, rij, tekst };
+  }
+  return null;
+}
+
+/** "Bewaard om 14:12", voor onder een veld dat zichzelf net bewaard heeft. */
+export function bewaardOm(nu: Date | string = new Date()): string {
+  return `Bewaard om ${nlDelen(nu).tijd}`;
 }

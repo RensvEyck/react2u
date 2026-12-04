@@ -5,17 +5,18 @@ import {
 import { requirePerm } from "@/lib/admin";
 import { datumOver } from "@/lib/offertes";
 import {
-  NIETS_MEDISCH, nlDelen, overlegDag, overlegTitel, sorteerAgenda, teLaat, tijdVanTot, volgendeDatum, wanneerTekst, WEEKDAGEN, type Agendapunt,
+  NIETS_MEDISCH, nlDelen, notulenVan, overlegDag, overlegTitel, sorteerAgenda, teLaat, tijdVanTot, volgendeDatum, wanneerTekst, WEEKDAGEN, type Agendapunt,
 } from "@/lib/overleg";
 import { haalKaart, haalOverleg, haalTeam, inbrengerNaam } from "@/lib/overlegDb";
 import { inMijnReact2u } from "@/lib/weergave";
 import {
-  actiepuntMaken, actiepuntWeg, actiepuntZetten, agendapuntBesproken, agendapuntInbrengen, agendapuntWeg, overlegAfronden,
-  overlegBezetting, overlegPlannen, overlegVerwijderen, overlegVerzetten, ritmeOpslaan,
+  actiepuntMaken, actiepuntWeg, actiepuntZetten, agendapuntBesproken, agendapuntInbrengen, agendapuntWeg, notulistKiezen, notulistOvernemen,
+  overlegAfronden, overlegBezetting, overlegPlannen, overlegVerwijderen, overlegVerzetten, ritmeOpslaan,
 } from "@/app/admin/overlegActions";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import StapVink from "@/components/admin/inwerk/StapVink";
-import { NotulenFormulier } from "@/components/admin/overleg/Notulen";
+import Meelezen from "@/components/admin/overleg/Meelezen";
+import { NotulenDelen, NotulenFormulier } from "@/components/admin/overleg/Notulen";
 import Verdeling from "@/components/admin/overleg/Verdeling";
 import WaarnemingBlok from "@/components/admin/waarneming/WaarnemingBlok";
 
@@ -26,9 +27,10 @@ import WaarnemingBlok from "@/components/admin/waarneming/WaarnemingBlok";
  * (structureel, en wat ter tafel komt: uit vorig overleg en nieuw), de
  * notulen per punt met de check-in per aanwezige, actie en gemaakte
  * afspraken, de punten voor het volgende overleg, de kaart met de verdeling
- * van de klanten, en het archief. De notulist schrijft de notulen; het beheer
- * plant, kiest de notulist, rondt af (de notulen gaan dan per mail naar de
- * aanwezigen) en stelt het ritme in.
+ * van de klanten, en het archief. Het team kiest zelf wie notuleert (Ik
+ * notuleer, 0065); de notulist schrijft de notulen, die zichzelf bewaren, en
+ * de anderen lezen mee. Het beheer plant, kiest desgewenst een andere notulist,
+ * rondt af (de notulen gaan dan per mail naar de aanwezigen) en stelt het ritme in.
  */
 
 const DATUM_KORT = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -58,6 +60,9 @@ export default async function CmOverleg() {
   const inbrenger = inbrengerNaam(collegas);
   const notulist = Boolean(volgend && volgend.notulist === admin.userId);
   const notuleert = beheer || notulist;
+  // Om mee te lezen wie niet notuleert: wat er tot nu toe genoteerd is.
+  const genoteerd = volgend ? notulenVan(volgend, agenda, aanwezigen, acties.filter((a) => a.overleg_id === volgend.id), inbrenger) : null;
+  const ietsGenoteerd = Boolean(genoteerd && (genoteerd.delen.some((d) => d.regels.length) || genoteerd.overig));
   const punten = sorteerAgenda(agenda);
   const vast = punten.filter((p) => p.vast);
   const uitVorig = punten.filter((p) => !p.vast && p.doorgeschoven && !p.voor_volgend);
@@ -159,7 +164,10 @@ export default async function CmOverleg() {
             </div>
             <div>
               <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-black/40">Notulist</p>
-              <p className="mt-1 font-semibold text-[#1c1a4e]">{volgend.notulist_naam ? `${volgend.notulist_naam}${notulist ? " (jij)" : ""}` : <span className="font-normal text-black/45">Nog niet gekozen</span>}</p>
+              <p className="mt-1 font-semibold text-[#1c1a4e]">
+                {volgend.notulist_naam ? `${volgend.notulist_naam}${notulist ? " (jij)" : ""}` : <span className="font-normal text-black/45">Nog niet gekozen</span>}
+                {!notuleert && <a href="#notulen" className="ml-2 text-[13px] font-semibold text-[#312e82] hover:underline">{volgend.notulist_naam ? "Overnemen" : "Ik notuleer"}</a>}
+              </p>
             </div>
           </div>
         )}
@@ -388,18 +396,54 @@ export default async function CmOverleg() {
       </div>
 
       {/* ---------- notulen ---------- */}
-      {volgend && (
+      {volgend && genoteerd && (
         <section className="acard p-6" id="notulen" aria-labelledby="notulen-kop">
-          <h2 id="notulen-kop" className={sectieKop}><LuNotebookPen /> Notulen</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="notulen-kop" className={sectieKop}><LuNotebookPen /> Notulen</h2>
+            {volgend.notulist_naam && notuleert && <p className="text-[12.5px] text-black/45">{notulist ? "Jij notuleert." : `${volgend.notulist_naam} notuleert.`}</p>}
+          </div>
           {notuleert ? (
             <>
-              <p className="mb-4 mt-0.5 text-[12.5px] text-black/45">Per agendapunt wat er besproken is; bij de check-in en bij Dossiers per persoon. {NIETS_MEDISCH}</p>
-              <NotulenFormulier overlegId={volgend.id} agenda={agenda} aanwezigen={aanwezigen} />
+              <p className="mb-4 mt-0.5 text-[12.5px] text-black/45">Per agendapunt wat er besproken is; bij de check-in en bij Dossiers per persoon. Alles wordt vanzelf bewaard. {NIETS_MEDISCH}</p>
+              <NotulenFormulier overlegId={volgend.id} agenda={agenda} aanwezigen={aanwezigen} overig={volgend.notulen} />
             </>
           ) : (
-            <p className="mt-1 text-[13.5px] text-black/50">
-              {volgend.notulist_naam ? `${volgend.notulist_naam} notuleert.` : "De notulist schrijft de notulen."} Na afloop krijg je ze per mail en staan ze in het archief.
-            </p>
+            <>
+              {/* Wie notuleert, kiest het team zelf (0065): zonder notulist kan niemand schrijven. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] bg-[#fbfaff] px-5 py-4" id="notulist-kiezen">
+                {/* Op de telefoon valt de knop onder de tekst, in plaats van naast een smalle kolom. */}
+                <div className="min-w-0 flex-1 basis-[260px]">
+                  <p className="text-[14.5px] font-semibold text-[#1c1a4e]">{volgend.notulist_naam ? `${volgend.notulist_naam} notuleert dit overleg.` : "Nog geen notulist voor dit overleg."}</p>
+                  <p className="mt-0.5 text-[13px] leading-[1.5] text-black/50">
+                    {volgend.notulist_naam
+                      ? "Kan die collega niet? Dan neem jij het over; wat al genoteerd is, blijft staan."
+                      : "Wie notuleert, komt bij de aanwezigen te staan en schrijft tijdens het overleg per punt mee. Alles wordt vanzelf bewaard en blijft bij dit overleg."}
+                  </p>
+                </div>
+                {volgend.notulist_naam ? (
+                  <span id="notuleren-overnemen">
+                    <ConfirmButton action={notulistOvernemen.bind(null, volgend.id)} message={`Het notuleren van ${volgend.notulist_naam} overnemen?`} className="abtn-ghost !py-2 text-[13.5px]">
+                      <LuNotebookPen /> Notuleren overnemen
+                    </ConfirmButton>
+                  </span>
+                ) : (
+                  <form action={notulistKiezen}>
+                    <input type="hidden" name="id" value={volgend.id} />
+                    <button className="abtn !py-2 text-[13.5px]" id="ik-notuleer"><LuNotebookPen /> Ik notuleer</button>
+                  </form>
+                )}
+              </div>
+              <div className="mt-5" id="notulen-meelezen">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-black/40">Tot nu toe genoteerd</p>
+                {ietsGenoteerd ? (
+                  <div className="mt-1"><NotulenDelen n={genoteerd} /></div>
+                ) : (
+                  <p className="mt-1 text-[13.5px] text-black/45">Nog niets genoteerd. Zodra de notulist schrijft, lees je het hier mee; na afloop krijg je de notulen per mail en staan ze in het archief.</p>
+                )}
+                <p className="mt-3 text-[12px] text-black/35">Dit blok vernieuwt zichzelf elke halve minuut.</p>
+                <Meelezen />
+              </div>
+            </>
           )}
         </section>
       )}
@@ -531,7 +575,7 @@ export default async function CmOverleg() {
       )}
 
       {!beheer && !notulist && (
-        <p className="flex items-center gap-2 text-[12.5px] text-black/40"><LuMessagesSquare className="shrink-0" /> Plannen en afronden doet het beheer, de notulist schrijft de notulen; jij brengt punten in en vinkt je eigen actiepunten af.</p>
+        <p className="flex items-center gap-2 text-[12.5px] text-black/40"><LuMessagesSquare className="shrink-0" /> Plannen en afronden doet het beheer. Notuleren kan iedereen: klik bij Notulen op Ik notuleer. Verder breng je punten in en vink je je eigen actiepunten af.</p>
       )}
     </div>
   );

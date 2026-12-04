@@ -126,7 +126,7 @@ describe("het format van het team", () => {
     const { notulenVan, isBesproken, isDossiers } = await import("./overleg");
     const p = (o: Partial<Agendapunt>): Agendapunt => ({ id: o.titel || "p", overleg_id: "o", titel: "t", toelichting: null, vast: false, door: null, door_email: null, besproken: false, sort: 0, created_at: "2026-11-17T10:00:00Z", notulen: null, doorgeschoven: false, voor_volgend: false, ...o });
     const n = notulenVan(
-      { datum: "2026-11-18T13:15:00Z", einde: "2026-11-18T14:15:00Z", locatie: "Kantoor", notulist_naam: "Fleur" },
+      { datum: "2026-11-18T13:15:00Z", einde: "2026-11-18T14:15:00Z", locatie: "Kantoor", notulist_naam: "Fleur", notulen: "  Volgende keer de prijslijst erbij.  " },
       [
         p({ titel: "Check in", vast: true, sort: 1 }),
         p({ titel: "Dossiers", vast: true, sort: 2, notulen: "Bij een vraag over een VSO verwijzen we naar een jurist." }),
@@ -159,6 +159,8 @@ describe("het format van het team", () => {
     });
     expect(n.acties.map((a) => `${a.wat}:${a.door}:${a.status}`)).toEqual(["Overleg plannen:Fleur:Lopend", "Mailen:Jasper:Gedaan"]);
     expect(n.volgend).toEqual([{ titel: "Wie doet de aanmeldingen?", inbrenger: "fleur" }]);
+    // De overige aantekeningen (0065) gaan mee naar archief en mail, zonder witruimte eromheen.
+    expect(n.overig).toBe("Volgende keer de prijslijst erbij.");
     expect(isBesproken({ besproken: false, notulen: " " })).toBe(false);
     expect(isBesproken({ besproken: false, notulen: "iets" })).toBe(true);
     expect(isDossiers("Dossier")).toBe(true);
@@ -175,5 +177,34 @@ describe("het format van het team", () => {
       ({ titel, vast: false, doorgeschoven: false, voor_volgend: false, sort: 0, created_at: "2026-11-17T10:00:00Z", ...o });
     const lijst = notulenVolgorde([q("Klanten", { vast: true, sort: 1 }), q("Nieuw punt"), q("Oud punt", { doorgeschoven: true }), q("Later", { voor_volgend: true })]);
     expect(lijst.map((x) => x.titel)).toEqual(["Oud punt", "Nieuw punt", "Klanten"]);
+  });
+});
+
+describe("notuleren tijdens het overleg (0065)", () => {
+  it("herkent de velden van het notulenformulier aan hun naam", async () => {
+    const { leesNotulenVeld, MAX_NOTULEN } = await import("./overleg");
+    const id = "bbbbbbbb-0000-4000-8000-000000000004";
+    expect(leesNotulenVeld(`punt:${id}`, "  Besproken.  ")).toEqual({ soort: "punt", rij: id, tekst: "Besproken." });
+    expect(leesNotulenVeld(`checkin:${id}`, "Gaat goed.")).toEqual({ soort: "checkin", rij: id, tekst: "Gaat goed." });
+    expect(leesNotulenVeld(`dossiers:${id}`, "")).toEqual({ soort: "dossiers", rij: id, tekst: "" });
+    expect(leesNotulenVeld("overig", "Prijslijst erbij.")).toEqual({ soort: "overig", rij: null, tekst: "Prijslijst erbij." });
+    // Geen veld: de verborgen velden, een vreemde soort, een id dat geen uuid is, of iets wat geen tekst is.
+    expect(leesNotulenVeld("id", id)).toBeNull();
+    expect(leesNotulenVeld("naar", "archief")).toBeNull();
+    expect(leesNotulenVeld("besproken:" + id, "ja")).toBeNull();
+    expect(leesNotulenVeld("punt:niet-een-uuid", "x")).toBeNull();
+    expect(leesNotulenVeld("overig:extra", "x")).toBeNull();
+    expect(leesNotulenVeld(`punt:${id}:nog`, "x")).toBeNull();
+    expect(leesNotulenVeld(`punt:${id}`, new Blob(["x"]))).toBeNull();
+    // Te lang: per soort de grens uit de database.
+    expect(leesNotulenVeld(`checkin:${id}`, "x".repeat(MAX_NOTULEN.checkin))).toMatchObject({ soort: "checkin" });
+    expect(leesNotulenVeld(`checkin:${id}`, "x".repeat(MAX_NOTULEN.checkin + 1))).toEqual({ fout: "overleg-te-lang" });
+    expect(leesNotulenVeld("overig", "x".repeat(8001))).toEqual({ fout: "overleg-te-lang" });
+  });
+
+  it("zegt wanneer een veld bewaard is, in Nederlandse tijd", async () => {
+    const { bewaardOm } = await import("./overleg");
+    expect(bewaardOm("2026-12-02T13:12:00Z")).toBe("Bewaard om 14:12");
+    expect(bewaardOm("2026-06-02T13:12:00Z")).toBe("Bewaard om 15:12");
   });
 });

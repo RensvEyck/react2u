@@ -9,10 +9,10 @@ import { NotulenFormulier, NotulenWeergave } from "@/components/admin/overleg/No
 import Afdrukken from "@/components/admin/overleg/Afdrukken";
 
 /**
- * Eén CM-overleg terug te lezen (0053, 0054), in de vorm van het team:
- * gegevens, agenda, notulen per punt, actie en gemaakte afspraken, punten voor
- * het volgende overleg. Af te drukken; het beheer kan de notulen achteraf nog
- * aanvullen.
+ * Eén CM-overleg terug te lezen (0053, 0054, 0065), in de vorm van het team:
+ * gegevens, agenda, notulen per punt, overige aantekeningen, actie en gemaakte
+ * afspraken, punten voor het volgende overleg. Af te drukken; het beheer kan
+ * de notulen achteraf nog aanvullen.
  */
 export default async function OverlegArchief({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,7 +42,7 @@ export default async function OverlegArchief({ params }: { params: Promise<{ id:
       </div>
 
       <section className="acard p-6" aria-label={`Notulen ${overlegTitel(overleg.datum)}`}>
-        <NotulenWeergave n={n} overigeNotities={overleg.notulen} />
+        <NotulenWeergave n={n} />
       </section>
 
       {beheer && (
@@ -51,7 +51,7 @@ export default async function OverlegArchief({ params }: { params: Promise<{ id:
             <span className="group-open/aanvul:hidden">Notulen aanvullen</span><span className="hidden group-open/aanvul:inline">Notulen aanvullen</span>
           </summary>
           <div className="mt-4">
-            <NotulenFormulier overlegId={overleg.id} agenda={agenda} aanwezigen={aanwezigen} naar="archief" />
+            <NotulenFormulier overlegId={overleg.id} agenda={agenda} aanwezigen={aanwezigen} overig={overleg.notulen} naar="archief" />
           </div>
         </details>
       )}

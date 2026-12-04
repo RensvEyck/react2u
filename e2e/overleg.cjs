@@ -2,8 +2,10 @@
 // (met de vaste punten), de kaart van Nederland met klanten per casemanager en het werkgebied (lagen aan en uit, een
 // casemanager uitlichten, wie nog niet op de kaart staat), een werknemer in Mijn React2u die een punt inbrengt en
 // weghaalt, het beheer dat afvinkt wat besproken is en een actiepunt maakt, de werknemer die het op het dashboard ziet
-// en afvinkt, notulen, afronden (archief, het volgende overleg uit het ritme, niet besproken punten schuiven door),
-// de herinnering per mail de werkdag ervoor, het ritme aanpassen, en 390 px zonder zijwaarts scrollen.
+// en afvinkt, de werknemer die zichzelf notulist maakt (0065) en notuleert (elk veld bewaart zichzelf, overige
+// aantekeningen), collega's die meelezen en het notuleren overnemen, afronden (archief, het volgende overleg uit het
+// ritme, niet besproken punten schuiven door), de herinnering per mail de werkdag ervoor, het ritme aanpassen, en
+// 390 px zonder zijwaarts scrollen.
 // Verzonnen klanten en collega's. Draaien via e2e/run.mjs (E2E_ALLEEN=overleg).
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -94,6 +96,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check(sql("select coalesce('overleg' = any(permissions), false) from public.roles where key = 'redacteur'") === "f", "de redacteur niet");
   check(!mag(() => sql("set role anon; select count(*) from public.cm_overleggen")), "anon leest geen overleggen");
   check(sql("select has_function_privilege('anon', 'public.cm_kaart()', 'execute')") === "f" && sql("select has_function_privilege('authenticated', 'public.cm_kaart()', 'execute')") === "t", "anon kan de kaart niet opvragen, een ingelogde collega wel");
+  check(sql("select has_function_privilege('anon', 'public.cm_notulist_kiezen(uuid,uuid,text)', 'execute')::text || has_function_privilege('anon', 'public.cm_aantekeningen_zetten(uuid,text)', 'execute')::text") === "falsefalse" && sql("select has_function_privilege('authenticated', 'public.cm_notulist_kiezen(uuid,uuid,text)', 'execute')") === "t", "notulist kiezen en aantekeningen (0065): niet voor anon, wel voor een ingelogde collega");
   const kaartTelling = alsCollega(LOTTE.id, LOTTE.email, `select count(*) from public.cm_kaart() where bedrijf in (${KLANTEN.map((k) => lit(k[0])).join(", ")})`);
   check(kaartTelling === "7", `de werknemer krijgt de zeven echte klanten voor de kaart, niet de lead (${kaartTelling})`);
   check(!mag(() => alsCollega(LOTTE.id, LOTTE.email, "insert into public.cm_overleggen (datum) values (now())")), "een werknemer plant zelf geen overleg");
@@ -131,12 +134,12 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   await b.locator("#bezetting-formulier label:has(input[value='" + LOTTE.id + "'])").click();
   await b.locator("#bezetting-formulier label:has(input[value='" + RENS_ID + "'])").click();
   await b.fill("#bezet-extra", "Gast van een partner");
-  await b.selectOption("#bezet-notulist", LOTTE.id);
+  check(await b.locator("#bezet-notulist").count(), "het beheer kan een notulist kiezen, maar laat dat hier aan het team");
   await b.click("#bezetting-formulier button:has-text('Bewaren')");
   await b.waitForURL(/opgeslagen=overleg-bezetting/, { timeout: 20000 });
   check(sql(`select string_agg(naam || ':' || coalesce(user_id::text, '-'), '|' order by sort) from public.cm_aanwezigen where overleg_id = '${OVERLEG}'`).split("|").length === 3, "drie aanwezigen bewaard, waarvan één zonder inlog");
-  check(sql(`select notulist || '|' || notulist_naam from public.cm_overleggen where id = '${OVERLEG}'`) === `${LOTTE.id}|${LOTTE.naam}`, "de werknemer is notulist");
-  check((await b.locator("#bezetting").innerText()).includes(LOTTE.naam) && (await b.locator("#bezetting").innerText()).includes("Gast van een partner"), "aanwezigen en notulist staan bij het overleg");
+  check(sql(`select coalesce(notulist::text, '-') from public.cm_overleggen where id = '${OVERLEG}'`) === "-", "nog geen notulist: die kiest het team zelf tijdens het overleg");
+  check((await b.locator("#bezetting").innerText()).includes(LOTTE.naam) && (await b.locator("#bezetting").innerText()).includes("Gast van een partner") && (await b.locator("#bezetting").innerText()).includes("Nog niet gekozen"), "aanwezigen staan bij het overleg, de notulist nog niet");
 
   stap("De kaart van Nederland");
   const kaart = b.locator("#verdeling-kaart");
@@ -186,8 +189,17 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   const kaartje = (await w.locator("#cm-overleg").innerText()).replace(/\s+/g, " ");
   check(kaartje.includes("6 punten op de agenda") && /dinsdag/i.test(kaartje), `het dashboard toont het volgende overleg (${kaartje.slice(0, 120)})`);
   await w.goto(`${BASIS}/admin/overleg`);
-  check(!(await w.locator("#plannen, #ritme, #afronden, #bezet-notulist").count()), "geen plannen, afronden, ritme of notulist kiezen voor een werknemer");
-  check(await w.locator("#notulen-formulier").count() && await w.locator("#actie-maken").count() && await w.locator("#bezetting-formulier").count(), "maar als notulist wel de notulen, actiepunten en aanwezigen");
+  check(!(await w.locator("#plannen, #ritme, #afronden, #bezet-notulist").count()), "geen plannen, afronden, ritme of een collega als notulist kiezen voor een werknemer");
+  check(!(await w.locator("#notulen-formulier, #actie-maken").count()) && (await w.locator("#notulist-kiezen").innerText()).includes("Nog geen notulist"), "zonder notulist geen notulenformulier, wel de uitnodiging om te notuleren");
+  check((await w.locator("#notulen-meelezen").innerText()).includes("Nog niets genoteerd") && (await w.locator("#bezetting").innerText()).includes("Ik notuleer"), "en meelezen: nog niets genoteerd; bovenaan de link Ik notuleer");
+  check(alsCollega(LOTTE.id, LOTTE.email, `select public.cm_notulist_kiezen('${OVERLEG}', '${RENS_ID}', 'Rens')`) === "f", "een werknemer kiest geen collega als notulist (de database)");
+  await w.locator("#notulen").scrollIntoViewIfNeeded();
+  await w.screenshot({ path: path.join(SHOTS, "02a-ik-notuleer-1440.png") });
+  await w.click("#ik-notuleer");
+  await w.waitForURL(/opgeslagen=overleg-notulist-ik/, { timeout: 20000 });
+  check(sql(`select notulist || '|' || notulist_naam from public.cm_overleggen where id = '${OVERLEG}'`) === `${LOTTE.id}|${LOTTE.naam}`, "de werknemer maakt zichzelf notulist (0065)");
+  check((await w.locator("#bezetting").innerText()).includes(`${LOTTE.naam} (jij)`), "en staat zo bij het overleg als notulist");
+  check(await w.locator("#notulen-formulier").count() && await w.locator("#actie-maken").count() && await w.locator("#bezetting-formulier").count(), "als notulist nu wel de notulen, actiepunten en aanwezigen");
   check((await w.locator("#agenda-structureel li[data-punt]").count()) === 6, "de zes structurele punten");
   check(!(await w.locator('#agenda form button:has(.sr-only)').count()), "vaste punten haalt een werknemer niet weg");
   check(!(await w.locator('#zonder-plek a').count()) && await w.locator("#verdeling-kaart .kaart-punt").count(), "de kaart staat er ook voor de werknemer, zonder links naar de stamkaart");
@@ -223,14 +235,27 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   const volgorde = await formulier.locator("[data-notulen-punt]").evaluateAll((els) => els.map((e) => e.getAttribute("data-notulen-punt")));
   check(volgorde[0] === "Check in" && volgorde[1] === "Wat ter tafel komt" && volgorde.indexOf("Dossiers") > volgorde.indexOf("Verdeling na de twee nieuwe klanten in Tilburg"), "de volgorde van de opzet: check-in, wat ter tafel komt, dan Dossiers");
   check((await formulier.locator("[data-notulen-punt='Wat ter tafel komt']").innerText()).match(/\bnieuw\b/i), "wat ter tafel komt met de tussenkop Nieuw");
+  // Elk veld bewaart zichzelf (0065): typen en het veld verlaten, of even stoppen met typen; niets klikken.
+  const urlVoor = w.url();
+  await formulier.locator("textarea[aria-label='Notulen bij Behoeftes']").fill("Meer tijd voor spoor 2.");
+  await formulier.locator("textarea[aria-label='Notulen bij Klanten']").focus();
+  check(await totDat(() => sql(`select notulen from public.cm_agendapunten where overleg_id = '${OVERLEG}' and titel = 'Behoeftes'`) === "Meer tijd voor spoor 2."), "een veld bewaart zichzelf zodra je het verlaat");
+  await formulier.locator("[data-notulen-veld^='punt:'][data-stand='bewaard']").first().waitFor({ timeout: 10000 }).catch(() => {});
+  check((await formulier.locator("[data-notulen-veld][data-stand='bewaard']").count()) === 1 && (await formulier.locator("[data-notulen-veld][data-stand='bewaard']").innerText()).includes("Bewaard om"), "met in de hoek wanneer het bewaard is");
+  await formulier.locator("textarea[aria-label='Notulen bij Klanten']").fill("Klantevaluaties worden gepland.");
+  check(await totDat(() => sql(`select notulen from public.cm_agendapunten where overleg_id = '${OVERLEG}' and titel = 'Klanten'`) === "Klantevaluaties worden gepland."), "en anderhalve seconde na de laatste toetsaanslag, terwijl je nog in het veld staat");
+  check(w.url() === urlVoor, "zonder dat de pagina ververst");
+  await w.screenshot({ path: path.join(SHOTS, "02c-autosave-1440.png") });
   await formulier.locator(`textarea[aria-label='Check in van ${LOTTE.naam}']`).fill("Gaat goed, twee nieuwe klanten opgestart.");
   await formulier.locator("textarea[aria-label='Check in van Gast van een partner']").fill("Even meegekeken.");
-  await formulier.locator("textarea[aria-label='Notulen bij Klanten']").fill("Klantevaluaties worden gepland.");
   await formulier.locator(`textarea[aria-label='Dossiers van ${LOTTE.naam}']`).fill("Bij een vraag over een vaststellingsovereenkomst verwijzen we naar een jurist.");
+  await formulier.locator("#notulen-overig").fill("Prijslijst 2027 de volgende keer op de agenda.");
   await formulier.locator("button:has-text('Notulen bewaren')").click();
   await w.waitForURL(/opgeslagen=overleg-notulen/, { timeout: 20000 });
   check(sql(`select checkin from public.cm_aanwezigen where overleg_id = '${OVERLEG}' and user_id = '${LOTTE.id}'`).startsWith("Gaat goed") && sql(`select notulen from public.cm_agendapunten where overleg_id = '${OVERLEG}' and titel = 'Klanten'`) === "Klantevaluaties worden gepland.", "de check-in en de notulen per punt bewaard, door de notulist");
   check(sql(`select dossiers from public.cm_aanwezigen where overleg_id = '${OVERLEG}' and user_id = '${LOTTE.id}'`).startsWith("Bij een vraag over een vaststellingsovereenkomst"), "en de dossiers per persoon");
+  check(sql(`select notulen from public.cm_overleggen where id = '${OVERLEG}'`) === "Prijslijst 2027 de volgende keer op de agenda.", "de overige aantekeningen horen bij het overleg");
+  check((await formulier.locator("textarea").evaluateAll((els) => els.map((e) => e.value))).includes("Meer tijd voor spoor 2."), "na het bewaren staat alles er nog");
   await w.fill("#actie-wat", "Werkgever bellen over de evaluatie");
   await w.selectOption("#actie-wie", LOTTE.id);
   await w.fill("#actie-wanneer", plus(vandaag, -1));
@@ -241,7 +266,18 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   // Zonder notulist mag een werknemer niet notuleren.
   sql(`update public.cm_overleggen set notulist = null where id = '${OVERLEG}'`);
   check(alsCollega(LOTTE.id, LOTTE.email, `with u as (update public.cm_agendapunten set notulen = 'stiekem' where overleg_id = '${OVERLEG}' and titel = 'Behoeftes' returning 1) select count(*) from u`) === "0", "wie geen notulist is, schrijft geen notulen");
-  sql(`update public.cm_overleggen set notulist = '${LOTTE.id}' where id = '${OVERLEG}'`);
+  check(alsCollega(LOTTE.id, LOTTE.email, `select public.cm_aantekeningen_zetten('${OVERLEG}', 'stiekem')`) === "f" && sql(`select notulen from public.cm_overleggen where id = '${OVERLEG}'`).startsWith("Prijslijst 2027"), "en ook geen overige aantekeningen");
+  // Wie niet notuleert, leest mee met wat er al staat, en kan het overnemen.
+  sql(`update public.cm_overleggen set notulist = '${RENS_ID}', notulist_naam = 'Rens' where id = '${OVERLEG}'`);
+  await w.goto(`${BASIS}/admin/overleg`);
+  const meelezen = (await w.locator("#notulen-meelezen").innerText()).replace(/\s+/g, " ");
+  check(!(await w.locator("#notulen-formulier").count()) && meelezen.includes("Klantevaluaties worden gepland.") && meelezen.includes("Lotte: Gaat goed, twee nieuwe klanten opgestart.") && meelezen.includes("Prijslijst 2027 de volgende keer op de agenda."), "wie niet notuleert, leest mee: de notulen per punt, de check-in per persoon en de overige aantekeningen");
+  check((await w.locator("#notulist-kiezen").innerText()).includes("Rens notuleert dit overleg"), "en ziet wie er notuleert");
+  await w.locator("#notulen").scrollIntoViewIfNeeded();
+  await w.screenshot({ path: path.join(SHOTS, "02b-meelezen-1440.png") });
+  await w.click("#notuleren-overnemen button");
+  await w.waitForURL(/opgeslagen=overleg-notulist-ik/, { timeout: 20000 });
+  check(sql(`select notulist || '|' || notulist_naam from public.cm_overleggen where id = '${OVERLEG}'`) === `${LOTTE.id}|${LOTTE.naam}` && sql(`select notulen from public.cm_agendapunten where overleg_id = '${OVERLEG}' and titel = 'Klanten'`) === "Klantevaluaties worden gepland.", "het notuleren overgenomen; wat er stond, blijft staan");
 
   await w.goto(`${BASIS}/admin`);
   const dash = (await w.locator("#cm-overleg").innerText()).replace(/\s+/g, " ");
@@ -266,6 +302,12 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check(sql(`select count(*) from public.cm_agendapunten where overleg_id = '${VOLGEND}' and vast`) === "6", "met de structurele punten");
   check(sql(`select string_agg(user_id::text, '|' order by user_id) from public.cm_aanwezigen where overleg_id = '${VOLGEND}'`) === [LOTTE.id, RENS_ID].sort().join("|"), "de aanwezigen met een inlog staan bij het volgende overleg klaar, de gast niet");
   check(sql(`select count(*) from public.cm_aanwezigen where overleg_id = '${VOLGEND}' and (checkin is not null or dossiers is not null)`) === "0" && sql(`select notulist is null from public.cm_overleggen where id = '${VOLGEND}'`) === "t", "zonder check-in, dossiers of notulist");
+  // Wie zichzelf notulist maakt zonder al bij de aanwezigen te staan, komt erbij (de notulist moet aanwezig zijn).
+  sql(`delete from public.cm_aanwezigen where overleg_id = '${VOLGEND}' and user_id = '${LOTTE.id}'`);
+  const achteraan = sql(`select coalesce(max(sort), 0) + 1 from public.cm_aanwezigen where overleg_id = '${VOLGEND}'`);
+  check(alsCollega(LOTTE.id, LOTTE.email, `select public.cm_notulist_kiezen('${VOLGEND}', '${LOTTE.id}', '${LOTTE.naam}')`) === "t" && sql(`select naam || '|' || sort from public.cm_aanwezigen where overleg_id = '${VOLGEND}' and user_id = '${LOTTE.id}'`) === `${LOTTE.naam}|${achteraan}`, "wie notulist wordt, staat meteen bij de aanwezigen, achteraan");
+  check(alsCollega(LOTTE.id, LOTTE.email, `select public.cm_notulist_kiezen('${OVERLEG}', '${LOTTE.id}', '${LOTTE.naam}')`) === "f", "bij een afgerond overleg kiest niemand meer een notulist");
+  sql(`update public.cm_overleggen set notulist = null, notulist_naam = null where id = '${VOLGEND}'`);
   check(sql(`select overleg_id || '|' || doorgeschoven from public.cm_agendapunten where titel like 'Verdeling na de twee%'`) === `${VOLGEND}|true`, "het niet besproken punt van de werknemer schuift door, als uit vorig overleg");
   check(sql(`select string_agg(overleg_id || '|' || voor_volgend || '|' || doorgeschoven, ' ' order by voor_volgend desc) from public.cm_agendapunten where titel = 'Wie doet de spoor 2-aanmeldingen?'`) === `${OVERLEG}|true|false ${VOLGEND}|false|true`, "het punt voor het volgende overleg blijft bij de notulen en staat als kopie op de nieuwe agenda");
   check(sql(`select overleg_id from public.cm_agendapunten where titel = 'Klanten' and notulen is not null`) === OVERLEG, "wat genotuleerd is, blijft bij het oude overleg");
@@ -274,6 +316,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check(notulenMail && notulenMail.html.includes("Wie doet de spoor 2-aanmeldingen?"), "de mail noemt de punten voor het volgende overleg");
   check(notulenMail && notulenMail.html.includes("Gaat goed, twee nieuwe klanten opgestart.") && notulenMail.html.includes("Klantevaluaties worden gepland.") && notulenMail.html.includes("Gast van een partner") && notulenMail.html.includes(`/admin/overleg/${OVERLEG}`), "met de check-in, de notulen per punt en de aanwezigen");
   check(Boolean(notulenMail && /Lotte:<\/strong> Bij een vraag over een vaststellingsovereenkomst/.test(notulenMail.html)), "de dossiers per persoon in de mail, met de voornaam");
+  check(Boolean(notulenMail && notulenMail.html.includes("Overige aantekeningen") && notulenMail.html.includes("Prijslijst 2027 de volgende keer op de agenda.")), "en de overige aantekeningen");
   const rensMail = mails().slice(voorAfronden).find((m) => m.to.includes(BEHEERDER.email) && (m.subject || "").startsWith("Notulen CM-overleg"));
   check(rensMail && rensMail.html.includes("Jouw actiepunten") && rensMail.html.includes("Prijslijst nalopen"), "wie nog een actiepunt open heeft, ziet dat bovenaan");
   fs.writeFileSync(path.join(SHOTS, "mail-notulen.html"), notulenMail?.html || "");
@@ -289,6 +332,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check(archief.includes("Lotte: Gaat goed, twee nieuwe klanten opgestart.") && archief.includes("Gast van een partner: Even meegekeken."), "de check-in per persoon, de collega met de voornaam en de gast zoals getypt");
   check(archief.includes("Dossiers Lotte: Bij een vraag over een vaststellingsovereenkomst"), "de dossiers per persoon");
   check(archief.includes("Bij een vraag over een vaststellingsovereenkomst verwijzen we naar een jurist.") && archief.includes("Werkgever bellen over de evaluatie"), "de notulen per punt en de actiepunten");
+  check(archief.includes("Overige aantekeningen Prijslijst 2027 de volgende keer op de agenda."), "de overige aantekeningen van het overleg");
   check(/Actie en gemaakte afspraken/i.test(archief) && /Gedaan|Lopend/.test(archief), "actie en gemaakte afspraken met de status");
   check(archief.includes("Wie doet de spoor 2-aanmeldingen?"), "en de punten voor het volgende overleg, met de inbrenger");
   check(!(await w.locator("textarea").count()), "zonder de notulen te kunnen wijzigen");
@@ -338,7 +382,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check(!(await b.locator('button[aria-label="Zoeken (⌘K)"]').count()) && await b.locator("#cm-overleg").count(), "zonder zoekveld, met het overleg op het dashboard");
   check(!(await b.locator('main a[href="/admin/postvak-in"], main a[href="/admin/bellijst"]').count()), "zonder de beheeronderdelen op het dashboard");
   await b.goto(`${BASIS}/admin/overleg`);
-  check(!(await b.locator("#plannen, #notulen-formulier, #ritme, #actie-maken, #afronden").count()) && await b.locator("#inbrengen").count(), "het overleg zoals een casemanager het ziet: inbrengen wel, plannen en notulen niet");
+  check(!(await b.locator("#plannen, #notulen-formulier, #ritme, #actie-maken, #afronden").count()) && await b.locator("#inbrengen").count() && await b.locator("#ik-notuleer").count(), "het overleg zoals een casemanager het ziet: inbrengen wel, plannen niet, en notuleren via Ik notuleer");
   await b.goto(`${BASIS}/admin/weekevaluatie`);
   check(!(await b.locator('a[href="/admin/weekevaluatie/team"]').count()), "geen link naar het kwartaaloverzicht");
   await b.screenshot({ path: path.join(SHOTS, "05-beheer-in-mijn-react2u-1440.png"), fullPage: true });
