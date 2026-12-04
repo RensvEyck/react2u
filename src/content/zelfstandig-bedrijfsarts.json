@@ -11,17 +11,44 @@
       "data": {
         "eyebrow": "Voor zelfstandige bedrijfsartsen",
         "heading": "Weer arts zijn. Eigen klanten, eigen agenda. Wij regelen de rest.",
-        "lines": ["Weer arts zijn.", "Eigen klanten, eigen agenda.", "Wij regelen de rest."],
+        "lines": [
+          "Weer arts zijn.",
+          "Eigen klanten, eigen agenda.",
+          "Wij regelen de rest."
+        ],
         "text": "React2u is de gecertificeerde ruggengraat voor zelfstandige bedrijfsartsen: het SBCA-certificaat, een vaste casemanager per klant, de planning, het dossier en de facturatie. Jij houdt je oordeel, je dagen en je regio, en je naam staat bij elke werkgever.",
         "buttons": [
-          { "label": "Kennismaken", "href": "#aanmelden" },
-          { "label": "Stel je week samen", "href": "#week" }
+          {
+            "label": "Kennismaken",
+            "href": "#aanmelden"
+          },
+          {
+            "label": "Stel je week samen",
+            "href": "#week"
+          }
         ],
-        "kern": ["Eigen oordeel", "Eigen agenda", "Eigen regio", "Eigen naam bij de klant"],
+        "kern": [
+          "Eigen oordeel",
+          "Eigen agenda",
+          "Eigen regio",
+          "Eigen naam bij de klant"
+        ],
         "photos": [
-          { "image": "/beeld/home/kring-gesprek.webp", "alt": "Een gesprek aan tafel bij React2u", "focus": "50% 40%" },
-          { "image": "/beeld/home/kring-samen-scherm.webp", "alt": "Twee collega’s overleggen samen achter een beeldscherm", "focus": "50% 45%" },
-          { "image": "/beeld/home/kring-werkvloer.webp", "alt": "Twee mensen in gesprek op de werkvloer", "focus": "50% 30%" }
+          {
+            "image": "/beeld/home/kring-gesprek.webp",
+            "alt": "Een gesprek aan tafel bij React2u",
+            "focus": "50% 40%"
+          },
+          {
+            "image": "/beeld/home/kring-samen-scherm.webp",
+            "alt": "Twee collega’s overleggen samen achter een beeldscherm",
+            "focus": "50% 45%"
+          },
+          {
+            "image": "/beeld/home/kring-werkvloer.webp",
+            "alt": "Twee mensen in gesprek op de werkvloer",
+            "focus": "50% 30%"
+          }
         ]
       }
     },
@@ -94,49 +121,149 @@
         "heading": "Loondienst, detachering of het collectief",
         "text": "Wat je houdt en wat je kwijtraakt, per vorm. Op hoofdlijnen, want elke arbodienst en elke detacheerder regelt het net iets anders.",
         "rijLabel": "Wat telt",
-        "kolommen": ["Loondienst bij een arbodienst", "Zzp via detachering", "Het collectief van React2u"],
+        "kolommen": [
+          "Loondienst bij een arbodienst",
+          "Zzp via detachering",
+          "Het collectief van React2u"
+        ],
         "uitgelicht": 2,
         "rijen": [
-          { "label": "Wie bepaalt je agenda", "cellen": [
-            { "waarde": "nee", "tekst": "De werkgever: rooster en locaties" },
-            { "waarde": "deels", "tekst": "Per opdracht de opdrachtgever" },
-            { "waarde": "ja", "tekst": "Jij: je dagen en je plekken" }
-          ] },
-          { "label": "Vaste werkgevers die jou kennen", "cellen": [
-            { "waarde": "deels", "tekst": "Vaak wisselend per spreekuur" },
-            { "waarde": "nee", "tekst": "Per opdracht, daarna weer weg" },
-            { "waarde": "ja", "tekst": "Een vaste groep, met jouw naam" }
-          ] },
-          { "label": "Certificaat voor de vangnetregeling", "cellen": [
-            { "waarde": "ja", "tekst": "Via je werkgever" },
-            { "waarde": "deels", "tekst": "Via de opdrachtgever, als die het heeft" },
-            { "waarde": "ja", "tekst": "Via React2u, SBCA-gecertificeerd" }
-          ] },
-          { "label": "Casemanagement en dossier", "cellen": [
-            { "waarde": "ja", "tekst": "Het team van de arbodienst" },
-            { "waarde": "deels", "tekst": "Wisselt per opdracht" },
-            { "waarde": "ja", "tekst": "Een vaste casemanager per klant" }
-          ] },
-          { "label": "Wat je ziet van de marge", "cellen": [
-            { "waarde": "nee", "tekst": "Niets, je krijgt salaris" },
-            { "waarde": "nee", "tekst": "Meestal niet" },
-            { "waarde": "ja", "tekst": "Alles, per klant op een overzicht" }
-          ] },
-          { "label": "Vervanging bij vakantie of ziekte", "cellen": [
-            { "waarde": "ja", "tekst": "Geregeld door de werkgever" },
-            { "waarde": "nee", "tekst": "Zelf regelen" },
-            { "waarde": "ja", "tekst": "Binnen het collectief" }
-          ] },
-          { "label": "Intervisie en herregistratie", "cellen": [
-            { "waarde": "ja", "tekst": "Via je werkgever" },
-            { "waarde": "nee", "tekst": "Zelf regelen en betalen" },
-            { "waarde": "ja", "tekst": "Georganiseerd, met de andere artsen" }
-          ] },
-          { "label": "Ondernemer blijven", "cellen": [
-            { "waarde": "nee", "tekst": "Nee, je bent werknemer" },
-            { "waarde": "ja", "tekst": "Ja, met alle administratie erbij" },
-            { "waarde": "ja", "tekst": "Ja, zonder de administratie" }
-          ] }
+          {
+            "label": "Wie bepaalt je agenda",
+            "cellen": [
+              {
+                "waarde": "nee",
+                "tekst": "De werkgever: rooster en locaties"
+              },
+              {
+                "waarde": "deels",
+                "tekst": "Per opdracht de opdrachtgever"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Jij: je dagen en je plekken"
+              }
+            ]
+          },
+          {
+            "label": "Vaste werkgevers die jou kennen",
+            "cellen": [
+              {
+                "waarde": "deels",
+                "tekst": "Vaak wisselend per spreekuur"
+              },
+              {
+                "waarde": "nee",
+                "tekst": "Per opdracht, daarna weer weg"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Een vaste groep, met jouw naam"
+              }
+            ]
+          },
+          {
+            "label": "Certificaat voor de vangnetregeling",
+            "cellen": [
+              {
+                "waarde": "ja",
+                "tekst": "Via je werkgever"
+              },
+              {
+                "waarde": "deels",
+                "tekst": "Via de opdrachtgever, als die het heeft"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Via React2u, SBCA-gecertificeerd"
+              }
+            ]
+          },
+          {
+            "label": "Casemanagement en dossier",
+            "cellen": [
+              {
+                "waarde": "ja",
+                "tekst": "Het team van de arbodienst"
+              },
+              {
+                "waarde": "deels",
+                "tekst": "Wisselt per opdracht"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Een vaste casemanager per klant"
+              }
+            ]
+          },
+          {
+            "label": "Wat je ziet van de marge",
+            "cellen": [
+              {
+                "waarde": "nee",
+                "tekst": "Niets, je krijgt salaris"
+              },
+              {
+                "waarde": "nee",
+                "tekst": "Meestal niet"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Alles, per klant op een overzicht"
+              }
+            ]
+          },
+          {
+            "label": "Vervanging bij vakantie of ziekte",
+            "cellen": [
+              {
+                "waarde": "ja",
+                "tekst": "Geregeld door de werkgever"
+              },
+              {
+                "waarde": "nee",
+                "tekst": "Zelf regelen"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Binnen het collectief"
+              }
+            ]
+          },
+          {
+            "label": "Intervisie en herregistratie",
+            "cellen": [
+              {
+                "waarde": "ja",
+                "tekst": "Via je werkgever"
+              },
+              {
+                "waarde": "nee",
+                "tekst": "Zelf regelen en betalen"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Georganiseerd, met de andere artsen"
+              }
+            ]
+          },
+          {
+            "label": "Ondernemer blijven",
+            "cellen": [
+              {
+                "waarde": "nee",
+                "tekst": "Nee, je bent werknemer"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Ja, met alle administratie erbij"
+              },
+              {
+                "waarde": "ja",
+                "tekst": "Ja, zonder de administratie"
+              }
+            ]
+          }
         ],
         "noot": "Op hoofdlijnen. Hoe een arbodienst of detacheerder het precies regelt, verschilt per organisatie; vraag het na."
       }
@@ -149,11 +276,22 @@
         "heading": "Wat de werkgever betaalt staat open. Wat jij krijgt, spreken we af.",
         "text": "Onze prijslijst 2027 is openbaar, ook het uurtarief van de bedrijfsarts. Dat is het bedrag waar jouw aandeel een vast deel van is.",
         "bedragen": [
-          { "label": "Bedrijfsarts", "prijs": "€240", "per": "per uur, voor de werkgever" },
-          { "label": "Ondersteuner bedrijfsarts (POH)", "prijs": "€186,50", "per": "per uur, voor de werkgever" }
+          {
+            "label": "Bedrijfsarts",
+            "prijs": "€240",
+            "per": "per uur, voor de werkgever"
+          },
+          {
+            "label": "Ondersteuner bedrijfsarts (POH)",
+            "prijs": "€186,50",
+            "per": "per uur, voor de werkgever"
+          }
         ],
         "noot": "Tarieven 2027, geldig voor het hele jaar, exclusief btw. Een arbeidsdeskundig onderzoek en andere onderzoeken hebben een vaste prijs en staan los van de bedrijfsarts.",
-        "link": { "label": "Bekijk de hele prijslijst", "href": "/verzuimabonnementen" },
+        "link": {
+          "label": "Bekijk de hele prijslijst",
+          "href": "/verzuimabonnementen"
+        },
         "_beslissing": "Het percentage van het aandeel staat nergens; voorstel in het pilotplan: één vast deel van het uurtarief, gelijk voor elke arts in de pilot. Rens beslist.",
         "aandeel": {
           "eyebrow": "Jouw aandeel",
@@ -212,14 +350,40 @@
         "text": "Van het eerste gesprek tot je eerste vaste werkgevers. Zonder verplichting tot je tekent, en je tekent als ondernemer.",
         "_beslissing": "De proefperiode van drie maanden is een aanname; Rens bevestigt de duur.",
         "steps": [
-          { "icon": "chat", "label": "Stap 1", "title": "Kennismaken", "text": "Een gesprek met Rens van Eyck en een casemanager, in Eindhoven of online: jouw praktijk, je regio en je week." },
-          { "icon": "shield", "label": "Stap 2", "title": "De overeenkomst", "text": "Een dienstverleningsovereenkomst die je autonomie en de verdeling vastlegt, juridisch getoetst op de Wet DBA." },
-          { "icon": "heart", "label": "Stap 3", "title": "Meelopen", "text": "Drie maanden met een paar klanten, zodat jij ons leert kennen en wij jou. Je eigen plek op de site staat dan al." },
-          { "icon": "route", "label": "Stap 4", "title": "Jouw klanten", "text": "Een vaste groep werkgevers in jouw regio, met jouw naam op hun pagina. Eigen relaties breng je mee onder het certificaat." }
+          {
+            "icon": "chat",
+            "label": "Stap 1",
+            "title": "Kennismaken",
+            "text": "Een gesprek met de directie en een casemanager, in Eindhoven of online: jouw praktijk, je regio en je week."
+          },
+          {
+            "icon": "shield",
+            "label": "Stap 2",
+            "title": "De overeenkomst",
+            "text": "Een dienstverleningsovereenkomst die je autonomie en de verdeling vastlegt, juridisch getoetst op de Wet DBA."
+          },
+          {
+            "icon": "heart",
+            "label": "Stap 3",
+            "title": "Meelopen",
+            "text": "Drie maanden met een paar klanten, zodat jij ons leert kennen en wij jou. Je eigen plek op de site staat dan al."
+          },
+          {
+            "icon": "route",
+            "label": "Stap 4",
+            "title": "Jouw klanten",
+            "text": "Een vaste groep werkgevers in jouw regio, met jouw naam op hun pagina. Eigen relaties breng je mee onder het certificaat."
+          }
         ],
         "buttons": [
-          { "label": "Kennismaken", "href": "#aanmelden" },
-          { "label": "Bel 085 620 58 00", "href": "tel:+31856205800" }
+          {
+            "label": "Kennismaken",
+            "href": "#aanmelden"
+          },
+          {
+            "label": "Bel 085 620 58 00",
+            "href": "tel:+31856205800"
+          }
         ]
       }
     },
@@ -295,7 +459,7 @@
         "text": "Laat je gegevens achter. We bellen je binnen twee werkdagen voor een eerste gesprek, zonder verplichting.",
         "ontvangKop": "Wat je kunt verwachten",
         "ontvang": [
-          "Een gesprek in Eindhoven of online, met Rens van Eyck en een casemanager",
+          "Een gesprek in Eindhoven of online, met de directie en een casemanager",
           "Een voorstel voor jouw regio, je week en je eerste klanten",
           "De conceptovereenkomst om rustig na te lezen"
         ],
@@ -320,7 +484,7 @@
           "privacyNa": ".",
           "knop": "Vraag een kennismaking aan",
           "bedankt": "Bedankt, we bellen je",
-          "bedanktTekst": "Binnen twee werkdagen neemt Rens van Eyck of een casemanager contact met je op voor een eerste gesprek."
+          "bedanktTekst": "Binnen twee werkdagen neemt de directie of een casemanager contact met je op voor een eerste gesprek."
         }
       }
     }
