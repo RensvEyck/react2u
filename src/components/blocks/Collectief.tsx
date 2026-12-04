@@ -297,6 +297,75 @@ function Meter({ m, b }: { m: any; b: BelofteSettings | undefined }) {
 
 const FEIT_KLEUREN = [PINK, ORANGE, TEAL];
 
+function Feiten({ feiten }: { feiten: any[] }) {
+  if (!feiten.length) return null;
+  return (
+    <div className="grid gap-8 md:grid-cols-3 md:gap-10">
+      {feiten.map((f, i) => (
+        <div key={i} className="flex flex-col gap-3 border-t-[3px] pt-6" style={{ borderColor: FEIT_KLEUREN[i % FEIT_KLEUREN.length] }}>
+          <span className={`${kop} flex items-baseline gap-2.5 leading-none`} style={{ color: NAVY }}>
+            <span className="text-[52px] tracking-[-2px] md:text-[64px]">{f.getal}</span>
+            <span className="text-[18px] font-bold tracking-[-0.3px] md:text-[20px]">{f.eenheid}</span>
+          </span>
+          <span className="text-[16px] leading-[1.65] md:text-[16.5px]" style={{ color: BODY }}>{f.tekst}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * De meter als eigen strook onder de kop (de kop zelf is een dgKop, zoals op
+ * /werkgevers): het zegel, de belofte, de meting en de schaal naast elkaar in
+ * één kaart, daaronder de uitleg en de drie feiten. Niets overlapt de foto.
+ */
+export function BcMeter({ d, ctx }: { d: any; ctx?: Ctx }) {
+  const m = d.meter || {};
+  const b = ctx?.belofte;
+  const meting = b && heeftMeting(b) ? b : null;
+  const n = meting ? wachttijdGetal(meting) : null;
+  const ok = meting ? binnenBelofte(meting) : null;
+  const w = { periode: meting?.periode ?? "", wachttijd: meting?.wachttijd ?? "", aantal: meting?.aantal ?? "" };
+  const feiten: any[] = d.feiten || [];
+  return (
+    <section aria-label={m.kop || d.heading} {...anker(d)} className={`hv ${outfit.variable} bg-white`}>
+      <div className={`${BREED} flex flex-col gap-10 py-10 md:gap-14 md:py-16`}>
+        <div className="grid items-center gap-8 rounded-[28px] border bg-white px-6 py-8 md:grid-cols-12 md:gap-6 md:px-10 md:py-10" style={{ borderColor: LINE, boxShadow: "0 30px 60px -40px rgba(50,46,131,0.3)" }}>
+          <div className="flex justify-center md:col-span-2 md:justify-start">
+            <Zegel size={150} />
+          </div>
+          <div className="flex flex-col gap-1 md:col-span-3">
+            <span className="flex items-center gap-2.5 text-[13px] font-bold uppercase tracking-[1.6px]" style={{ color: NAVY }}>
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: TEAL }} />{m.belofteLabel}
+            </span>
+            <span className={`${kop} text-[30px] leading-[1.05] tracking-[-0.9px] md:text-[34px]`} style={{ color: NAVY }}>{m.belofteWaarde}</span>
+            {m.belofteSub && <span className="text-[14.5px] leading-[1.5]" style={{ color: BODY }}>{m.belofteSub}</span>}
+          </div>
+          <div className="flex flex-col gap-1 md:col-span-3">
+            <span className="flex items-center gap-2.5 text-[13px] font-bold uppercase tracking-[1.6px]" style={{ color: NAVY }}>
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: meting ? (ok ? TEAL : PINK) : "#D9D8E6" }} />{meting ? vul(m.gemetenLabel, w) : m.kop}
+            </span>
+            {meting ? (
+              <>
+                <span className={`${kop} text-[30px] leading-[1.05] tracking-[-0.9px] md:text-[34px]`} style={{ color: ok ? TEAL : PINK }}>{vul(m.gemetenWaarde, w)}</span>
+                {meting.aantal && <span className="text-[14.5px] leading-[1.5]" style={{ color: BODY }}>{vul(m.gemetenSub, w)}</span>}
+              </>
+            ) : (
+              <span className="text-[15px] leading-[1.55]" style={{ color: BODY }}>{m.leeg}</span>
+            )}
+          </div>
+          <div className="flex flex-col gap-5 md:col-span-4">
+            <Schaal n={n} />
+            {b && <Maanden b={b} m={m} />}
+          </div>
+        </div>
+        {m.uitleg && <p className="m-0 -mt-4 max-w-[820px] text-[14px] leading-[1.6] md:-mt-8" style={{ color: MUTE }}>{m.uitleg}</p>}
+        <Feiten feiten={feiten} />
+      </div>
+    </section>
+  );
+}
+
 export function BcBelofte({ d, asH1, ctx }: { d: any; asH1?: boolean; ctx?: Ctx }) {
   const H = asH1 ? "h1" : "h2";
   const taal: Taal = ctx?.lang ?? "nl";

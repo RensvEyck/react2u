@@ -29,7 +29,7 @@ import { auteurVoorNaam } from "@/lib/auteurs";
 import { bijgewerktOp, gidsAnker, gidsWoorden } from "@/lib/gidsen";
 import { organisatieRef, WEBSITE_ID } from "@/lib/organisatie";
 import { PtKop, PtRekenhulp, PtQuotes, PtAanmelden } from "./Partners";
-import { BcManifest, BcBelofte, BcDagen, BcWachttijd, BcGezichten, BcVergelijk, BcVerdeling, BcWeek, BcTransparant, BcPunten, BcWoord, BcStrook, BcAanmelden } from "./Collectief";
+import { BcManifest, BcBelofte, BcMeter, BcDagen, BcWachttijd, BcGezichten, BcVergelijk, BcVerdeling, BcWeek, BcTransparant, BcPunten, BcWoord, BcStrook, BcAanmelden } from "./Collectief";
 import type { BelofteSettings } from "@/lib/collectief";
 import { KlantenStrook, KlantenAanHetWoord, Keurmerken } from "./Gedeeld";
 import {
@@ -1188,6 +1188,7 @@ const REGISTRY: Record<string, (p: BlockProps) => React.ReactNode> = {
   ptAanmelden: PtAanmelden,
   bcManifest: BcManifest,
   bcBelofte: BcBelofte,
+  bcMeter: BcMeter,
   bcDagen: BcDagen,
   bcWachttijd: BcWachttijd,
   bcGezichten: BcGezichten,
@@ -1361,7 +1362,7 @@ export function needsKeurmerken(blocks: Block[]): boolean {
 
 /** Of een pagina de meter van de belofte toont, en dus de gemeten wachttijd uit de instellingen nodig heeft (lib/collectief.ts). */
 export function needsBelofte(blocks: Block[]): boolean {
-  return blocks.some((b) => b.type === "bcBelofte");
+  return blocks.some((b) => b.type === "bcBelofte" || b.type === "bcMeter");
 }
 
 export default function BlockRenderer({ blocks, ctx = {} }: { blocks: Block[]; ctx?: BlockCtx }) {

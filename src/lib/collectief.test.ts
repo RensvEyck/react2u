@@ -101,12 +101,14 @@ describe("de pagina's van het bedrijfsartsencollectief", () => {
   const blok = (p: { blocks: { type: string; data: unknown }[] }, type: string) => p.blocks.find((b) => b.type === type)?.data as any;
 
   it("beginnen met een kop die de h1 levert en eindigen met contact of het formulier", () => {
-    expect(types(snel)[0]).toBe("bcBelofte");
+    // De kop is een dgKop zoals op /werkgevers (4 dec 2026: het zegel en de meter overlapten de foto); de meter staat als strook eronder.
+    expect(types(snel)[0]).toBe("dgKop");
+    expect(types(snel)[1]).toBe("bcMeter");
     expect(types(snel).at(-1)).toBe("homeContact");
     expect(types(zelfstandig)[0]).toBe("bcManifest");
     expect(types(zelfstandig).at(-1)).toBe("bcAanmelden");
     // De kopblokken dragen een `heading`, want daarop kiest BlockRenderer de h1.
-    expect(blok(snel, "bcBelofte").heading).toBeTruthy();
+    expect(blok(snel, "dgKop").heading).toBeTruthy();
     expect(blok(zelfstandig, "bcManifest").heading).toBeTruthy();
     // Beide pagina's hebben veelgestelde vragen (FAQPage), een rekenhulp of planner en een vergelijking.
     for (const p of [snel, zelfstandig]) {
@@ -120,7 +122,7 @@ describe("de pagina's van het bedrijfsartsencollectief", () => {
   it("noemen de belofte overal in dezelfde maat: vijf werkdagen", () => {
     const tekst = JSON.stringify(snel);
     expect(tekst).toContain("vijf werkdagen");
-    expect(blok(snel, "bcBelofte").meter.belofteWaarde).toBe(`binnen ${BELOFTE_WERKDAGEN} werkdagen`);
+    expect(blok(snel, "bcMeter").meter.belofteWaarde).toBe(`binnen ${BELOFTE_WERKDAGEN} werkdagen`);
     expect(tekst).toContain('"/kennismaken"');
     expect(tekst).toContain('"/verzuimabonnementen"');
   });

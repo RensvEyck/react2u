@@ -312,7 +312,7 @@ export const BLOCK_TEMPLATES: Record<string, { label: string; data: any }> = {
   ptAanmelden: { label: "Partners: aanmelden met terugbelformulier", data: uit(partnersPagina, "ptAanmelden") },
   // Het bedrijfsartsencollectief (lib/collectief.ts; components/blocks/Collectief.tsx).
   bcManifest: { label: "Collectief: manifest met foto's (kop artsenpagina)", data: uit(zelfstandigPagina, "bcManifest") },
-  bcBelofte: { label: "Collectief: de belofte met zegel en meter (kop)", data: uit(snelPagina, "bcBelofte") },
+  bcMeter: { label: "Collectief: zegel, belofte en gemeten wachttijd (strook onder de kop)", data: uit(snelPagina, "bcMeter") },
   bcDagen: { label: "Collectief: van melding tot spreekuur, dag voor dag", data: uit(snelPagina, "bcDagen") },
   bcWachttijd: { label: "Collectief: rekenhulp wat wachten kost aan tijd", data: uit(snelPagina, "bcWachttijd") },
   bcGezichten: { label: "Collectief: je vaste bedrijfsarts (gezichten)", data: uit(snelPagina, "bcGezichten") },
