@@ -777,8 +777,12 @@ p {
 .partner-schuif::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #322E83; border: 4px solid #ffffff; box-shadow: 0 2px 8px rgba(50,46,131,.35); }
 .partner-schuif:focus-visible::-webkit-slider-thumb { outline: 3px solid #E61674; outline-offset: 2px; }
 .partner-schuif:focus-visible::-moz-range-thumb { outline: 3px solid #E61674; outline-offset: 2px; }
+/* Het zegel van de belofte (components/blocks/collectief/Zegel.tsx): de ring met tekst draait langzaam. */
+@keyframes bcDraai { to { transform: rotate(360deg); } }
+.bc-zegel-ring { transform-box: view-box; transform-origin: 50% 50%; animation: bcDraai 32s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .hv-f1, .hv-f2, .hv-f3, .hv-reis .hv-jd, .hv-reis .hv-js, .hv-reis .hv-jc { animation: none !important; opacity: 1 !important; }
+  .bc-zegel-ring { animation: none; }
 }
 
 /* Belbalk (BelBalk.tsx; mobiel, werkgeverspagina's). Zolang hij er staat geeft

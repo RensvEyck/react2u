@@ -9,7 +9,7 @@ import { leadFromApplication, leadFromMessage, type NewLead } from "@/lib/leads"
 import { removeCvs } from "@/lib/cvs";
 import { normalizeTracking } from "@/lib/tracking";
 import { normalizeTarieven } from "@/lib/tarieven";
-import { normalizeBelofte } from "@/lib/collectief";
+import { metNieuweMeting, normalizeBelofte } from "@/lib/collectief";
 import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
 import type { Verzonden } from "@/lib/mail";
 import type { Application } from "@/lib/types";
@@ -550,7 +550,9 @@ export async function saveTrackingSettings(formData: FormData) {
  */
 export async function saveBelofteSettings(formData: FormData) {
   const { sb } = await requirePerm("instellingen");
-  const value = normalizeBelofte({
+  // De vorige maand schuift naar de geschiedenis als de periode verandert (lib/collectief.ts).
+  const { data } = await sb.from("site_settings").select("value").eq("key", "belofte").maybeSingle();
+  const value = metNieuweMeting(normalizeBelofte(data?.value), {
     wachttijd: String(formData.get("wachttijd") || ""),
     periode: String(formData.get("periode") || ""),
     aantal: String(formData.get("aantal") || ""),

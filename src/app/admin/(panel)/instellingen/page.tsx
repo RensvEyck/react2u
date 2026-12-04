@@ -164,6 +164,17 @@ export default async function SettingsAdmin() {
             <input className="ainput" name="aantal" inputMode="numeric" pattern="[0-9]{1,5}" defaultValue={belofte.aantal} placeholder="27" />
           </div>
         </div>
+        {belofte.geschiedenis.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-2 text-[13px] font-bold text-[#312e82]">De maanden ervoor</p>
+            <ul className="grid gap-1 text-[13px] text-black/60 sm:grid-cols-2">
+              {[...belofte.geschiedenis].reverse().map((m) => (
+                <li key={m.periode}>{m.periode}: {m.wachttijd} werkdagen{m.aantal ? ` over ${m.aantal} spreekuren` : ""}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[12.5px] text-black/45">Sla je een nieuwe periode op, dan schuift de huidige maand hierheen; dezelfde periode opnieuw opslaan verbetert alleen de cijfers.</p>
+          </div>
+        )}
         <div className="mt-5 flex justify-end">
           <button className="abtn">Opslaan</button>
         </div>

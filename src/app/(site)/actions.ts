@@ -439,6 +439,8 @@ export async function submitBedrijfsarts(_prev: FormState, formData: FormData): 
   const beschikbaarKeuze = veld(formData, "beschikbaarheid");
   const beschikbaarheid = (BEDRIJFSARTS_BESCHIKBAARHEID as readonly string[]).includes(beschikbaarKeuze) ? beschikbaarKeuze : null;
   const toelichting = veld(formData, "toelichting").slice(0, 2000);
+  // De week uit de planner (components/blocks/collectief/WeekPlanner.tsx), als de arts die meenam.
+  const week = veld(formData, "week").slice(0, 200);
   if (!name || !email || !phone || !regio || !formData.get("privacy")) return { ok: false, error: fout.bedrijfsartsVerplicht };
   if (!geldigEmail(email)) return { ok: false, error: fout.emailOngeldig };
   if (phone.replace(/\D/g, "").length < 8) return { ok: false, error: fout.telefoonOngeldig };
@@ -448,6 +450,7 @@ export async function submitBedrijfsarts(_prev: FormState, formData: FormData): 
     `Situatie: ${situatie}`,
     `Regio: ${regio}`,
     beschikbaarheid ? `Beschikbaarheid: ${beschikbaarheid}` : "",
+    week ? `Week uit de planner: ${week}` : "",
     "Wil kennismaken over aansluiten bij het bedrijfsartsencollectief.",
     toelichting ? `\n${toelichting}` : "",
   ].filter(Boolean).join("\n");
@@ -459,7 +462,7 @@ export async function submitBedrijfsarts(_prev: FormState, formData: FormData): 
   if (error) return { ok: false, error: fout.terugbelAlgemeen };
   await Promise.all([
     recordConversion("terugbel", path, h.conversie),
-    notifyBedrijfsarts({ name, email, phone, situatie, regio, beschikbaarheid, toelichting: toelichting || null, path }),
+    notifyBedrijfsarts({ name, email, phone, situatie, regio, beschikbaarheid, week: week || null, toelichting: toelichting || null, path }),
   ]);
   return { ok: true };
 }
