@@ -7,24 +7,30 @@ import { sendOverlegNotulen, siteBasis } from "@/lib/mail";
 import { datumOver } from "@/lib/offertes";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import {
-  eindeVan, leesActiepunt, leesAgendapunt, leesBezetting, leesMoment, leesRitme, nlNaarIso, notulenVan, volgendeDatum, type Aanwezige, type Ritme,
+  eindeVan, leesActiepunt, leesAgendapunt, leesBezetting, leesMoment, leesNotulenVeld, leesRitme, nlNaarIso, notulenVan, volgendeDatum,
+  type Aanwezige, type NotulenVeld, type Ritme,
 } from "@/lib/overleg";
 import { haalCollegas, haalEenOverleg, inbrengerNaam } from "@/lib/overlegDb";
 
 /**
- * CM-overleg (0053, 0054). Inbrengen van agendapunten en de eigen actiepunten
- * afvinken: iedereen met het recht overleg. De notulist van een overleg
- * schrijft de check-in, de notulen per punt en de actiepunten. Plannen, de
- * notulist kiezen, afronden en het ritme: het recht omzet. De database
- * controleert hetzelfde (de policies); dit geeft een nette melding.
+ * CM-overleg (0053, 0054, 0065). Inbrengen van agendapunten en de eigen
+ * actiepunten afvinken: iedereen met het recht overleg. Wie notuleert kiest het
+ * team zelf (Ik notuleer; het beheer kiest ook een ander); de notulist van een
+ * overleg schrijft de check-in, de dossiers, de notulen per punt, de overige
+ * aantekeningen en de actiepunten, en elk veld bewaart zichzelf terwijl je
+ * typt. Plannen, afronden en het ritme: het recht omzet. De database
+ * controleert hetzelfde (de policies en de functies); dit geeft een nette melding.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Hoe lang een veld van de notulen mag zijn (de checks in 0054 en 0056). */
-const MAX_NOTULEN = { punt: 8000, checkin: 2000, dossiers: 4000 } as const;
 const terug = (q: string, anker = "") => `/admin/overleg?${q}${anker ? `#${anker}` : ""}`;
+/** De functie uit 0065 bestaat nog niet: PostgREST zegt PGRST202, Postgres 42883. */
+const isMissingFunction = (error: { code?: string; message: string }) => (error.code === "PGRST202" || error.code === "42883") && /cm_notulist_kiezen|cm_aantekeningen_zetten/.test(error.message);
 const foutSleutel = (error: { code?: string; message: string }) =>
-  isMissingTable(error) ? "migratie-0054" : /dossiers/.test(error.message) && (error.code === "42703" || error.code === "PGRST204") ? "migratie-0056" : "opslaan";
+  isMissingTable(error) ? "migratie-0054"
+    : isMissingFunction(error) ? "migratie-0065"
+    : /dossiers/.test(error.message) && (error.code === "42703" || error.code === "PGRST204") ? "migratie-0056"
+    : "opslaan";
 
 export type ZetUitkomst = { ok: true } | { ok: false; fout: string };
 
@@ -55,8 +61,8 @@ async function maakOverleg(sb: Sb, datum: string, tijd: string, eind: string | n
 /**
  * Wie er bij het vorige overleg was, staat ook bij het nieuwe klaar (zoals de
  * opzet van het team de vaste namen al heeft): alleen collega's die nog bij het
- * overleg horen, zonder check-in en dossiers. De notulist kiest het beheer per
- * overleg opnieuw; gasten zonder inlog komen niet vanzelf mee.
+ * overleg horen, zonder check-in en dossiers. De notulist kiest het team per
+ * overleg opnieuw (Ik notuleer, 0065); gasten zonder inlog komen niet vanzelf mee.
  */
 async function aanwezigenOvernemen(sb: Sb, id: string) {
   const { data: vorige } = await sb.from("cm_overleggen").select("id").neq("id", id).order("datum", { ascending: false }).limit(1);
@@ -150,10 +156,29 @@ export async function overlegBezetting(formData: FormData) {
 }
 
 /**
- * De notulen in één keer bewaren: per agendapunt (punt:<id>) en per aanwezige
- * de check-in (checkin:<id>) en de dossiers (dossiers:<id>, sinds 0056). Alleen
- * de notulist van een lopend overleg of het beheer; de policies weigeren de
- * rest, en dan zegt de melding dat.
+ * Eén veld van de notulen in de database. Bij een agendapunt of een aanwezige
+ * zeggen de policies (0054, 0056) of dat mag: de notulist van een lopend overleg
+ * of het beheer, anders komt er geen rij terug. De overige aantekeningen gaan
+ * via cm_aantekeningen_zetten (0065), met dezelfde regel.
+ */
+async function bewaarNotulenVeld(sb: Sb, id: string, veld: NotulenVeld): Promise<{ bewaard: boolean; fout: string | null }> {
+  if (veld.soort === "overig") {
+    const { data, error } = await sb.rpc("cm_aantekeningen_zetten", { overleg: id, tekst: veld.tekst });
+    return error ? { bewaard: false, fout: foutSleutel(error) } : { bewaard: Boolean(data), fout: null };
+  }
+  const tekst = veld.tekst || null;
+  const { data, error } = veld.soort === "punt"
+    ? await sb.from("cm_agendapunten").update({ notulen: tekst }).eq("id", veld.rij!).eq("overleg_id", id).select("id")
+    : await sb.from("cm_aanwezigen").update({ [veld.soort]: tekst }).eq("id", veld.rij!).eq("overleg_id", id).select("id");
+  return error ? { bewaard: false, fout: foutSleutel(error) } : { bewaard: Boolean(data?.length), fout: null };
+}
+
+/**
+ * De notulen in één keer bewaren (de knop onder het formulier, en zonder
+ * JavaScript de enige weg): per agendapunt (punt:<id>), per aanwezige de
+ * check-in (checkin:<id>) en de dossiers (dossiers:<id>), en de overige
+ * aantekeningen (overig). Alleen de notulist van een lopend overleg of het
+ * beheer; de database weigert de rest, en dan zegt de melding dat.
  */
 export async function overlegNotulenBewaren(formData: FormData) {
   const { sb } = await requirePerm("overleg");
@@ -163,22 +188,63 @@ export async function overlegNotulenBewaren(formData: FormData) {
   if (!UUID.test(id)) redirect(terug("fout=opslaan"));
   let gezien = 0;
   let bewaard = 0;
-  for (const [sleutel, waarde] of formData.entries()) {
-    if (typeof waarde !== "string") continue;
-    const [soort, rij] = sleutel.split(":");
-    if (!UUID.test(rij || "") || (soort !== "punt" && soort !== "checkin" && soort !== "dossiers")) continue;
-    const tekst = waarde.trim();
-    if (tekst.length > MAX_NOTULEN[soort]) redirect(terugNaar("fout=overleg-te-lang"));
+  for (const [naam, waarde] of formData.entries()) {
+    const veld = leesNotulenVeld(naam, waarde);
+    if (!veld) continue;
+    if ("fout" in veld) redirect(terugNaar(`fout=${veld.fout}`));
     gezien++;
-    const { data, error } = soort === "punt"
-      ? await sb.from("cm_agendapunten").update({ notulen: tekst || null }).eq("id", rij).eq("overleg_id", id).select("id")
-      : await sb.from("cm_aanwezigen").update({ [soort]: tekst || null }).eq("id", rij).eq("overleg_id", id).select("id");
-    if (error && foutSleutel(error) !== "opslaan") redirect(terugNaar(`fout=${foutSleutel(error)}`));
-    if (data?.length) bewaard++;
+    const uit = await bewaarNotulenVeld(sb, id, veld);
+    if (uit.fout && uit.fout !== "opslaan") redirect(terugNaar(`fout=${uit.fout}`));
+    if (uit.bewaard) bewaard++;
   }
   if (gezien && !bewaard) redirect(terugNaar("fout=overleg-geen-notulist"));
   ververs();
   redirect(terugNaar("opgeslagen=overleg-notulen"));
+}
+
+/**
+ * Eén veld bewaart zichzelf terwijl de notulist typt (NotulenVeld): zonder de
+ * pagina te verversen, zodat het overleg gewoon doorgaat. De melding staat
+ * onder het veld; de knop Notulen bewaren blijft er voor de zekerheid.
+ */
+export async function notulenVeldBewaren(overlegId: string, naam: string, waarde: string): Promise<ZetUitkomst> {
+  const { sb } = await requirePerm("overleg");
+  if (!UUID.test(overlegId)) return { ok: false, fout: "Dat lukte niet." };
+  const veld = leesNotulenVeld(naam, waarde);
+  if (!veld) return { ok: false, fout: "Dat lukte niet." };
+  if ("fout" in veld) return { ok: false, fout: "Te lang om te bewaren. Houd het kort; de details bespreek je in het overleg." };
+  const uit = await bewaarNotulenVeld(sb, overlegId, veld);
+  if (uit.fout?.startsWith("migratie-")) return { ok: false, fout: `Niet bewaard: ${uit.fout.replace("-", " ")} moet eerst in Supabase worden uitgevoerd.` };
+  if (uit.fout) return { ok: false, fout: "Niet bewaard. Probeer het nog eens, of klik op Notulen bewaren." };
+  if (!uit.bewaard) return { ok: false, fout: "Niet bewaard: alleen de notulist van dit overleg (of het beheer) schrijft de notulen." };
+  return { ok: true };
+}
+
+/**
+ * Zelf notulist worden van het lopende overleg, of het van een collega
+ * overnemen (cm_notulist_kiezen, 0065): iedereen met het recht overleg kiest
+ * zichzelf, het beheer kiest ook een ander. De notulist komt meteen bij de
+ * aanwezigen, en kan dan per punt meeschrijven.
+ */
+export async function notulistKiezen(formData: FormData) {
+  await kiesNotulist(String(formData.get("id") || ""), String(formData.get("wie") || ""));
+}
+
+/** Het notuleren van een collega overnemen (de knop met bevestiging): jezelf als notulist. */
+export async function notulistOvernemen(id: string) {
+  await kiesNotulist(id, "");
+}
+
+async function kiesNotulist(id: string, gekozen: string) {
+  const { sb, admin } = await requirePerm("overleg");
+  const wie = gekozen || admin.userId;
+  if (!UUID.test(id) || !UUID.test(wie)) redirect(terug("fout=opslaan", "notulen"));
+  const naam = (await haalCollegas(sb)).find((c) => c.user_id === wie)?.naam ?? null;
+  const { data, error } = await sb.rpc("cm_notulist_kiezen", { overleg: id, wie, gekozen_naam: naam });
+  if (error) redirect(terug(`fout=${foutSleutel(error)}`, "notulen"));
+  if (!data) redirect(terug("fout=overleg-notulist-recht", "notulen"));
+  ververs();
+  redirect(terug(`opgeslagen=${wie === admin.userId ? "overleg-notulist-ik" : "overleg-notulist-gekozen"}`, "notulen"));
 }
 
 /** De notulen per mail aan de aanwezigen met een inlog, met hun eigen actiepunten bovenaan. */

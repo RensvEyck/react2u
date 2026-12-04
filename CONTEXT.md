@@ -42,7 +42,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Melding** (in de weekevaluatie) | Iets wat een collega wil melden of delen: een zorg, een idee, een compliment, een vraag. Komt in de kwartaalmeeting, of meteen per mail bij de super admin als de collega dat aanvinkt (0046). |
 | **Twee zware weken** | Twee weken achter elkaar een 4 of lager voor energie of voor "werk paste in de tijd". Geeft meteen een mail aan wie het kwartaaloverzicht mag zien, en een melding op diens dashboard. |
 | **Inwerkreis** (`inwerkreizen`) | De eerste negentig dagen van een nieuwe collega (0050): een sjabloon per functie (`inwerk_sjablonen`: Casemanager Verzuim, Backoffice, Sales / accountmanager, begonnen leeg) met stappen in drie fasen (tot dag 30, 60 en 90), elk een taak, een oefencasus of een mijlpaal. Eén reis per collega, met een eerste werkdag (dag 1) en de naam van een buddy. Per collega aan of uit te zetten (0051): uit verbergt de reis voor de collega, alles blijft bewaard. De collega vinkt taken en oefencasussen af; een mijlpaal tekent het beheer (recht `omzet`) af. |
-| **CM-overleg** (`cm_overleggen`) | Het overleg van de casemanagers (0053): een agenda met vaste punten en punten die collega's inbrengen, notulen, actiepunten met wie en wanneer, een vast ritme met een herinnering de werkdag ervoor, een archief, en de kaart van Nederland met de klanten per casemanager. Recht `overleg`; plannen en notulen met het recht `omzet`. |
+| **CM-overleg** (`cm_overleggen`) | Het overleg van de casemanagers (0053): een agenda met vaste punten en punten die collega's inbrengen, notulen, actiepunten met wie en wanneer, een vast ritme met een herinnering de werkdag ervoor, een archief, en de kaart van Nederland met de klanten per casemanager. Recht `overleg`; plannen en afronden met het recht `omzet`. Wie notuleert kiest het team zelf (Ik notuleer, 0065); de notulen bewaren zichzelf terwijl je typt. |
 | **Prognose** | Hoeveel werknemers React2u de komende twaalf maanden begeleidt en hoeveel fte casemanagement dat vraagt, tegenover de bezetting, met de weekevaluaties als controle (`/admin/prognose`, 0049). Zie *Prognose*. |
 | **Ingangsdatum** (`offertes.ingangsdatum`) | Wanneer de dienstverlening van een offerte start. Voor de prognose; ook na tekenen nog te verschuiven. |
 | **Recht** | Toegang tot één onderdeel van het paneel, bv. `bellijst` of `paginas`. De sleutels staan in [`src/lib/permissions.ts`](src/lib/permissions.ts) én in de RLS-policies — hernoemen vraagt dus een migratie. |
@@ -364,7 +364,8 @@ dus een werknemer blijft in Mijn React2u). Op `/admin/overleg`:
 overleg 18-11"). Het overleg volgt nu hun eigen opzet:
 - **Gegevens**: datum, tijd van tot (eindtijd, of de duur uit het ritme),
   aanwezigen (collega's met het recht overleg via `cm_collegas()`, plus losse
-  namen) en een **notulist**, die het beheer kiest.
+  namen) en een **notulist**, die het team zelf kiest (sinds 0065; het beheer
+  kan ook een collega kiezen).
 - **Agenda**: structureel (standaard Check in, Dossiers, Klanten, Punten voor het
   MT-overleg, Behoeftes, Vakantie en verlof) en wat ter tafel komt: uit vorig
   overleg (doorgeschoven punten en lopende actiepunten) en nieuw.
@@ -395,9 +396,36 @@ formulier en mail het nu:
   zonder inlog houdt de getypte naam.
 - **Aanwezigen gaan mee**: een nieuw overleg (plannen of afronden) neemt de
   aanwezigen met een inlog van het vorige over, zonder check-in of dossiers; de
-  notulist kiest het beheer per overleg.
+  notulist kiest het team per overleg opnieuw.
 - Het ritme staat sinds 23 nov 2026 op woensdag om de week, 14:00 tot 15:00, in
   Spreekkamer 29; het eerste overleg is op 2 december 2026.
+
+**Notuleren door het team** ([0065](supabase/migrations/0065_cm_overleg_notuleren.sql);
+Rens, 4 dec 2026: "Wij kunnen via de React2u admin nog niet notuleren in het CM
+overleg. We kunnen wel agendapunten inbrengen, maar niet tijdens het overleg
+aantekeningen maken; deze moeten per overleg opgeslagen worden"). Tot dan koos
+alleen het beheer de notulist, en zonder notulist kon niemand van het team iets
+schrijven; na elk afgerond overleg stond de notulist weer leeg, en zo zat het
+team op 2 december in het overleg zonder iemand die kon notuleren. Nu:
+- **Ik notuleer**: wie het recht overleg heeft, maakt zichzelf notulist van het
+  lopende overleg (`cm_notulist_kiezen()`, `notulistKiezen`), of neemt het van
+  een collega over (`notulistOvernemen`, met bevestiging; wat er al stond,
+  blijft staan). Alleen jezelf; het beheer kiest ook een ander. De notulist komt
+  meteen bij de aanwezigen, want die moet erbij zijn. Daarna gelden de policies
+  van 0054 en 0056 zoals ze waren.
+- **Elk veld bewaart zichzelf** (`NotulenVeld`, `notulenVeldBewaren`): anderhalve
+  seconde na de laatste toetsaanslag en zodra je het veld verlaat, zonder de
+  pagina te verversen; in de hoek staat "Bewaard om 14:12", of waarom het niet
+  lukte. De knop Notulen bewaren blijft en bewaart alles in één keer (en is
+  zonder JavaScript de enige weg). De velden heten `punt:<id>`, `checkin:<id>`,
+  `dossiers:<id>` en `overig` (`leesNotulenVeld`).
+- **Overige aantekeningen** (`cm_overleggen.notulen` uit 0053, nu met een veld;
+  `cm_aantekeningen_zetten()`): wat niet bij een agendapunt hoort. Staat in het
+  archief en in de mail als "Overige aantekeningen" (`Notulen.overig`).
+- **Meelezen**: wie niet notuleert, ziet onder Notulen wat er tot nu toe
+  genoteerd is (`NotulenDelen`); het blok vernieuwt zichzelf elke halve minuut
+  (`Meelezen`, niet terwijl je zelf iets typt of het tabblad op de achtergrond
+  staat), en toont wie er notuleert met de knop om het over te nemen.
 
 **Ideeënbord** ([0055](supabase/migrations/0055_ideeenbord.sql); Rens, 23 nov
 2026, uit het voorstel voor het portaal: "'Iets melden of delen' bestaat al;

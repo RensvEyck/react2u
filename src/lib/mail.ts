@@ -357,6 +357,8 @@ ${rij("Datum", n.gegevens.datum)}${rij("Tijd", n.gegevens.tijd)}${n.gegevens.loc
     ...n.delen.filter((d) => d.soort === "vast" && d.checkin).map(deel),
     tafel,
     ...n.delen.filter((d) => d.soort === "vast" && !d.checkin).map(deel),
+    // De overige aantekeningen (0065): wat niet bij een agendapunt hoorde.
+    n.overig ? deel({ titel: "Overige aantekeningen", soort: "vast", checkin: false, dossiers: false, toelichting: null, inbrenger: null, regels: [{ wie: null, tekst: n.overig }] }) : "",
   ].join("");
   const acties = n.acties.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 22px">${n.acties.map((a) => `<tr><td style="padding:8px 12px 8px 0;border-top:1px solid ${KLEUR.lijn};font-family:${FONT};font-size:14.5px;color:${KLEUR.inkt}">${esc(a.wat)}</td><td style="padding:8px 12px 8px 0;border-top:1px solid ${KLEUR.lijn};font-family:${FONT};font-size:14px;color:${KLEUR.tekst};white-space:nowrap">${esc(a.door)}</td><td style="padding:8px 0;border-top:1px solid ${KLEUR.lijn};font-family:${FONT};font-size:13.5px;color:${KLEUR.grijs};white-space:nowrap">${a.status}</td></tr>`).join("")}</table>`
