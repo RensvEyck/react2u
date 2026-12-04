@@ -1808,7 +1808,24 @@ organisatie in en tekent online met een code per mail.
   artikelen 1 tot en met 8), in een eigen mini-opmaak (`## 1. Titel`,
   `1.1. bepaling`, `A. overweging`, `- punt van een opsomming`, `**vet**`) met de
   invulvelden `{ingangsdatum}`, `{einddatum}` en `{offerte}`. Alleen de opmaak is
-  nieuw (titels van bepalingen vet). Elk contract krijgt bij het aanmaken een
+  nieuw (titels van bepalingen vet), plus twee verwijzingen naar artikel 14 van de
+  Arbowet die niet in het Word-bestand staan: in overweging B (de kerntaken "als
+  bedoeld in artikel 14, eerste lid") en in 4.3 (de second opinion geldt voor een
+  advies over de taken van "artikel 14, eerste lid, onderdeel b, of c, onder 1° of
+  3°", met artikel 2.14d Arbobesluit). Die zijn op 2 december 2026 toegevoegd op
+  verzoek van Susanne, nadat Snijders Advocaten de losse notitie daarover had
+  geschrapt; de certificerende instelling wil de artikelverwijzing in het
+  basiscontract terugzien. Ook nieuw ten opzichte van het Word-bestand: bepaling 8.4,
+  een wijzigingsbeding (besluit Rens, 2 december 2026): React2u mag de tekst
+  aanpassen aan gewijzigde wet- en regelgeving of de certificatieregeling en hem
+  verduidelijken, mailt de aangepaste tekst met toelichting en ingangsdatum (ten
+  minste 30 dagen later, tenzij de wet eerder eist), en vanaf die datum geldt hij
+  zonder nieuwe handtekening; tegen een aanpassing die niet uit de wet volgt kan de
+  klant binnen 30 dagen bezwaar maken. Zo hoeft niet elk jaar opnieuw getekend te
+  worden; het mailen van de nieuwe tekst aan alle klanten is nog handwerk (geen
+  knop in het beheer). Contracten van vóór 8.4 (de novemberversie) hebben dit
+  beding niet; daar geldt een nieuwe tekst pas na instemming of aanzegging bij de
+  verlenging. Elk contract krijgt bij het aanmaken een
   **kopie** (kolom `tekst`, met `tekst_versie`), zodat een verstuurd contract niet
   verandert als de standaard wijzigt en de database bij het tekenen precies kan
   vastleggen wat er getekend is. Per contract aan te passen in het beheer; een
