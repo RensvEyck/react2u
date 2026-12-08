@@ -7,7 +7,7 @@ import { isKlantStatus, KLANT_STATUS, relatief, type Klant, type KlantStatus } f
 import { noteerBel } from "@/lib/belAfloop";
 import { filterKlantenlijst, KLANT_STATUSSEN, sorteerKlantenlijst, stamkaartVolledigheid, type LijstSortering } from "@/lib/stamkaart";
 import { ConcernChip, Eigenaar, StatusPill } from "@/components/admin/klantenbord/bits";
-import { aantalWerkgevers, concerns, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
+import { aantalWerkgevers, concerns, inklappen, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
 
 /**
  * De klantenlijst: alleen echte klanten (akkoord, inrichten, klant), zoeken,
@@ -44,6 +44,14 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
 
   const rijen = useMemo(() => sorteerKlantenlijst(filterKlantenlijst(klanten, { q, status, inactief }), sorteer, oplopend), [klanten, q, status, inactief, sorteer, oplopend]);
   const gefilterd = Boolean(q.trim()) || status !== "alle";
+  // Per werkgever één rij (het hoofdbedrijf); de bv's klap je uit. Wie zoekt, ziet elke bv die past.
+  const [uitgeklapt, setUitgeklapt] = useState<Set<string>>(new Set());
+  const wisselUitgeklapt = (w: string) => setUitgeklapt((oud) => {
+    const nieuw = new Set(oud);
+    if (!nieuw.delete(w)) nieuw.add(w);
+    return nieuw;
+  });
+  const zichtbaar = useMemo(() => inklappen(rijen, uitgeklapt, Boolean(q.trim())), [rijen, uitgeklapt, q]);
 
   const kop = (key: LijstSortering, label: string, extra = "") => {
     const aan = sorteer === key;
@@ -146,8 +154,10 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
               </tr>
             </thead>
             <tbody>
-              {rijen.map((k) => {
+              {zichtbaar.map(({ kaart: k, bvs, kind }) => {
                 const v = stamkaartVolledigheid(k);
+                const w = k.hoofd_id || k.id;
+                const isOpen = uitgeklapt.has(w);
                 const plaats = k.bezoek_plaats || k.post_plaats;
                 const concern = concernVan.get(k.hoofd_id || k.id);
                 return (
@@ -155,14 +165,26 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
                     key={k.id}
                     data-klant={k.id}
                     onClick={() => router.push(`/admin/klanten/${k.id}`)}
-                    className="cursor-pointer border-b border-black/[0.05] align-top last:border-b-0 hover:bg-[#f7f7fc]"
+                    className={`cursor-pointer border-b border-black/[0.05] align-top last:border-b-0 hover:bg-[#f7f7fc] ${kind ? "bg-[#f4fbfc]/60" : ""}`}
                   >
-                    <td className="px-4 py-3 pl-6">
+                    <td className={`px-4 py-3 ${kind ? "pl-11" : "pl-6"}`}>
                       <Link href={`/admin/klanten/${k.id}`} onClick={(e) => e.stopPropagation()} className="block font-semibold text-[#1c1a4e] hover:text-[#312e82] hover:underline">{k.bedrijf}</Link>
                       {(plaats || k.kvk) && (
                         <span className="mt-0.5 block text-[12.5px] text-black/45">{[plaats, k.kvk ? `KvK ${k.kvk}` : ""].filter(Boolean).join(" · ")}</span>
                       )}
                       {concern && <span className="mt-1 block"><ConcernChip hoofd={!k.hoofd_id} naam={hoofdNamen[concern.hoofdId] || concern.hoofd?.bedrijf || k.bedrijf} aantal={concern.leden.length} klein /></span>}
+                      {bvs.length > 0 && !q.trim() && (
+                        <button
+                          type="button"
+                          data-bvs-toggle={w}
+                          aria-expanded={isOpen}
+                          onClick={(e) => { e.stopPropagation(); wisselUitgeklapt(w); }}
+                          className="mt-1 inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-semibold text-[#0b6477] hover:bg-[#e0f4f7]"
+                        >
+                          {isOpen ? <LuChevronDown className="text-[13px]" /> : <LuChevronRight className="text-[13px]" />}
+                          {isOpen ? `Verberg ${bvs.length === 1 ? "de bv" : `de ${bvs.length} bv's`}` : `Toon ${bvs.length === 1 ? "de bv" : `de ${bvs.length} bv's`}`}
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3"><StatusPill status={k.status} klein /></td>
                     <td className="px-4 py-3 text-black/70">

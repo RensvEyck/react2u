@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aantalWerkgevers, bijElkaar, concerns, kiesHoofd, koppelKandidaten, koppelVoorstellen, lijktOp, paarSleutel, werkgeverId, werkgeversTekst, werkgeverTelling } from "./concern";
+import { aantalWerkgevers, bijElkaar, concerns, inklappen, kiesHoofd, koppelKandidaten, koppelVoorstellen, lijktOp, paarSleutel, werkgeverId, werkgeversTekst, werkgeverTelling } from "./concern";
 import { bedrijfSleutel, type Klant } from "./klanten";
 
 const klant = (bedrijf: string, extra: Partial<Klant> = {}): Klant => ({
@@ -68,6 +68,31 @@ describe("tellen", () => {
     expect(bijElkaar([transport, bakker, groep, lead, logistiek]).map((k) => k.bedrijf)).toEqual([
       "Vermeulen Groep", "Vermeulen Transport B.V.", "Vermeulen Logistiek B.V.", "Bakkerij De Korenaar", "Zorggroep Oost",
     ]);
+  });
+});
+
+describe("inklappen", () => {
+  const kolom = [transport, bakker, groep, logistiek];
+
+  it("toont per werkgever alleen de eerste kaart, het hoofdbedrijf, met de bv's erachter", () => {
+    const r = inklappen(kolom);
+    expect(r.map((x) => x.kaart.bedrijf)).toEqual(["Vermeulen Groep", "Bakkerij De Korenaar"]);
+    expect(r[0].bvs.map((k) => k.bedrijf)).toEqual(["Vermeulen Transport B.V.", "Vermeulen Logistiek B.V."]);
+    expect(r[1].bvs).toEqual([]);
+  });
+
+  it("klapt een concern uit op verzoek, of alles bij zoeken", () => {
+    const open = inklappen(kolom, new Set([groep.id]));
+    expect(open.map((x) => [x.kaart.bedrijf, x.kind])).toEqual([
+      ["Vermeulen Groep", false], ["Vermeulen Transport B.V.", true], ["Vermeulen Logistiek B.V.", true], ["Bakkerij De Korenaar", false],
+    ]);
+    expect(inklappen(kolom, new Set(), true)).toHaveLength(4);
+  });
+
+  it("staat het hoofdbedrijf in een andere kolom, dan is de eerste bv de kaart die je ziet", () => {
+    const r = inklappen([vastgoed, lead]);
+    expect(r.map((x) => x.kaart.bedrijf)).toEqual(["Vermeulen Vastgoed B.V.", "Zorggroep Oost"]);
+    expect(r[0].bvs).toEqual([]);
   });
 });
 

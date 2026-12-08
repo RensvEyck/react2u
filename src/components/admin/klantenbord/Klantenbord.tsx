@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LuBuilding2, LuCircleAlert, LuCircleCheck, LuIdCard, LuLayoutGrid, LuLink2, LuList, LuPhoneCall, LuPlus, LuSearch, LuUpload, LuX } from "react-icons/lu";
+import { LuBuilding2, LuChevronDown, LuChevronRight, LuCircleAlert, LuCircleCheck, LuIdCard, LuLayoutGrid, LuLink2, LuList, LuPhoneCall, LuPlus, LuSearch, LuUpload, LuX } from "react-icons/lu";
 import {
   KLANT_STATUS, sorteerKaarten, telling, zoekKlanten, actieStand, type Bezoek, type Gesprek, type Klant, type KlantStatus, type Koppeling,
 } from "@/lib/klanten";
 import { koppelKlant, zetKlantStatus, type ImportResultaat } from "@/app/admin/klantenActions";
-import { aantalWerkgevers, bijElkaar, concerns, kiesHoofd, koppelVoorstellen, paarSleutel, werkgeverId, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
+import { aantalWerkgevers, concerns, inklappen, kiesHoofd, koppelVoorstellen, paarSleutel, werkgeverId, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
 import type { DekkingPil } from "@/lib/waarneming";
 import KlantKaart from "./KlantKaart";
 import KlantPaneel from "./KlantPaneel";
@@ -66,6 +66,13 @@ export default function Klantenbord({
   const [partnerFilter, setPartnerFilter] = useState("");
   /** Alleen dit concern tonen (het id van het hoofdbedrijf), na een klik op de chip van een kaart. */
   const [concernFilter, setConcernFilter] = useState("");
+  /** Welke concerns zijn uitgeklapt (het id van het hoofdbedrijf); standaard zie je alleen het hoofdbedrijf. */
+  const [uitgeklapt, setUitgeklapt] = useState<Set<string>>(new Set());
+  const wisselUitgeklapt = (w: string) => setUitgeklapt((oud) => {
+    const nieuw = new Set(oud);
+    if (!nieuw.delete(w)) nieuw.add(w);
+    return nieuw;
+  });
   /** Voorstellen om te koppelen die zijn weggeklikt ("idA|idB"), per browser onthouden. */
   const [nietKoppelen, setNietKoppelen] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -240,8 +247,11 @@ export default function Klantenbord({
   };
 
   const kolom = (s: (typeof KLANT_STATUS)[number], smal?: boolean) => {
-    // De bv's van één werkgever staan onder elkaar, op de plek van hun dringendste kaart.
-    const kaarten = bijElkaar(sorteerKaarten(gefilterd.filter((k) => k.status === s.key), vandaag));
+    // Per werkgever één kaart (het hoofdbedrijf), op de plek van de dringendste kaart; de bv's klap je uit.
+    // Wie zoekt of op één concern filtert, ziet alles.
+    const kaarten = sorteerKaarten(gefilterd.filter((k) => k.status === s.key), vandaag);
+    const allesOpen = Boolean(q.trim() || concernFilter);
+    const rijen = inklappen(kaarten, uitgeklapt, allesOpen);
     const werkgevers = aantalWerkgevers(kaarten);
     const isOver = over === s.key && sleept;
     if (smal) {
@@ -296,23 +306,42 @@ export default function Klantenbord({
           )}
         </header>
         <div className="flex min-h-[120px] flex-1 flex-col gap-2 px-2 pb-2">
-          {kaarten.map((k) => (
-            <KlantKaart
-              key={k.id}
-              k={k}
-              koppelingen={koppelingen[k.id] || []}
-              bezoek={bezoek[k.id] || null}
-              partner={(k.partner_id && partnerVan.get(k.partner_id)) || null}
-              concern={concernChip(k)}
-              waarneming={waarnemingen[k.id] || null}
-              vandaag={vandaag}
-              open={open === k.id}
-              onOpen={() => setOpen(k.id)}
-              onStatus={(st) => verplaats(k.id, st)}
-              sleept={sleept === k.id}
-              onSleep={setSleept}
-            />
-          ))}
+          {rijen.map(({ kaart: k, bvs, kind }) => {
+            const w = werkgeverId(k);
+            const isOpen = uitgeklapt.has(w);
+            const teLaat = bvs.filter((x) => actieStand(x, vandaag) === "te_laat").length;
+            return (
+              <div key={k.id} className={kind ? "ml-3 border-l-2 border-[#0b6477]/25 pl-2" : ""}>
+                <KlantKaart
+                  k={k}
+                  koppelingen={koppelingen[k.id] || []}
+                  bezoek={bezoek[k.id] || null}
+                  partner={(k.partner_id && partnerVan.get(k.partner_id)) || null}
+                  concern={concernChip(k)}
+                  waarneming={waarnemingen[k.id] || null}
+                  vandaag={vandaag}
+                  open={open === k.id}
+                  onOpen={() => setOpen(k.id)}
+                  onStatus={(st) => verplaats(k.id, st)}
+                  sleept={sleept === k.id}
+                  onSleep={setSleept}
+                />
+                {bvs.length > 0 && !allesOpen && (
+                  <button
+                    type="button"
+                    data-bvs-toggle={w}
+                    aria-expanded={isOpen}
+                    onClick={() => wisselUitgeklapt(w)}
+                    className="mt-1 flex w-full items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#0b6477] hover:bg-[#e0f4f7]"
+                  >
+                    {isOpen ? <LuChevronDown className="text-[13px]" /> : <LuChevronRight className="text-[13px]" />}
+                    {isOpen ? `Verberg ${bvs.length === 1 ? "de bv" : `de ${bvs.length} bv's`}` : `${bvs.length} ${bvs.length === 1 ? "bv" : "bv's"} in deze kolom`}
+                    {!isOpen && teLaat > 0 && <span className="rounded-full bg-[#fdeef4] px-1.5 py-px text-[11px] font-bold text-[#e0356b]">{teLaat} te laat</span>}
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {kaarten.length === 0 && (
             <p className={`m-1 rounded-[12px] border border-dashed px-3 py-6 text-center text-[12.5px] ${isOver ? "border-[#312e82] text-[#312e82]" : "border-black/10 text-black/35"}`}>
               {isOver ? "Laat hier los" : s.key === "lead" && klanten.length === 0 ? "Zet je eerste lead op het bord" : "Niets hier"}

@@ -2,7 +2,8 @@
 // klanten telt, het voorstel boven het bord (zelfde domein) aannemen, een derde bv koppelen via het zijpaneel,
 // de tellingen (kolom, cijfer Klanten, de regel naast het zoekveld) die werkgevers tellen, het filter op één
 // concern, het hoofdbedrijf wisselen, loskoppelen, de regels in de database (één laag diep, niet onder
-// zichzelf), de klantenlijst en de stamkaart, en het bord op een telefoon.
+// zichzelf), de klantenlijst en de stamkaart, en het bord op een telefoon. Standaard zie je per werkgever alleen
+// het hoofdbedrijf; de bv's klap je uit.
 // Draaien via e2e/run.mjs (E2E_ALLEEN=koppelen).
 const { chromium } = require("playwright");
 const fs = require("fs");
@@ -77,6 +78,11 @@ const werkgevers = (waar = "true") => sql(`select count(distinct coalesce(hoofd_
   await shot(page, "01-voorstel", { fullPage: false });
   await rij.locator("button:has-text('Koppelen')").click();
   check((await tot(`select coalesce(hoofd_id::text, '') from public.klanten where id = '${transport}'`, groep)) === groep, "Transport hangt onder de Groep (de naam zegt wie het hoofdbedrijf is)");
+  await page.waitForSelector(`[data-bvs-toggle="${groep}"]`);
+  check((await page.locator(`#klant-${transport}`).count()) === 0, "de bv is ingeklapt: alleen het hoofdbedrijf staat in de kolom");
+  check((await page.locator(`[data-bvs-toggle="${groep}"]`).innerText()).includes("1 bv in deze kolom"), "met een regel eronder: 1 bv in deze kolom");
+  await shot(page, "01b-ingeklapt", { fullPage: false });
+  await page.click(`[data-bvs-toggle="${groep}"]`);
   await page.waitForSelector(`#klant-${transport} [data-concern-chip]`);
   check((await page.locator(`#klant-${transport} [data-concern-chip]`).innerText()).includes(`bv van ${GROEP}`), "chip op de bv: bv van de Groep");
   check((await page.locator(`#klant-${groep} [data-concern-chip]`).innerText()).includes("hoofdbedrijf · 1 bv eronder"), "chip op het hoofdbedrijf: 1 bv eronder");
@@ -86,7 +92,10 @@ const werkgevers = (waar = "true") => sql(`select count(distinct coalesce(hoofd_
   check(sql(`select count(*) from public.klant_gesprekken where klant_id = '${groep}' and tekst like '${TRANSPORT} gekoppeld als bv%'`) === "1", "tijdlijn van het hoofdbedrijf");
   // De twee staan onder elkaar in de kolom, het hoofdbedrijf eerst.
   const volgorde = await page.locator('section[data-kolom="klant"] article').evaluateAll((els) => els.map((e) => e.id));
-  check(volgorde.indexOf(`klant-${transport}`) === volgorde.indexOf(`klant-${groep}`) + 1, "de bv staat direct onder het hoofdbedrijf");
+  check(volgorde.indexOf(`klant-${transport}`) === volgorde.indexOf(`klant-${groep}`) + 1, "uitgeklapt staat de bv direct onder het hoofdbedrijf");
+  await page.click(`[data-bvs-toggle="${groep}"]`);
+  await page.waitForSelector(`#klant-${transport}`, { state: "detached" });
+  check(Number(await kolomAantal()) === klantenVoor - 1, "ingeklapt telt de kolom hetzelfde");
 
   stap("Een derde bv koppelen via het zijpaneel");
   await page.click(`#klant-${vastgoed}`);
@@ -119,9 +128,9 @@ const werkgevers = (waar = "true") => sql(`select count(distinct coalesce(hoofd_
   check(kpi.includes(`${sql("select count(*) from public.klanten where status = 'klant'")} bv's`), "met het aantal bv's eronder");
 
   stap("Filter op één concern, en zoeken op het hoofdbedrijf vindt de bv's");
-  await page.click(`#klant-${transport} [data-concern-chip]`);
+  await page.click(`#klant-${groep} [data-concern-chip]`);
   await page.waitForSelector("[data-concern-filter]");
-  check((await page.locator(".kb-bord article").count()) === 3, "alleen de drie kaarten van het concern");
+  check((await page.locator(".kb-bord article").count()) === 3, "alleen de drie kaarten van het concern, de bv's uitgeklapt");
   check((await page.locator("aside[role=dialog]").count()) === 0, "de chip opent het paneel niet");
   await shot(page, "04-filter", { fullPage: false });
   await page.click("[data-concern-filter]");
@@ -169,10 +178,15 @@ const werkgevers = (waar = "true") => sql(`select count(distinct coalesce(hoofd_
   sql(`update public.klanten set hoofd_id = '${groep}' where id in ('${transport}', '${vastgoed}')`);
   sql(`update public.klanten set status = 'klant' where id = '${vastgoed}'`);
   await page.goto(`${BASIS}/admin/klanten`);
-  await page.waitForSelector(`tr[data-klant="${transport}"]`);
+  await page.waitForSelector(`tr[data-klant="${groep}"]`);
   const lijstAantal = await page.locator("[data-klanten-aantal]").innerText();
-  const echte = Number(await page.locator("tbody tr").count());
-  check(lijstAantal.includes("bv's") && Number(lijstAantal.split(" ")[0]) === echte - 2, `klantenlijst: ${lijstAantal} bij ${echte} rijen (het concern telt één keer)`);
+  check((await page.locator(`tr[data-klant="${transport}"]`).count()) === 0, "klantenlijst: de bv's zijn ingeklapt");
+  check(lijstAantal.includes("bv's") && Number(lijstAantal.split(" ")[0]) === Number(await page.locator("tbody tr").count()), `klantenlijst: ${lijstAantal}, één rij per werkgever`);
+  await shot(page, "05a-klantenlijst-ingeklapt", { fullPage: false });
+  await page.click(`tr[data-klant="${groep}"] [data-bvs-toggle]`);
+  await page.waitForSelector(`tr[data-klant="${transport}"]`);
+  check(new URL(page.url()).pathname === "/admin/klanten", "uitklappen opent de stamkaart niet");
+  check((await page.locator(`tr[data-klant="${vastgoed}"]`).count()) === 1, "uitgeklapt: beide bv's eronder");
   check((await page.locator(`tr[data-klant="${transport}"]`).innerText()).includes(`bv van ${GROEP}`), "rij van de bv noemt het hoofdbedrijf");
   check((await page.locator(`tr[data-klant="${groep}"]`).innerText()).includes("hoofdbedrijf · 2 bv's eronder"), "rij van het hoofdbedrijf noemt de bv's");
   await shot(page, "05-klantenlijst", { fullPage: false });
