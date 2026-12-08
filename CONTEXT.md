@@ -68,6 +68,8 @@ Gebruik deze termen; de code doet dat ook.
 | **Abonnement** | Een getekende offerte als bron van omzet: vanaf de maand van tekenen het jaarbedrag gedeeld door twaalf, tot hij is beëindigd (`abonnementen_gestopt`, migratie 0035). Zie *Omzet en uren*. |
 | **Medewerker** (`medewerkers`) | Iemand van React2u die declarabele uren schrijft, met contracturen per week, een norm en een uurtarief. Heeft geen login: de super admin vult de uren in. Niet te verwarren met *medewerkers* op een offerte (het aantal werknemers van de klant). |
 | **Declarabiliteit** | Declarabele uren gedeeld door de beschikbare uren (contracturen min afwezig), in procenten, tegenover de norm van de medewerker. |
+| **Concern** (`klanten.hoofd_id`) | Eén werkgever die met meerdere bv's is aangesloten (migratie 0066). Elke bv houdt zijn eigen kaart op het klantenbord en zijn eigen stamkaart, maar wijst naar de kaart van het **hoofdbedrijf**. Eén laag diep. Regels in [`src/lib/concern.ts`](src/lib/concern.ts). Zie *Werkgevers koppelen* onder Klantenbord. |
+| **Werkgever** (op het bord) | Wat het klantenbord en de klantenlijst tellen: een losse kaart, of een concern als geheel. Drie bv's van één concern zijn drie kaarten en één werkgever. |
 | **Los opgevoerd** (`losse_opdrachten`) | Een klant met een abonnement of een losse opdracht die buiten de offertes om is afgesproken (migratie 0036, `/admin/verkoop/los`). Telt mee als getekend in verkoop en omzet. |
 
 ## Architectuur
@@ -2867,6 +2869,46 @@ met de laatste stand en soms een contactpersoon.
   en een regel *Aangemeld via <kantoor>: 6 medewerkers, start …* in de
   tijdlijn (bron `partner`, met link). De migratie leest wat er al in
   `partner_klanten` staat één keer in.
+- **Werkgevers koppelen** (migratie
+  [0066](supabase/migrations/0066_klanten_concern.sql), Rens, 8 dec 2026: "zorg
+  dat we op het klantenbord werkgevers kunnen koppelen, sommige bedrijven zijn
+  met meer bv's aangesloten, hierdoor lijkt het aantal klanten veel meer als
+  feitelijk correct"): `klanten.hoofd_id` wijst van een bv naar de kaart van
+  het hoofdbedrijf. Elke bv houdt zijn eigen kaart, status, contract en
+  stamkaart (eigen KvK); samen zijn ze één werkgever. De regels staan in
+  [`lib/concern.ts`](src/lib/concern.ts):
+  - **Tellen**: het cijfer *Klanten*, de andere cijfers, de teller per kolom
+    en de regel naast het zoekveld tellen werkgevers (`werkgeverTelling`); het
+    aantal bv's staat ernaast zodra het verschilt. Een concern dat in twee
+    kolommen staat (één bv is klant, voor de volgende ligt een offerte uit)
+    telt in beide. *Te doen* blijft per kaart: een actie hoort bij een bv.
+    De klantenlijst telt op dezelfde manier. Omzet en prognose niet: die
+    rekenen met abonnementen en aantallen medewerkers, niet met kaarten.
+  - **Koppelen** doe je in het zijpaneel, blok *Werkgever en bv's*
+    ([`ConcernBlok.tsx`](src/components/admin/klantenbord/ConcernBlok.tsx)):
+    zoek de andere kaart (wat erbij lijkt te horen staat bovenaan), bij twee
+    losse kaarten kies je wie het hoofdbedrijf is, en het blok zegt eerst wat
+    er gaat gebeuren. Daar ook: een bv weer los zetten en een andere bv tot
+    hoofdbedrijf maken (`klant_maak_hoofd`, in één keer). Beide kaarten
+    krijgen een regel in de tijdlijn (soort `status`, geen contact).
+  - **Voorstellen**: boven het bord staat *Dezelfde werkgever?* met kaarten
+    die een maildomein, website, telefoonnummer of bezoekadres delen
+    (`koppelVoorstellen`; gratis maildomeinen tellen niet, en een naam die op
+    een andere lijkt is alleen in het paneel een hint). *Koppelen* neemt het
+    aan (`kiesHoofd`: de naam met groep/holding/beheer, anders wie het verst
+    is, anders de oudste kaart), *Nee, los* onthoudt de browser
+    (`localStorage` `kb-niet-koppelen`).
+  - **Op het bord**: een chip op de kaart (*hoofdbedrijf · 2 bv's eronder* of
+    *bv van …*); een klik toont alleen dat concern. De bv's van één werkgever
+    staan in een kolom onder elkaar, het hoofdbedrijf eerst (`bijElkaar`).
+    Zoeken op het hoofdbedrijf vindt de bv's erbij.
+  - **Database**: één laag diep, bewaakt door de trigger `klanten_hoofd_plat`.
+    Koppel je aan een bv, dan kom je onder diens hoofdbedrijf; koppel je een
+    hoofdbedrijf, dan verhuizen zijn bv's mee; onder jezelf of onder je eigen
+    bv kan niet. Haal je het hoofdbedrijf van het bord, dan staan de bv's weer
+    los (`on delete set null`). De import van de klantlijst raakt de koppeling
+    niet aan.
+  - Tests: `lib/concern.test.ts` en [`e2e/koppelen.cjs`](e2e/koppelen.cjs).
 - **Database**: `klanten` en `klant_gesprekken`, RLS op `has_perm('bellijst')`,
   trigger `klant_laatste_contact` voor het laatste contact op de kaart. Geen
   automatische opschoning: een klant blijft staan tot iemand hem van het bord
@@ -3755,7 +3797,7 @@ regels waar het op aankomt; de schermen eromheen zijn dun.
 
 **Browsertests** (`npm run e2e`, sinds 30 okt 2026): de offertemodule van begin tot
 eind in een echte browser (`e2e/offerte.cjs`, `e2e/vormen.cjs`), en sindsdien per
-module een test (brochure, contract, onboarding, klantenbord, klanten, evaluatie, reseller, partner, dashboard, omzet, weekevaluatie, prognose, inwerkreis, overleg, ideeen). `e2e/run.mjs`
+module een test (brochure, contract, onboarding, klantenbord, klanten, koppelen, evaluatie, reseller, partner, dashboard, omzet, weekevaluatie, prognose, inwerkreis, overleg, ideeen). `e2e/run.mjs`
 bouwt een lokale Supabase-stack met alle migraties (doorgenummerd, met de
 testbeheerder, lege versies van twee productiefuncties en pg_cron uit
 `e2e/supabase/extra`), bouwt en start de site met de juiste omgevingsvariabelen

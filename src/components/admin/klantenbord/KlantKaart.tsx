@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LuCalendarClock, LuIdCard, LuMail, LuMessageSquare, LuPhone, LuUserRound } from "react-icons/lu";
 import { actieStand, KLANT_STATUS, relatief, relatiefMoment, type Bezoek, type Klant, type KlantStatus, type Koppeling } from "@/lib/klanten";
 import { noteerBel } from "@/lib/belAfloop";
-import { Checklist, Eigenaar, KoppelChip, PartnerChip, SiteIcoon, type PartnerKort } from "./bits";
+import { Checklist, ConcernChip, Eigenaar, KoppelChip, PartnerChip, SiteIcoon, type PartnerKort } from "./bits";
 import type { DekkingPil } from "@/lib/waarneming";
 import WaarnemingPil from "@/components/admin/waarneming/WaarnemingPil";
 
@@ -16,13 +16,15 @@ import WaarnemingPil from "@/components/admin/waarneming/WaarnemingPil";
  * database zelf (0041).
  */
 export default function KlantKaart({
-  k, koppelingen, bezoek, partner, waarneming, vandaag, open, onOpen, onStatus, sleept, onSleep,
+  k, koppelingen, bezoek, partner, concern, waarneming, vandaag, open, onOpen, onStatus, sleept, onSleep,
 }: {
   k: Klant;
   koppelingen: Koppeling[];
   bezoek: Bezoek | null;
   /** De reseller of partner die deze klant aanbracht (0052). */
   partner: PartnerKort | null;
+  /** Het concern van deze kaart (0066): de naam van het hoofdbedrijf, hoeveel bv's eronder hangen, en wat een klik doet. */
+  concern: { hoofd: boolean; naam: string; aantal: number; onKies: () => void } | null;
   /** Waarneming (0060): wie er nu of straks voor deze klant is; null als de casemanager er gewoon is. */
   waarneming: DekkingPil | null;
   vandaag: string;
@@ -39,6 +41,7 @@ export default function KlantKaart({
   return (
     <article
       id={`klant-${k.id}`}
+      data-werkgever={k.hoofd_id || k.id}
       draggable
       tabIndex={0}
       role="button"
@@ -80,6 +83,7 @@ export default function KlantKaart({
         </span>
       </div>
 
+      {concern && <div className="mt-1.5"><ConcernChip {...concern} klein /></div>}
       {partner && <div className="mt-1.5"><PartnerChip p={partner} klein /></div>}
       {waarneming && <div className="mt-1.5"><WaarnemingPil pil={waarneming} klein stopKlik /></div>}
 

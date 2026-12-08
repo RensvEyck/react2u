@@ -323,6 +323,89 @@ export async function verwijderKlant(id: string): Promise<Resultaat> {
   return { ok: true };
 }
 
+/* ---------- werkgevers koppelen (0066, lib/concern.ts) ---------- */
+
+export type ConcernResultaat = { ok: true; klanten: Klant[]; gesprekken: Gesprek[] } | { ok: false; fout: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function concernFout(error: { code?: string; message?: string } | null | undefined): string {
+  if (error && (error.code === "42703" || error.code === "PGRST204" || error.code === "PGRST202" || error.code === "42883")) {
+    return "Koppelen staat nog niet aan: migratie 0066_klanten_concern.sql moet eerst in Supabase worden uitgevoerd.";
+  }
+  if (error?.code === "23514") return "Een bedrijf kan niet onder zichzelf hangen.";
+  return foutUit(error);
+}
+
+/** Iedereen van het concern rond deze werkgever, vers uit de database: het bord zet ze in één keer neer. */
+async function laadConcern(sb: Sb, ids: string[]): Promise<Klant[]> {
+  const uniek = [...new Set(ids.filter(Boolean))];
+  if (!uniek.length) return [];
+  const { data } = await sb.from("klanten").select("*").or(`id.in.(${uniek.join(",")}),hoofd_id.in.(${uniek.join(",")})`);
+  return (data as Klant[] | null) || [];
+}
+
+/**
+ * Een kaart onder een hoofdbedrijf hangen: dezelfde werkgever, een andere bv.
+ * Hangt het gekozen bedrijf zelf onder een hoofdbedrijf, dan komt de kaart
+ * daaronder; was de kaart zelf hoofdbedrijf, dan verhuizen zijn bv's mee (de
+ * trigger uit 0066). Beide kaarten krijgen een regel in de tijdlijn.
+ */
+export async function koppelKlant(id: string, hoofdId: string): Promise<ConcernResultaat> {
+  const { sb, admin } = await requirePerm("bellijst");
+  if (!UUID.test(id) || !UUID.test(hoofdId)) return { ok: false, fout: "Onbekende kaart." };
+  if (id === hoofdId) return { ok: false, fout: "Een bedrijf kan niet onder zichzelf hangen." };
+  const [k, gekozen] = await Promise.all([laad(sb, id), laad(sb, hoofdId)]);
+  if (!k || !gekozen) return { ok: false, fout: "Deze kaart bestaat niet meer." };
+  const doel = gekozen.hoofd_id || gekozen.id;
+  if (doel === id) return { ok: false, fout: `${gekozen.bedrijf} hangt al onder ${k.bedrijf}.` };
+  if (k.hoofd_id === doel) return { ok: true, klanten: await laadConcern(sb, [doel]), gesprekken: [] };
+  const oud = k.hoofd_id || null;
+  const { error } = await sb.from("klanten").update({ hoofd_id: doel }).eq("id", id);
+  if (error) return { ok: false, fout: concernFout(error) };
+  const hoofd = doel === gekozen.id ? gekozen : await laad(sb, doel);
+  const gesprekken = (
+    await Promise.all([
+      log(sb, id, "status", `Gekoppeld aan ${hoofd?.bedrijf || gekozen.bedrijf}: dezelfde werkgever`, admin.email),
+      log(sb, doel, "status", `${k.bedrijf} gekoppeld als bv van deze werkgever`, admin.email),
+    ])
+  ).filter((g): g is Gesprek => Boolean(g));
+  ververs();
+  revalidatePath("/admin/klanten");
+  return { ok: true, klanten: await laadConcern(sb, [doel, id, ...(oud ? [oud] : [])]), gesprekken };
+}
+
+/** Een bv weer los zetten: een eigen werkgever. */
+export async function ontkoppelKlant(id: string): Promise<ConcernResultaat> {
+  const { sb, admin } = await requirePerm("bellijst");
+  if (!UUID.test(id)) return { ok: false, fout: "Onbekende kaart." };
+  const k = await laad(sb, id);
+  if (!k) return { ok: false, fout: "Deze kaart bestaat niet meer." };
+  if (!k.hoofd_id) return { ok: true, klanten: [k], gesprekken: [] };
+  const hoofd = await laad(sb, k.hoofd_id);
+  const { error } = await sb.from("klanten").update({ hoofd_id: null }).eq("id", id);
+  if (error) return { ok: false, fout: concernFout(error) };
+  const g = await log(sb, id, "status", `Losgekoppeld van ${hoofd?.bedrijf || "het hoofdbedrijf"}`, admin.email);
+  ververs();
+  revalidatePath("/admin/klanten");
+  return { ok: true, klanten: await laadConcern(sb, [id, k.hoofd_id]), gesprekken: g ? [g] : [] };
+}
+
+/** Een bv tot hoofdbedrijf van zijn concern maken; het oude hoofdbedrijf en de andere bv's komen eronder. */
+export async function maakHoofdbedrijf(id: string): Promise<ConcernResultaat> {
+  const { sb, admin } = await requirePerm("bellijst");
+  if (!UUID.test(id)) return { ok: false, fout: "Onbekende kaart." };
+  const k = await laad(sb, id);
+  if (!k) return { ok: false, fout: "Deze kaart bestaat niet meer." };
+  if (!k.hoofd_id) return { ok: true, klanten: await laadConcern(sb, [id]), gesprekken: [] };
+  const { error } = await sb.rpc("klant_maak_hoofd", { klant: id });
+  if (error) return { ok: false, fout: concernFout(error) };
+  const g = await log(sb, id, "status", "Hoofdbedrijf van het concern gemaakt", admin.email);
+  ververs();
+  revalidatePath("/admin/klanten");
+  return { ok: true, klanten: await laadConcern(sb, [id, k.hoofd_id]), gesprekken: g ? [g] : [] };
+}
+
 /**
  * De klantlijst importeren. De browser heeft het bestand gelezen en het
  * controlerapport getoond; hier gebeurt wat dat rapport beloofde, maar

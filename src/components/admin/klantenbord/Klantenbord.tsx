@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LuCircleAlert, LuCircleCheck, LuIdCard, LuLayoutGrid, LuList, LuPhoneCall, LuPlus, LuSearch, LuUpload, LuX } from "react-icons/lu";
+import { LuBuilding2, LuCircleAlert, LuCircleCheck, LuIdCard, LuLayoutGrid, LuLink2, LuList, LuPhoneCall, LuPlus, LuSearch, LuUpload, LuX } from "react-icons/lu";
 import {
   KLANT_STATUS, sorteerKaarten, telling, zoekKlanten, actieStand, type Bezoek, type Gesprek, type Klant, type KlantStatus, type Koppeling,
 } from "@/lib/klanten";
-import { zetKlantStatus, type ImportResultaat } from "@/app/admin/klantenActions";
+import { koppelKlant, zetKlantStatus, type ImportResultaat } from "@/app/admin/klantenActions";
+import { aantalWerkgevers, bijElkaar, concerns, kiesHoofd, koppelVoorstellen, paarSleutel, werkgeverId, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
 import type { DekkingPil } from "@/lib/waarneming";
 import KlantKaart from "./KlantKaart";
 import KlantPaneel from "./KlantPaneel";
@@ -63,6 +64,19 @@ export default function Klantenbord({
   const [q, setQ] = useState("");
   const [eigenaar, setEigenaar] = useState("");
   const [partnerFilter, setPartnerFilter] = useState("");
+  /** Alleen dit concern tonen (het id van het hoofdbedrijf), na een klik op de chip van een kaart. */
+  const [concernFilter, setConcernFilter] = useState("");
+  /** Voorstellen om te koppelen die zijn weggeklikt ("idA|idB"), per browser onthouden. */
+  const [nietKoppelen, setNietKoppelen] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const w = JSON.parse(localStorage.getItem("kb-niet-koppelen") || "[]");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (Array.isArray(w) && w.length) setNietKoppelen(new Set(w.filter((x) => typeof x === "string")));
+    } catch {
+      // geen opslag: dan komen weggeklikte voorstellen terug
+    }
+  }, []);
   const [filter, setFilter] = useState<Filter>("alles");
   const [toonInactief, setToonInactief] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -113,15 +127,28 @@ export default function Klantenbord({
   }, [gesprekken]);
 
   const tel = telling(klanten, vandaag);
+  // Werkgevers tellen, geen kaarten (0066): een concern met drie bv's is één klant.
+  const wt = useMemo(() => werkgeverTelling(klanten), [klanten]);
+  const concernVan = useMemo(() => concerns(klanten), [klanten]);
+  const voorstellen = useMemo(() => koppelVoorstellen(klanten, nietKoppelen), [klanten, nietKoppelen]);
   const gefilterd = useMemo(() => {
     let lijst = zoekKlanten(klanten, q);
+    if (q.trim()) {
+      // Wie het hoofdbedrijf zoekt, vindt de bv's erbij.
+      const gevonden = new Set(lijst.map((k) => k.id));
+      lijst = klanten.filter((k) => gevonden.has(k.id) || (k.hoofd_id && gevonden.has(k.hoofd_id)));
+    }
+    if (concernFilter) lijst = lijst.filter((k) => werkgeverId(k) === concernFilter);
     if (eigenaar) lijst = lijst.filter((k) => (k.eigenaar || "") === eigenaar);
     if (partnerFilter) lijst = lijst.filter((k) => (k.partner_id || "") === partnerFilter);
     if (filter === "actie") lijst = lijst.filter((k) => ["te_laat", "vandaag"].includes(actieStand(k, vandaag)));
     if (filter === "zonder") lijst = lijst.filter((k) => k.status !== "inactief" && k.status !== "klant" && actieStand(k, vandaag) === "geen");
     return lijst;
-  }, [klanten, q, eigenaar, partnerFilter, filter, vandaag]);
-  const actiefFilter = Boolean(q.trim() || eigenaar || partnerFilter || filter !== "alles");
+  }, [klanten, q, eigenaar, partnerFilter, concernFilter, filter, vandaag]);
+  const actiefFilter = Boolean(q.trim() || eigenaar || partnerFilter || concernFilter || filter !== "alles");
+  const concernNaam = concernFilter ? concernVan.get(concernFilter)?.hoofd?.bedrijf || klanten.find((k) => k.id === concernFilter)?.bedrijf || "" : "";
+  // Het concern is ontkoppeld terwijl het filter aan stond: dan valt er niets meer te filteren.
+  if (concernFilter && !concernVan.has(concernFilter)) setConcernFilter("");
   const partnerVan = useMemo(() => new Map(partners.map((p) => [p.id, p])), [partners]);
   // Alleen partners die op een kaart staan, in het filter.
   const partnersOpBord = useMemo(() => partners.filter((p) => klanten.some((k) => k.partner_id === p.id)), [partners, klanten]);
@@ -132,6 +159,40 @@ export default function Klantenbord({
     setKlanten((lijst) => (lijst.some((x) => x.id === k.id) ? lijst.map((x) => (x.id === k.id ? k : x)) : [k, ...lijst]));
     if (gesprek) setGesprekken((g) => (g.some((x) => x.id === gesprek.id) ? g : [gesprek, ...g]));
   }, []);
+
+  /** Na koppelen of loskoppelen: alle kaarten van het concern in één keer, met hun tijdlijnregels. */
+  const zetConcern = useCallback((bij: Klant[], nieuweGesprekken: Gesprek[]) => {
+    const per = new Map(bij.map((k) => [k.id, k]));
+    setKlanten((lijst) => lijst.map((x) => per.get(x.id) || x));
+    if (nieuweGesprekken.length) setGesprekken((g) => [...nieuweGesprekken.filter((n) => !g.some((x) => x.id === n.id)), ...g]);
+  }, []);
+
+  const negeerVoorstel = (a: string, b: string) => {
+    const volgende = new Set(nietKoppelen).add(paarSleutel(a, b));
+    setNietKoppelen(volgende);
+    try {
+      localStorage.setItem("kb-niet-koppelen", JSON.stringify([...volgende].slice(-500)));
+    } catch {
+      // geen opslag
+    }
+  };
+
+  /**
+   * Een voorstel aannemen. Staat een van de twee al in een concern, dan komt de andere daarbij; staan ze
+   * allebei los, dan kiest `kiesHoofd` het hoofdbedrijf (wisselen kan in het paneel).
+   */
+  const neemVoorstel = (a: Klant, b: Klant) => {
+    const inConcern = (k: Klant) => Boolean(k.hoofd_id) || concernVan.has(k.id);
+    const hoofd = inConcern(a) ? a : inConcern(b) ? b : kiesHoofd(a, b);
+    const kind = hoofd === a ? b : a;
+    start(async () => {
+      const r = await koppelKlant(kind.id, hoofd.id);
+      if (!r.ok) return meld(false, r.fout);
+      zetConcern(r.klanten, r.gesprekken);
+      const boven = r.klanten.find((x) => x.id === r.klanten.find((y) => y.id === kind.id)?.hoofd_id);
+      meld(true, `${kind.bedrijf} hoort nu bij ${boven?.bedrijf || hoofd.bedrijf}.`);
+    });
+  };
 
   const verplaats = (id: string, status: KlantStatus) => {
     const k = klanten.find((x) => x.id === id);
@@ -173,8 +234,15 @@ export default function Klantenbord({
   const inactief = KLANT_STATUS[KLANT_STATUS.length - 1];
   const inactiefOpen = toonInactief || Boolean(sleept) || filter === "actie" || Boolean(q.trim());
 
+  const concernChip = (k: Klant) => {
+    const c = concernVan.get(werkgeverId(k));
+    return c ? { hoofd: !k.hoofd_id, naam: c.hoofd?.bedrijf || k.bedrijf, aantal: c.leden.length, onKies: () => setConcernFilter(concernFilter === c.hoofdId ? "" : c.hoofdId) } : null;
+  };
+
   const kolom = (s: (typeof KLANT_STATUS)[number], smal?: boolean) => {
-    const kaarten = sorteerKaarten(gefilterd.filter((k) => k.status === s.key), vandaag);
+    // De bv's van één werkgever staan onder elkaar, op de plek van hun dringendste kaart.
+    const kaarten = bijElkaar(sorteerKaarten(gefilterd.filter((k) => k.status === s.key), vandaag));
+    const werkgevers = aantalWerkgevers(kaarten);
     const isOver = over === s.key && sleept;
     if (smal) {
       return (
@@ -184,9 +252,9 @@ export default function Klantenbord({
           onClick={() => setToonInactief(true)}
           onDragOver={(e) => { e.preventDefault(); setOver(s.key); }}
           className={`flex w-[52px] shrink-0 flex-col items-center gap-3 rounded-[16px] border border-dashed py-4 text-[12px] font-bold ${isOver ? "border-[#312e82] bg-[#eef0ff]" : "border-black/15 text-black/45 hover:border-black/30"}`}
-          title={`${s.label}: ${tel.inactief}. Klik om te tonen.`}
+          title={`${s.label}: ${wt.inactief}. Klik om te tonen.`}
         >
-          <span className="rounded-full bg-black/[0.06] px-2 py-0.5 tabular-nums">{tel.inactief}</span>
+          <span className="rounded-full bg-black/[0.06] px-2 py-0.5 tabular-nums">{wt.inactief}</span>
           <span className="[writing-mode:vertical-rl] rotate-180">{s.label}</span>
         </button>
       );
@@ -194,7 +262,7 @@ export default function Klantenbord({
     return (
       <section
         key={s.key}
-        aria-label={`${s.label}, ${kaarten.length}`}
+        aria-label={`${s.label}, ${werkgeversTekst(werkgevers, kaarten.length)}`}
         data-kolom={s.key}
         onDragOver={(e) => {
           e.preventDefault();
@@ -218,7 +286,8 @@ export default function Klantenbord({
             <h2 className="flex items-center gap-2 text-[13.5px] font-bold text-[#1c1a4e]">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.kleur }} />
               {s.label}
-              <span className="rounded-full bg-white px-2 py-px text-[11.5px] font-bold tabular-nums text-black/50 shadow-[0_1px_2px_rgba(18,16,60,0.06)]">{kaarten.length}</span>
+              <span data-kolom-aantal className="rounded-full bg-white px-2 py-px text-[11.5px] font-bold tabular-nums text-black/50 shadow-[0_1px_2px_rgba(18,16,60,0.06)]" title={werkgeversTekst(werkgevers, kaarten.length)}>{werkgevers}</span>
+              {kaarten.length > werkgevers && <span className="text-[11.5px] font-semibold text-black/40">{kaarten.length} bv&apos;s</span>}
             </h2>
             <p className="mt-0.5 text-[11.5px] text-black/45">{s.uitleg}</p>
           </div>
@@ -234,6 +303,7 @@ export default function Klantenbord({
               koppelingen={koppelingen[k.id] || []}
               bezoek={bezoek[k.id] || null}
               partner={(k.partner_id && partnerVan.get(k.partner_id)) || null}
+              concern={concernChip(k)}
               waarneming={waarnemingen[k.id] || null}
               vandaag={vandaag}
               open={open === k.id}
@@ -287,11 +357,35 @@ export default function Klantenbord({
 
       <div className="kb-kpis relative -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 xl:grid-cols-5">
         <Kpi label="Te doen" waarde={String(tel.teLaat + tel.vandaag)} sub={tel.teLaat ? `${tel.teLaat} te laat · ${tel.vandaag} vandaag` : tel.vandaag ? `${tel.vandaag} vandaag` : "niets te laat"} accent={tel.teLaat ? "roze" : tel.vandaag ? "oranje" : undefined} onClick={() => setFilter(filter === "actie" ? "alles" : "actie")} actief={filter === "actie"} />
-        <Kpi label="Leads en gesprekken" waarde={String(tel.lead + tel.gesprek)} sub={`${tel.lead} lead · ${tel.gesprek} in gesprek`} />
-        <Kpi label="Offertes" waarde={String(tel.offerte + tel.akkoord)} sub={`${tel.offerte} uit · ${tel.akkoord} akkoord`} />
-        <Kpi label="Inrichten" waarde={String(tel.inrichten)} sub="contract retour, React2u aan zet" accent={tel.inrichten ? "oranje" : undefined} />
-        <Kpi label="Klanten" waarde={String(tel.klant)} sub={tel.inactief ? `${tel.inactief} inactief` : "ingericht en live"} accent="groen" />
+        <Kpi label="Leads en gesprekken" waarde={String(wt.lead + wt.gesprek)} sub={`${wt.lead} lead · ${wt.gesprek} in gesprek`} />
+        <Kpi label="Offertes" waarde={String(wt.offerte + wt.akkoord)} sub={`${wt.offerte} uit · ${wt.akkoord} akkoord`} />
+        <Kpi label="Inrichten" waarde={String(wt.inrichten)} sub="contract retour, React2u aan zet" accent={wt.inrichten ? "oranje" : undefined} />
+        <Kpi label="Klanten" waarde={String(wt.klant)} sub={[tel.klant > wt.klant ? `${tel.klant} bv's` : "", wt.inactief ? `${wt.inactief} inactief` : ""].filter(Boolean).join(" · ") || "ingericht en live"} accent="groen" />
       </div>
+
+      {voorstellen.length > 0 && (
+        <section className="acard border-l-[3px] border-l-[#0b6477] p-4 sm:p-5" aria-labelledby="kb-voorstellen" data-koppel-voorstellen>
+          <h2 id="kb-voorstellen" className="flex items-center gap-2 text-[14px] font-bold text-[#1c1a4e]"><LuLink2 className="text-[#0b6477]" /> Dezelfde werkgever?</h2>
+          <p className="mt-0.5 text-[13px] text-black/50">Deze kaarten delen een domein, telefoonnummer of adres. Koppel ze als het bv&apos;s van één werkgever zijn: dan telt hij één keer.</p>
+          <ul className="mt-3 grid gap-2 lg:grid-cols-2">
+            {voorstellen.slice(0, 4).map(({ a, b, reden }) => (
+              <li key={paarSleutel(a.id, b.id)} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-black/[0.07] bg-white px-3 py-2.5">
+                <span className="min-w-0 flex-1 text-[13.5px]">
+                  <button type="button" onClick={() => setOpen(a.id)} className="font-semibold text-[#312e82] hover:underline">{a.bedrijf}</button>
+                  <span className="text-black/40"> en </span>
+                  <button type="button" onClick={() => setOpen(b.id)} className="font-semibold text-[#312e82] hover:underline">{b.bedrijf}</button>
+                  <span className="block text-[12px] text-[#0b6477]">{reden}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" onClick={() => negeerVoorstel(a.id, b.id)} className="abtn-ghost !px-3 !py-1 !text-[12.5px]">Nee, los</button>
+                  <button type="button" onClick={() => neemVoorstel(a, b)} className="abtn !px-3 !py-1 !text-[12.5px]"><LuLink2 /> Koppelen</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {voorstellen.length > 4 && <p className="mt-2 text-[12.5px] text-black/45">En nog {voorstellen.length - 4}; ze komen hier zodra je deze hebt beoordeeld.</p>}
+        </section>
+      )}
 
       <section className="acard overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-black/[0.06] px-4 py-3 sm:px-6">
@@ -317,6 +411,11 @@ export default function Klantenbord({
               {partnersOpBord.map((p) => <option key={p.id} value={p.id}>via {p.kantoor}</option>)}
             </select>
           )}
+          {concernFilter && (
+            <button type="button" onClick={() => setConcernFilter("")} className="apill !py-1.5 bg-[#e0f4f7] text-[13px] text-[#0b6477] hover:brightness-95" title="Toon weer alle werkgevers" data-concern-filter>
+              <LuBuilding2 className="text-[13px]" /> {concernNaam} en bv&apos;s <LuX className="text-[12px]" />
+            </button>
+          )}
           <nav className="flex flex-wrap gap-1.5" aria-label="Filter">
             {([["alles", "Alles"], ["actie", "Actie vandaag of te laat"], ["zonder", "Zonder volgende stap"]] as const).map(([f, label]) => (
               <button key={f} type="button" onClick={() => setFilter(f)} className={`apill !py-1.5 text-[13px] ${filter === f ? "bg-[#312e82] text-white" : "bg-black/[0.04] text-black/60 hover:bg-black/[0.07]"}`} aria-pressed={filter === f}>
@@ -324,12 +423,12 @@ export default function Klantenbord({
               </button>
             ))}
           </nav>
-          <span className="ml-auto text-[12.5px] text-black/45">{actiefFilter ? `${gefilterd.length} van ${klanten.length}` : `${klanten.length} ${klanten.length === 1 ? "kaart" : "kaarten"}`}</span>
+          <span className="ml-auto text-[12.5px] text-black/45" data-bord-aantal title="Een werkgever met meerdere bv's telt één keer">{actiefFilter ? `${aantalWerkgevers(gefilterd)} van ${werkgeversTekst(wt.werkgevers, wt.kaarten)}` : werkgeversTekst(wt.werkgevers, wt.kaarten)}</span>
         </div>
 
         {weergave === "lijst" ? (
           gefilterd.length === 0 ? <Leeg klanten={klanten.length} actiefFilter={actiefFilter} onNieuw={() => setOpen("nieuw")} onImport={() => setImportOpen(true)} /> : (
-            <KlantLijst klanten={gefilterd} koppelingen={koppelingen} partnerVan={partnerVan} vandaag={vandaag} open={open} onOpen={setOpen} />
+            <KlantLijst klanten={gefilterd} koppelingen={koppelingen} partnerVan={partnerVan} concernVan={concernVan} onConcern={(id) => setConcernFilter(concernFilter === id ? "" : id)} vandaag={vandaag} open={open} onOpen={setOpen} />
           )
         ) : klanten.length === 0 ? (
           <Leeg klanten={0} actiefFilter={false} onNieuw={() => setOpen("nieuw")} onImport={() => setImportOpen(true)} />
@@ -353,6 +452,9 @@ export default function Klantenbord({
           mailAan={mailAan}
           ik={ik}
           partners={partners}
+          alle={klanten}
+          onConcern={zetConcern}
+          onOpen={setOpen}
           onClose={() => setOpen(null)}
           onKlant={(k, g) => {
             const nieuw = !klanten.some((x) => x.id === k.id);
