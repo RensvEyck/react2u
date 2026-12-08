@@ -2899,9 +2899,15 @@ met de laatste stand en soms een contactpersoon.
     is, anders de oudste kaart), *Nee, los* onthoudt de browser
     (`localStorage` `kb-niet-koppelen`).
   - **Op het bord**: een chip op de kaart (*hoofdbedrijf · 2 bv's eronder* of
-    *bv van …*); een klik toont alleen dat concern. De bv's van één werkgever
-    staan in een kolom onder elkaar, het hoofdbedrijf eerst (`bijElkaar`).
-    Zoeken op het hoofdbedrijf vindt de bv's erbij.
+    *bv van …*); een klik toont alleen dat concern. Per werkgever staat in
+    een kolom alleen de eerste kaart, het hoofdbedrijf (Rens, 8 dec 2026:
+    "alleen de hoofd bv, niet alle bv's"); de regel *2 bv's in deze kolom*
+    eronder klapt ze uit, met een seintje als een ingeklapte bv te laat is
+    (`inklappen`). Staat het hoofdbedrijf in een andere kolom, dan zie je de
+    eerste bv. Zoeken en het filter op één concern klappen alles uit; zoeken
+    op het hoofdbedrijf vindt de bv's erbij. De klantenlijst doet hetzelfde:
+    één rij per werkgever, *Toon de 2 bv's* in de rij. De lijstweergave van
+    het bord blijft plat, die sorteer je per kolom.
   - **Database**: één laag diep, bewaakt door de trigger `klanten_hoofd_plat`.
     Koppel je aan een bv, dan kom je onder diens hoofdbedrijf; koppel je een
     hoofdbedrijf, dan verhuizen zijn bv's mee; onder jezelf of onder je eigen

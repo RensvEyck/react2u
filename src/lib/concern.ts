@@ -85,6 +85,37 @@ export function bijElkaar<T extends Kern>(kaarten: T[]): T[] {
   return [...groepen.values()].flat();
 }
 
+export type Ingeklapt<T> = {
+  kaart: T;
+  /** Op de eerste kaart van een concern: de andere kaarten van dezelfde werkgever in deze lijst. Anders leeg. */
+  bvs: T[];
+  /** Een bv die zichtbaar is omdat het concern is uitgeklapt. */
+  kind: boolean;
+};
+
+/**
+ * Per werkgever alleen de eerste kaart tonen (het hoofdbedrijf, als dat in de
+ * lijst staat) en de bv's eronder inklappen (Rens, 8 dec 2026: "alleen de
+ * hoofd bv, niet alle bv's"). Wat in `open` staat (het id van de werkgever) is
+ * uitgeklapt; met `alles` (bij zoeken of een filter op één concern) staat
+ * alles open. De volgorde van de lijst blijft; de bv's komen direct onder de
+ * eerste kaart.
+ */
+export function inklappen<T extends Kern>(kaarten: T[], open: ReadonlySet<string> = new Set(), alles = false): Ingeklapt<T>[] {
+  const groepen = new Map<string, T[]>();
+  for (const k of bijElkaar(kaarten)) {
+    const w = werkgeverId(k);
+    groepen.set(w, [...(groepen.get(w) || []), k]);
+  }
+  const uit: Ingeklapt<T>[] = [];
+  for (const [w, groep] of groepen) {
+    const [eerste, ...rest] = groep;
+    uit.push({ kaart: eerste, bvs: rest, kind: false });
+    if (alles || open.has(w)) for (const k of rest) uit.push({ kaart: k, bvs: [], kind: true });
+  }
+  return uit;
+}
+
 /** Hoeveel werkgevers er achter deze kaarten zitten. */
 export function aantalWerkgevers(klanten: Kern[]): number {
   return new Set(klanten.map(werkgeverId)).size;
