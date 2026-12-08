@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowLeft, LuGlobe, LuLayoutGrid, LuMail, LuPhone } from "react-icons/lu";
+import { LuArrowLeft, LuBuilding2, LuGlobe, LuLayoutGrid, LuMail, LuPhone } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
 import { fetchPageViews } from "@/lib/analyticsDb";
 import { summarize, type CompanyProfile } from "@/lib/companies";
@@ -64,6 +64,12 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
   if (!kRes.data) notFound();
   const k = kRes.data as Klant;
   const stamkaartAan = "kvk" in k;
+  // Het concern (0066): het hoofdbedrijf en de bv's van dezelfde werkgever. Vóór de migratie bestaat de kolom niet: dan niets.
+  const werkgever = k.hoofd_id || k.id;
+  const cRes = "hoofd_id" in k ? await sb.from("klanten").select("id, bedrijf, hoofd_id, status").or(`id.eq.${werkgever},hoofd_id.eq.${werkgever}`).order("bedrijf") : { data: null };
+  const familie = ((cRes.data as Pick<Klant, "id" | "bedrijf" | "hoofd_id" | "status">[] | null) || []).filter((x) => x.id !== k.id);
+  const concernHoofd = familie.find((x) => x.id === k.hoofd_id) || null;
+  const concernBvs = familie.filter((x) => x.hoofd_id);
   const sleutel = k.sleutel || bedrijfSleutel(k.bedrijf);
   const vandaag = vandaagNL();
   const nu = new Date();
@@ -149,6 +155,20 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
               {k.startdatum ? ` · klant sinds ${datumLang(k.startdatum)}` : ""}
               {k.herkomst ? ` · via ${herkomstLabel(k.herkomst)}` : ""}
             </p>
+            {familie.length > 0 && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-black/55" data-concern>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e0f4f7] px-2.5 py-1 text-[12.5px] font-semibold text-[#0b6477]">
+                  <LuBuilding2 className="text-[12px]" /> {concernHoofd ? "bv van" : `hoofdbedrijf · ${concernBvs.length} ${concernBvs.length === 1 ? "bv" : "bv's"} eronder`}
+                </span>
+                {concernHoofd && <Link href={`/admin/klanten/${concernHoofd.id}`} className="font-semibold text-[#312e82] hover:underline">{concernHoofd.bedrijf}</Link>}
+                {concernBvs.length > 0 && <span className="text-black/40">{concernHoofd ? "naast" : ""}</span>}
+                {concernBvs.map((x, i) => (
+                  <span key={x.id}>
+                    <Link href={`/admin/klanten/${x.id}`} className="font-semibold text-[#312e82] hover:underline">{x.bedrijf}</Link>{i < concernBvs.length - 1 ? "," : ""}
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {k.telefoon && <a href={`tel:${k.telefoon.replace(/\s/g, "")}`} className="abtn-ghost !py-1.5 text-[13px]"><LuPhone /> {k.telefoon}</a>}

@@ -105,6 +105,8 @@ export type Klant = {
   lead_id: string | null;
   /** De reseller of partner die deze klant aanbracht (0052); leeg als er geen is. */
   partner_id?: string | null;
+  /** Het hoofdbedrijf van het concern waar deze bv onder hangt (0066, lib/concern.ts); leeg als de kaart los staat of zelf het hoofdbedrijf is. */
+  hoofd_id?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;

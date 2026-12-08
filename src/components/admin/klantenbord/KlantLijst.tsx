@@ -4,12 +4,20 @@ import Link from "next/link";
 import { LuChevronDown, LuChevronUp, LuIdCard } from "react-icons/lu";
 import { actieStand, relatief, statusInfo, STATUS_SLEUTELS, type Klant, type Koppeling } from "@/lib/klanten";
 import { datumLang } from "@/lib/offertes";
-import { Checklist, Eigenaar, KoppelChip, PartnerChip, StatusPill, type PartnerKort } from "./bits";
+import { Checklist, ConcernChip, Eigenaar, KoppelChip, PartnerChip, StatusPill, type PartnerKort } from "./bits";
+import type { Concern } from "@/lib/concern";
 
 type Sorteer = "bedrijf" | "status" | "eigenaar" | "laatste" | "volgende" | "start";
 
 /** De lijstweergave: dezelfde kaarten als tabel, te sorteren per kolom. */
-export default function KlantLijst({ klanten, koppelingen, partnerVan, vandaag, open, onOpen }: { klanten: Klant[]; koppelingen: Record<string, Koppeling[]>; partnerVan: Map<string, PartnerKort>; vandaag: string; open: string | null; onOpen: (id: string) => void }) {
+export default function KlantLijst({ klanten, koppelingen, partnerVan, concernVan, onConcern, vandaag, open, onOpen }: {
+  klanten: Klant[]; koppelingen: Record<string, Koppeling[]>; partnerVan: Map<string, PartnerKort>;
+  /** De concerns op het bord (0066), per hoofdbedrijf. */
+  concernVan: Map<string, Concern<Klant>>;
+  /** Alleen dit concern tonen. */
+  onConcern: (hoofdId: string) => void;
+  vandaag: string; open: string | null; onOpen: (id: string) => void;
+}) {
   const [sorteer, setSorteer] = useState<Sorteer>("volgende");
   const [oplopend, setOplopend] = useState(true);
 
@@ -72,6 +80,7 @@ export default function KlantLijst({ klanten, koppelingen, partnerVan, vandaag, 
           {rijen.map((k) => {
             const actie = actieStand(k, vandaag);
             const kop = koppelingen[k.id] || [];
+            const concern = concernVan.get(k.hoofd_id || k.id);
             return (
               <tr
                 key={k.id}
@@ -80,6 +89,7 @@ export default function KlantLijst({ klanten, koppelingen, partnerVan, vandaag, 
               >
                 <td className="px-4 py-3 pl-6">
                   <span className="block font-semibold text-[#1c1a4e]">{k.bedrijf}</span>
+                  {concern && <span className="mt-1 block"><ConcernChip hoofd={!k.hoofd_id} naam={concern.hoofd?.bedrijf || k.bedrijf} aantal={concern.leden.length} klein onKies={() => onConcern(concern.hoofdId)} /></span>}
                   {kop.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{kop.slice(0, 3).map((x) => <KoppelChip key={`${x.soort}-${x.id}`} x={x} />)}</span>}
                 </td>
                 <td className="px-4 py-3"><StatusPill status={k.status} klein /></td>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
 import {
-  LuBookOpen, LuClipboardCheck, LuClipboardList, LuEuro, LuFilePenLine, LuGlobe, LuIdCard, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuPhoneCall, LuScrollText, LuStickyNote, LuArrowRight, LuUpload, LuZap, LuHandshake,
+  LuBookOpen, LuClipboardCheck, LuClipboardList, LuEuro, LuFilePenLine, LuGlobe, LuIdCard, LuMail, LuMapPin, LuMessageSquare, LuPhone, LuPhoneCall, LuScrollText, LuStickyNote, LuArrowRight, LuUpload, LuZap, LuHandshake, LuBuilding2,
 } from "react-icons/lu";
 import { CHECKLIST, initialen, statusInfo, type Bron, type GesprekSoort, type Klant, type KlantStatus, type Koppeling, type KoppelSoort } from "@/lib/klanten";
 
@@ -100,6 +100,34 @@ export function PartnerChip({ p, klein }: { p: PartnerKort; klein?: boolean }) {
       <LuHandshake className="shrink-0 text-[12px]" />
       <span className="truncate">via {p.kantoor}</span>
     </Link>
+  );
+}
+
+/**
+ * Het concern op een kaart (0066): op het hoofdbedrijf hoeveel bv's eronder
+ * hangen, op een bv van wie hij is. Een klik laat alleen dat concern zien.
+ */
+export function ConcernChip({ hoofd, naam, aantal, klein, onKies }: { hoofd: boolean; naam: string; aantal: number; klein?: boolean; onKies?: () => void }) {
+  const tekst = hoofd ? `hoofdbedrijf · ${aantal} ${aantal === 1 ? "bv" : "bv's"} eronder` : `bv van ${naam}`;
+  const vorm = `inline-flex max-w-full items-center gap-1 rounded-full bg-[#e0f4f7] font-semibold text-[#0b6477] ${klein ? "px-2 py-0.5 text-[11.5px]" : "px-2.5 py-1 text-[12.5px]"}`;
+  const inhoud = (
+    <>
+      <LuBuilding2 className="shrink-0 text-[12px]" />
+      <span className="truncate">{tekst}</span>
+    </>
+  );
+  if (!onKies) return <span className={vorm} title={hoofd ? `${naam} is het hoofdbedrijf van dit concern` : `Dezelfde werkgever als ${naam}`}>{inhoud}</span>;
+  return (
+    <button
+      type="button"
+      data-concern-chip
+      onClick={(e) => { e.stopPropagation(); onKies(); }}
+      onKeyDown={(e) => e.stopPropagation()}
+      className={`${vorm} hover:brightness-95`}
+      title={`Toon alleen ${naam} en de bv's`}
+    >
+      {inhoud}
+    </button>
   );
 }
 

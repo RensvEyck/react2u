@@ -13,6 +13,9 @@ import { herkomstLabel, HERKOMST_UITLEG, HERKOMSTEN } from "@/lib/herkomst";
 import { maakKlant, mailKlant, verwijderGesprek, verwijderKlant, voegGesprekToe, wijzigKlant, zetKlantStatus, type KlantInvoer } from "@/app/admin/klantenActions";
 import { Checklist, Eigenaar, GesprekIcoon, KoppelChip, PartnerChip, SiteIcoon, type PartnerKort } from "./bits";
 import Tijdlijn from "./Tijdlijn";
+import ConcernBlok from "./ConcernBlok";
+import { ConcernChip } from "./bits";
+import { concerns, werkgeverId } from "@/lib/concern";
 
 /**
  * Het zijpaneel bij een kaart: de status, de volgende stap, een gesprek
@@ -35,6 +38,12 @@ type Props = {
   ik: string;
   /** De partners en resellers (0022) voor de keuzelijst (0052). */
   partners: PartnerKort[];
+  /** Alle kaarten op het bord, om een werkgever met meerdere bv's te koppelen (0066). */
+  alle: Klant[];
+  /** Na koppelen of loskoppelen: de kaarten van het concern, vers van de server. */
+  onConcern: (klanten: Klant[], gesprekken: Gesprek[]) => void;
+  /** Een andere kaart openen (een bv van hetzelfde concern). */
+  onOpen: (id: string) => void;
   onClose: () => void;
   onKlant: (k: Klant, gesprek?: Gesprek | null) => void;
   onGesprekWeg: (klant: Klant, gesprekId: string) => void;
@@ -208,7 +217,8 @@ function StatusKeuze({ huidig, onKies, bezig }: { huidig: KlantStatus; onKies: (
   );
 }
 
-function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenaren, partners, mailAan, ik, onClose, onKlant, onGesprekWeg, onVerwijderd, meld }: Props & { klant: Klant }) {
+function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenaren, partners, alle, mailAan, ik, onClose, onKlant, onConcern, onOpen, onGesprekWeg, onVerwijderd, meld }: Props & { klant: Klant }) {
+  const concern = concerns(alle).get(werkgeverId(k)) || null;
   const [bezig, start] = useTransition();
   const [fout, setFout] = useState<string | null>(null);
   const actie = actieStand(k, vandaag);
@@ -359,7 +369,8 @@ function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenare
     });
 
   const verwijder = () => {
-    if (!window.confirm(`${k.bedrijf} van het bord halen, met alle gesprekken? Dit kan niet ongedaan worden gemaakt.`)) return;
+    const bvs = !k.hoofd_id && concern ? concern.leden.length : 0;
+    if (!window.confirm(`${k.bedrijf} van het bord halen, met alle gesprekken? Dit kan niet ongedaan worden gemaakt.${bvs ? ` De ${bvs === 1 ? "bv" : `${bvs} bv's`} eronder ${bvs === 1 ? "staat" : "staan"} daarna weer los.` : ""}`)) return;
     doe(
       async () => {
         const r = await verwijderKlant(k.id);
@@ -389,6 +400,9 @@ function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenare
             </p>
             {k.partner_id && partners.find((p) => p.id === k.partner_id) && (
               <p className="mt-1"><PartnerChip p={partners.find((p) => p.id === k.partner_id)!} /></p>
+            )}
+            {concern && (
+              <p className="mt-1"><ConcernChip hoofd={!k.hoofd_id} naam={concern.hoofd?.bedrijf || k.bedrijf} aantal={concern.leden.length} onKies={k.hoofd_id ? () => onOpen(k.hoofd_id!) : undefined} /></p>
             )}
             {!k.herkomst && (
               <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#fff4e5] px-2.5 py-0.5 text-[12px] font-semibold text-[#b86e00]">
@@ -593,6 +607,9 @@ function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenare
             ))}
           </ul>
         </section>
+
+        {/* Werkgever en bv's (0066) */}
+        <ConcernBlok k={k} alle={alle} onConcern={onConcern} onOpen={onOpen} meld={meld} />
 
         {/* Koppelingen */}
         <section className="acard p-4" aria-labelledby="kb-koppelingen">

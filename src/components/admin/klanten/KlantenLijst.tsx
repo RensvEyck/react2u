@@ -6,7 +6,8 @@ import { LuChevronDown, LuChevronUp, LuChevronRight, LuMail, LuPhone, LuSearch, 
 import { isKlantStatus, KLANT_STATUS, relatief, type Klant, type KlantStatus } from "@/lib/klanten";
 import { noteerBel } from "@/lib/belAfloop";
 import { filterKlantenlijst, KLANT_STATUSSEN, sorteerKlantenlijst, stamkaartVolledigheid, type LijstSortering } from "@/lib/stamkaart";
-import { Eigenaar, StatusPill } from "@/components/admin/klantenbord/bits";
+import { ConcernChip, Eigenaar, StatusPill } from "@/components/admin/klantenbord/bits";
+import { aantalWerkgevers, concerns, werkgeversTekst, werkgeverTelling } from "@/lib/concern";
 
 /**
  * De klantenlijst: alleen echte klanten (akkoord, inrichten, klant), zoeken,
@@ -14,7 +15,11 @@ import { Eigenaar, StatusPill } from "@/components/admin/klantenbord/bits";
  * rij opent de stamkaart. Het aantal staat naast het zoekveld, zoals op het
  * bord; wat op het bord blijft (leads, gesprekken, offertes) wordt genoemd.
  */
-export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, opHetBord }: { klanten: Klant[]; vandaag: string; beginQ: string; beginStatus: string; opHetBord: number }) {
+export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, opHetBord, hoofdNamen }: {
+  klanten: Klant[]; vandaag: string; beginQ: string; beginStatus: string; opHetBord: number;
+  /** De naam van elk hoofdbedrijf waar een klant onder hangt (0066), ook als dat hoofdbedrijf zelf niet in de lijst staat. */
+  hoofdNamen: Record<string, string>;
+}) {
   const router = useRouter();
   const [q, setQ] = useState(beginQ);
   const [status, setStatus] = useState<KlantStatus | "alle">(isKlantStatus(beginStatus) && (KLANT_STATUSSEN.includes(beginStatus) || beginStatus === "inactief") ? beginStatus : "alle");
@@ -32,12 +37,10 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
 
-  const telling = useMemo(() => {
-    const t: Record<KlantStatus, number> = { lead: 0, gesprek: 0, offerte: 0, akkoord: 0, inrichten: 0, klant: 0, inactief: 0 };
-    for (const k of klanten) t[k.status]++;
-    return t;
-  }, [klanten]);
-  const actief = klanten.length - telling.inactief;
+  // Werkgevers, geen kaarten (0066): een concern met drie bv's is één klant.
+  const telling = useMemo(() => werkgeverTelling(klanten), [klanten]);
+  const actief = useMemo(() => aantalWerkgevers(klanten.filter((k) => k.status !== "inactief")), [klanten]);
+  const concernVan = useMemo(() => concerns(klanten), [klanten]);
 
   const rijen = useMemo(() => sorteerKlantenlijst(filterKlantenlijst(klanten, { q, status, inactief }), sorteer, oplopend), [klanten, q, status, inactief, sorteer, oplopend]);
   const gefilterd = Boolean(q.trim()) || status !== "alle";
@@ -105,7 +108,7 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
           </label>
         </nav>
         <span className="ml-auto text-[12.5px] text-black/45" aria-live="polite">
-          {gefilterd ? `${rijen.length} van ${klanten.length}` : `${rijen.length} ${rijen.length === 1 ? "klant" : "klanten"}`}
+          <span data-klanten-aantal title="Een werkgever met meerdere bv's telt één keer">{gefilterd ? `${aantalWerkgevers(rijen)} van ${aantalWerkgevers(klanten)}` : werkgeversTekst(aantalWerkgevers(rijen), rijen.length, ["klant", "klanten"])}</span>
           {opHetBord > 0 && !gefilterd && (
             <>
               {" · "}
@@ -146,6 +149,7 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
               {rijen.map((k) => {
                 const v = stamkaartVolledigheid(k);
                 const plaats = k.bezoek_plaats || k.post_plaats;
+                const concern = concernVan.get(k.hoofd_id || k.id);
                 return (
                   <tr
                     key={k.id}
@@ -158,6 +162,7 @@ export default function KlantenLijst({ klanten, vandaag, beginQ, beginStatus, op
                       {(plaats || k.kvk) && (
                         <span className="mt-0.5 block text-[12.5px] text-black/45">{[plaats, k.kvk ? `KvK ${k.kvk}` : ""].filter(Boolean).join(" · ")}</span>
                       )}
+                      {concern && <span className="mt-1 block"><ConcernChip hoofd={!k.hoofd_id} naam={hoofdNamen[concern.hoofdId] || concern.hoofd?.bedrijf || k.bedrijf} aantal={concern.leden.length} klein /></span>}
                     </td>
                     <td className="px-4 py-3"><StatusPill status={k.status} klein /></td>
                     <td className="px-4 py-3 text-black/70">

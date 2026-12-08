@@ -34,6 +34,8 @@ export default async function KlantenPagina({ searchParams }: { searchParams: Pr
   // Alleen echte klanten: akkoord, inrichten en klant (en gestopte klanten op verzoek). Leads blijven op het bord.
   const klanten = echteKlanten(alle);
   const opHetBord = alle.length - klanten.length;
+  // De namen van alle kaarten, zodat een bv zijn hoofdbedrijf kan noemen, ook als dat (nog) geen klant is (0066).
+  const namen = Object.fromEntries(alle.filter((k) => klanten.some((x) => x.hoofd_id === k.id)).map((k) => [k.id, k.bedrijf]));
   // Zonder 0048 ontbreken de stamkaartvelden: de lijst werkt, de stamkaart meldt het.
   const stamkaartAan = alle.length === 0 || "kvk" in alle[0];
 
@@ -42,7 +44,7 @@ export default async function KlantenPagina({ searchParams }: { searchParams: Pr
       <Kop />
       {stamkaartAan && <StamkaartenPaneel klanten={klanten} alle={alle} vandaag={vandaagNL()} />}
       {!stamkaartAan && <MigratieNodig bestand="0048_stamkaart.sql" wat="De stamkaart, de documenten en de tariefafspraken per klant hebben nieuwe velden en tabellen nodig." />}
-      <KlantenLijst klanten={klanten} vandaag={vandaagNL()} beginQ={q || ""} beginStatus={status || "alle"} opHetBord={opHetBord} />
+      <KlantenLijst klanten={klanten} vandaag={vandaagNL()} beginQ={q || ""} beginStatus={status || "alle"} opHetBord={opHetBord} hoofdNamen={namen} />
     </div>
   );
 }
@@ -52,7 +54,7 @@ function Kop() {
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="font-heading text-[26px] font-bold text-[#312e82]">Klanten</h1>
-        <p className="text-[14.5px] text-black/50">Alle klanten onder elkaar: wie akkoord is, wordt ingericht of live is. Open een klant voor de stamkaart met de bedrijfsgegevens, alle documenten en de tariefafspraken. Leads en gesprekken staan op het bord.</p>
+        <p className="text-[14.5px] text-black/50">Alle klanten onder elkaar: wie akkoord is, wordt ingericht of live is. Een werkgever met meerdere bv&apos;s telt één keer. Open een klant voor de stamkaart met de bedrijfsgegevens, alle documenten en de tariefafspraken. Leads en gesprekken staan op het bord.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Link href="/admin/klantenbord" className="abtn-ghost"><LuLayoutGrid /> Klantenbord</Link>
