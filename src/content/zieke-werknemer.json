@@ -18,7 +18,7 @@
         "text": "Deze gids loopt de eerste dag, de eerste week en de eerste zes weken langs: wat je regelt, wat je mag vragen, wat je medewerker moet doen en wanneer de arbodienst in beeld komt.",
         "auteur": { "naam": "Rens van Eyck", "functie": "Bestuurder van React2u" },
         "gepubliceerd": "2026-11-24",
-        "bijgewerkt": "2026-11-24"
+        "bijgewerkt": "2026-12-10"
       }
     },
     {
@@ -148,6 +148,16 @@
       }
     },
     {
+      "type": "gidsTekst",
+      "label": "Langdurig ziek",
+      "data": {
+        "kleur": "#E61674",
+        "tint": "#FDECF4",
+        "heading": "Als je medewerker langdurig ziek is",
+        "tekst": "Duurt het verzuim langer dan een paar weken, dan verandert de vraag van \"wanneer is ze terug?\" in \"hoe houden we het werk en de band overeind?\". Een langdurig zieke medewerker kost meer dan het doorbetaalde loon:\n\n- **vervanging**, zoals een uitzendkracht of overuren van collega's\n- **productieverlies** en uitgestelde opdrachten\n- **extra druk op het team**, met het risico dat er nog iemand uitvalt\n- **begeleiding en re-integratie**\n\nHoe eerder iemand verantwoord terugkeert, hoe lager die rekening. Drie dingen maken in de praktijk het verschil:\n\n- **Blijf contact houden, als mens.** Een telefoontje, een kaartje, een collega die af en toe een bericht stuurt. Vraag hoe het gaat, niet wanneer iemand terugkomt. Wie lang niets hoort, ziet de stap terug steeds groter worden.\n- **Regel vervanging zonder het team te overbelasten.** Werk tijdelijk verdelen mag, maar niet structureel op dezelfde schouders.\n- **Bouw stap voor stap op.** Bespreek met de casemanager welke taken je medewerker weer kan oppakken, ook als dat eerst een paar uur per week is. Zo blijft de band met het werk bestaan.\n\nVanaf week 6 gelden de vaste stappen van de [Wet verbetering poortwachter](/wet-verbetering-poortwachter). Mis je er een, dan riskeer je een [loonsanctie](/loonsanctie). Wat er na twee jaar gebeurt, staat in de gids [twee jaar ziek](/twee-jaar-ziek)."
+      }
+    },
+    {
       "type": "gidsVragen",
       "label": "Veelgestelde vragen",
       "data": {
@@ -180,6 +190,10 @@
           {
             "question": "Mag ik een zieke medewerker ontslaan?",
             "answer": "In de eerste twee ziektejaren geldt een opzegverbod. Uitzonderingen zijn een ontslag op staande voet om een dringende reden, een faillissement, het aflopen van een tijdelijk contract of een ziekmelding na het aankondigen van het ontslag."
+          },
+          {
+            "question": "Mag mijn medewerker op vakantie tijdens ziekte?",
+            "answer": "Ja, in overleg en als het herstel er niet onder lijdt. Bespreek het vooraf met de bedrijfsarts. De vakantiedagen die je medewerker opneemt, gaan gewoon van het verlofsaldo af."
           },
           {
             "question": "Hoe vaak moet ik contact houden met een zieke medewerker?",
@@ -246,7 +260,7 @@
           { "label": "Gids: Wet verbetering poortwachter", "href": "/wet-verbetering-poortwachter" },
           { "label": "Gids: de bedrijfsarts", "href": "/bedrijfsarts" },
           { "label": "Poortwachter-planner", "href": "/kennis/poortwachter-planner" },
-          { "label": "Medewerker langdurig ziek? Dit moet je weten", "href": "/blog/medewerker-langdurig-ziek" }
+          { "label": "Gids: twee jaar ziek", "href": "/twee-jaar-ziek" }
         ]
       }
     },

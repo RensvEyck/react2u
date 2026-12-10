@@ -143,10 +143,12 @@ describe("de vijf gidsen", () => {
     expect(GIDS_VAN_ARTIKEL).toEqual([
       { artikel: "wet-verbetering-poortwachter-stappen", gids: "wet-verbetering-poortwachter" },
       { artikel: "loonsanctie-uwv", gids: "loonsanctie" },
+      { artikel: "medewerker-langdurig-ziek", gids: "zieke-werknemer" },
     ]);
     expect(GIDS_REDIRECTS).toEqual([
       { source: "/blog/wet-verbetering-poortwachter-stappen", destination: "/wet-verbetering-poortwachter" },
       { source: "/blog/loonsanctie-uwv", destination: "/loonsanctie" },
+      { source: "/blog/medewerker-langdurig-ziek", destination: "/zieke-werknemer" },
     ]);
     expect(coveredByWordpress("/blog/wet-verbetering-poortwachter-stappen")?.destination).toBe("/wet-verbetering-poortwachter");
     expect(coveredByWordpress("/wet-verbetering-poortwachter")).toBeNull();
