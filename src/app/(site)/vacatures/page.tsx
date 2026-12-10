@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getZichtbareVacatures } from "@/lib/voorbeeld";
+import { getBezetteFuncties } from "@/lib/content";
 import { LuMapPin, LuClock, LuEuro } from "react-icons/lu";
 import PageHeader from "@/components/site/PageHeader";
 import { Arrow } from "@/components/site/Arrow";
@@ -23,9 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VacaturesPage() {
-  const vacancies = await getZichtbareVacatures();
+  const [vacancies, bezet] = await Promise.all([getZichtbareVacatures(), getBezetteFuncties()]);
   // Het nieuwe ontwerp "Werken bij"; de oude pagina hieronder is de terugvaloptie.
-  if (nieuwOntwerp) return <WerkenBijPagina vacatures={vacancies} />;
+  if (nieuwOntwerp) return <WerkenBijPagina vacatures={vacancies} bezet={bezet} />;
   return (
     <>
       <PageHeader crumbs={[{ label: "Werken bij React2u", href: "/vacatures" }]} eyebrow="Werken bij React2u" title="Vacatures"

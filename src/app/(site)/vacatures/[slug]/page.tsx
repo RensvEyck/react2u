@@ -15,6 +15,7 @@ import { VacatureDetail } from "@/components/blocks/WerkenBij";
 import { hreflangVoor } from "@/lib/taal";
 import { jobPostingLd } from "@/lib/vacatures";
 import { woordenboek } from "@/lib/woordenboek";
+import { functieInZin, functieOmschrijving, functieTitel, isBezet } from "@/lib/talentpool";
 
 export const revalidate = 86400;
 export const dynamicParams = true;
@@ -29,16 +30,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const v = await getZichtbareVacature(slug);
   if (!v) return {};
   // Een concept zie je alleen in de voorbeeldmodus; nooit indexeren. Een
-  // gesloten vacature blijft gewoon vindbaar, als "vervuld" (lib/content.ts).
+  // gesloten vacature blijft gewoon vindbaar, als functiepagina (lib/talentpool.ts).
   const concept = v.status === "draft" ? { robots: { index: false, follow: false } } : {};
-  const vervuld = v.status === "closed";
+  const bezet = isBezet(v);
   return {
     ...concept,
     // Absoluut, zonder het sjabloon uit app/layout.tsx: paginaTitel zet het merk
-    // er precies één keer achter, ook als de SEO-titel het al bevat. Vervuld
-    // staat in de titel, zodat niemand voor niets klikt (lib/seo.ts spiegelt dit).
-    title: { absolute: paginaTitel(vervuld ? `${v.title} • ${woordenboek("nl").vacatures.detail.vervuldTitel}` : v.seo_title || `${v.title} • Vacature`) },
-    ...metOmschrijving(omschrijving(v.seo_description, v.intro)),
+    // er precies één keer achter, ook als de SEO-titel het al bevat. Een bezette
+    // functie heeft de functie voorop en het merk er al in, niet "vervuld"
+    // (HALO-herstelplan v2); lib/seo.ts spiegelt dit.
+    title: { absolute: bezet ? functieTitel(v.title, "nl") : paginaTitel(v.seo_title || `${v.title} • Vacature`) },
+    ...metOmschrijving(bezet ? functieOmschrijving(v.title, "nl") : omschrijving(v.seo_description, v.intro)),
     alternates: { canonical: `/vacatures/${slug}`, languages: hreflangVoor(`/vacatures/${slug}`) ?? undefined },
     openGraph: await openGraphVoor({ pad: `/vacatures/${slug}` }),
   };
@@ -49,9 +51,9 @@ export default async function VacancyPage({ params }: { params: Promise<{ slug: 
   const v = await getZichtbareVacature(slug);
   if (!v) notFound();
 
-  // Een vervulde vacature heeft geen JobPosting: Google for Jobs toont alleen
+  // Een bezette functie heeft geen JobPosting: Google for Jobs toont alleen
   // open vacatures, en een JobPosting op een dichte vacature is een fout.
-  const vervuld = v.status === "closed";
+  const vervuld = isBezet(v);
   const jobLd = vervuld ? null : jobPostingLd(v, "nl");
 
   if (nieuwOntwerp) {
@@ -86,8 +88,9 @@ export default async function VacancyPage({ params }: { params: Promise<{ slug: 
           <div id="solliciteer" className="h-fit rounded-2xl bg-soft p-7 md:p-9 lg:sticky lg:top-[calc(var(--hh)+1.5rem)]">
             {vervuld ? (
               <>
-                <h2 className="text-[26px]">{woordenboek("nl").vacatures.detail.vervuldKop}</h2>
-                <p className="mb-6 mt-2 text-[15.5px]">{woordenboek("nl").vacatures.detail.vervuldTekst.replace("{titel}", v.title)}</p>
+                {/* Terugvaloptie (nieuwOntwerp staat aan): alleen de melding en de open sollicitatie. */}
+                <h2 className="text-[26px]">{woordenboek("nl").vacatures.detail.bezetLabel}</h2>
+                <p className="mb-6 mt-2 text-[15.5px]">{woordenboek("nl").vacatures.detail.talentpoolTekst.replace("{titel}", functieInZin(v.title))}</p>
                 <Link href="/vacatures/open-sollicitatie" className="btn">{woordenboek("nl").vacatures.detail.openSollicitatie}</Link>
               </>
             ) : (

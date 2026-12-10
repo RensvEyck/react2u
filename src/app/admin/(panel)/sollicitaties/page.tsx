@@ -15,6 +15,10 @@ import { LuMail, LuPhone, LuFileText, LuLinkedin } from "react-icons/lu";
  * bron (aanbrenger, campagne, verwijzer), een interne notitie en "Mail kandidaat":
  * vaste mails (uitnodiging, tussenbericht, afwijzing, aanbod) in de taal van de
  * kandidaat, met de fase die erbij hoort en een logboek van wat er al gestuurd is.
+ *
+ * Inschrijvingen voor de talentpool (een bezette functiepagina, migratie 0067)
+ * staan hier ook, met een eigen label en zonder de wachttijd: zij wachten op
+ * een plek, niet op een telefoontje. Mailen doe je vanuit de vacature.
  */
 
 const FASEN: [string, string][] = [
@@ -61,7 +65,12 @@ export default async function ApplicationsAdmin({ searchParams }: { searchParams
   const alle = (data as Application[]) || [];
   const telling = Object.fromEntries(FASEN.map(([k]) => [k, alle.filter((a) => fase(a.status) === k).length]));
   const actief = alle.filter((a) => !["aangenomen", "afgewezen"].includes(fase(a.status)));
-  const apps = gekozen === "actief" ? actief : gekozen === "alle" ? alle : alle.filter((a) => fase(a.status) === gekozen);
+  const pool = alle.filter((a) => a.talentpool === true);
+  const apps =
+    gekozen === "actief" ? actief
+    : gekozen === "alle" ? alle
+    : gekozen === "talentpool" ? pool
+    : alle.filter((a) => fase(a.status) === gekozen);
   const recent = laatste90Dagen(alle);
   const perBron = Object.entries(
     recent.reduce<Record<string, number>>((acc, a) => ({ ...acc, [herkomst(a)]: (acc[herkomst(a)] || 0) + 1 }), {})
@@ -89,6 +98,7 @@ export default async function ApplicationsAdmin({ searchParams }: { searchParams
         {tab("actief", "Lopend", actief.length)}
         {FASEN.map(([k, l]) => tab(k, l, telling[k]))}
         {tab("alle", "Alle", alle.length)}
+        {pool.length > 0 && tab("talentpool", "Talentpool", pool.length)}
       </div>
 
       {recent.length > 0 && (
@@ -111,7 +121,7 @@ export default async function ApplicationsAdmin({ searchParams }: { searchParams
 
       <div className="space-y-3">
         {apps.map((a) => {
-          const wacht = fase(a.status) === "nieuw" ? werkdagenSinds(a.created_at) : 0;
+          const wacht = fase(a.status) === "nieuw" && !a.talentpool ? werkdagenSinds(a.created_at) : 0;
           const gemaild: Gemaild[] = (a.mails || []).map((m) => ({
             label: SJABLONEN.find((t) => t.key === m.sjabloon)?.label || m.sjabloon,
             wanneer: new Date(m.at).toLocaleDateString("nl-NL", { day: "numeric", month: "short", timeZone: "Europe/Amsterdam" }),
@@ -119,7 +129,7 @@ export default async function ApplicationsAdmin({ searchParams }: { searchParams
           }));
           const { voorstel, herinnering } = mailVoorstel(fase(a.status), a.mails || []);
           return (
-            <div key={a.id} className={`acard p-6 ${wacht > 2 ? "ring-2 ring-[#e0356b]/40" : ""}`}>
+            <div key={a.id} id={`sollicitatie-${a.id}`} className={`acard scroll-mt-24 p-6 ${wacht > 2 ? "ring-2 ring-[#e0356b]/40" : ""}`}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-start gap-4">
                   <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#eef0ff] text-[16px] font-bold text-[#312e82]">
@@ -135,6 +145,16 @@ export default async function ApplicationsAdmin({ searchParams }: { searchParams
                       )}
                       {a.lang === "en" && (
                         <span className="apill bg-[#e6f0fb] text-[#1d5fa8]" title="Binnengekomen via de Engelse site (/en)" lang="en">EN</span>
+                      )}
+                      {a.talentpool && (
+                        a.vacancy_id ? (
+                          <Link href={`/admin/vacatures/${a.vacancy_id}#talentpool`} className="apill bg-[#f1eefc] text-[#5b3fc4] hover:bg-[#e7e1fa]"
+                            title="Schreef zich in op een bezette functiepagina en wacht op de volgende plek">
+                            Talentpool
+                          </Link>
+                        ) : (
+                          <span className="apill bg-[#f1eefc] text-[#5b3fc4]" title="Schreef zich in op een bezette functiepagina en wacht op de volgende plek">Talentpool</span>
+                        )
                       )}
                       {wacht > 0 && (
                         <span className={`apill ${wacht > 2 ? "bg-[#fdeef4] text-[#e0356b]" : "bg-[#fff4e5] text-[#c77700]"}`}>

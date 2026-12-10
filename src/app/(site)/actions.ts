@@ -113,17 +113,23 @@ type Rij = Record<string, unknown>;
  * `retain_longer` uit 0013, `partner_code` uit 0022), en zonder als een van die kolommen er nog niet is
  * (Postgres 42703 of de schema-cache van PostgREST, PGRST204). Dan gaat die
  * informatie verloren, de inzending niet: een formulier mag nooit stuk zijn
- * omdat één kolom ontbreekt.
+ * omdat één kolom ontbreekt. `nieuwste` zijn de kolommen uit de jongste
+ * migratie: die laten we eerst weg, zodat de rest (zoals de toestemming om te
+ * bewaren) niet meteen mee verdwijnt.
  */
-async function insertMetExtra(tabel: "contact_messages" | "applications", rij: Rij, extra: Rij) {
+async function insertMetExtra(tabel: "contact_messages" | "applications", rij: Rij, extra: Rij, nieuwste: string[] = []) {
   const sb = supabasePublic();
+  const kolomOntbreekt = (e: { code?: string } | null) => e?.code === "42703" || e?.code === "PGRST204";
   const { error } = await sb.from(tabel).insert({ ...rij, ...extra });
   if (!error) return null;
-  if (error.code === "42703" || error.code === "PGRST204") {
-    const { error: zonder } = await sb.from(tabel).insert(rij);
-    return zonder;
+  if (!kolomOntbreekt(error)) return error;
+  if (nieuwste.some((k) => k in extra)) {
+    const ouder = Object.fromEntries(Object.entries(extra).filter(([k]) => !nieuwste.includes(k)));
+    const { error: zonderNieuwste } = await sb.from(tabel).insert({ ...rij, ...ouder });
+    if (!kolomOntbreekt(zonderNieuwste)) return zonderNieuwste;
   }
-  return error;
+  const { error: zonder } = await sb.from(tabel).insert(rij);
+  return zonder;
 }
 
 export async function submitContact(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -180,6 +186,9 @@ export async function submitApplication(_prev: FormState, formData: FormData): P
   const motivation = veld(formData, "motivation");
   // Toestemming om een jaar te bewaren (zie src/lib/retention.ts).
   const retainLonger = formData.get("retain_longer") === "on";
+  // Inschrijving op een bezette functiepagina (lib/talentpool.ts, migratie 0067):
+  // zonder toestemming om te bewaren kunnen we niemand laten weten dat er plek is.
+  const talentpool = formData.get("talentpool") === "1" && Boolean(vacancyId);
   // Waar de kandidaat vandaan kwam (BronOnthouden, migratie 0018).
   const bron = veld(formData, "bron").slice(0, 120);
   // Ingelogd met LinkedIn, Google of Apple (zie src/lib/inloggen.ts), migratie 0020.
@@ -188,6 +197,7 @@ export async function submitApplication(_prev: FormState, formData: FormData): P
   const foto = via ? veiligeFoto(veld(formData, "foto")) : "";
   if (!name || !email) return { ok: false, error: fout.sollicitatieVerplicht };
   if (!geldigEmail(email)) return { ok: false, error: fout.emailOngeldig };
+  if (talentpool && !retainLonger) return { ok: false, error: fout.talentpoolToestemming };
   // LinkedIn-profiel in plaats van (of naast) een cv, migratie 0019.
   const linkedinInvoer = veld(formData, "linkedin");
   const linkedin = linkedinInvoer ? linkedinUrl(linkedinInvoer) : null;
@@ -218,8 +228,9 @@ export async function submitApplication(_prev: FormState, formData: FormData): P
     phone: phone || null,
     motivation: motivation || null,
     cv_path: cvPath,
-  }, { retain_longer: retainLonger, lang: taal, ...(bron ? { bron } : {}), ...(linkedin ? { linkedin } : {}),
-    ...(via ? { aangemeld_via: via } : {}), ...(foto ? { foto } : {}), ...(samenvatting ? { cv_samenvatting: samenvatting } : {}) });
+  }, { retain_longer: retainLonger, lang: taal, ...(talentpool ? { talentpool } : {}), ...(bron ? { bron } : {}), ...(linkedin ? { linkedin } : {}),
+    ...(via ? { aangemeld_via: via } : {}), ...(foto ? { foto } : {}), ...(samenvatting ? { cv_samenvatting: samenvatting } : {}) },
+    ["talentpool"]);
   if (error) return { ok: false, error: fout.sollicitatieAlgemeen };
   await Promise.all([
     recordConversion("sollicitatie", await paginaPad()),
@@ -234,8 +245,9 @@ export async function submitApplication(_prev: FormState, formData: FormData): P
       samenvatting,
       bron: bron || null,
       taal,
+      talentpool,
     }),
-    bevestigSollicitatie({ to: email, name, vacancyTitle: vacancyTitle || null, taal }),
+    bevestigSollicitatie({ to: email, name, vacancyTitle: vacancyTitle || null, taal, talentpool }),
   ]);
   return { ok: true };
 }

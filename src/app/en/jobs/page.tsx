@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getZichtbareVacatures } from "@/lib/voorbeeld";
+import { getBezetteFuncties } from "@/lib/content";
 import { WerkenBijPagina } from "@/components/blocks/WerkenBij";
 import { hreflangVoor } from "@/lib/taal";
 import { woordenboek } from "@/lib/woordenboek";
@@ -20,6 +21,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Working at React2u: dezelfde pagina als /vacatures, met de teksten uit het Engelse woordenboek. */
 export default async function JobsPage() {
-  const vacancies = await getZichtbareVacatures();
-  return <WerkenBijPagina vacatures={vacancies} taal="en" />;
+  const [vacancies, bezet] = await Promise.all([getZichtbareVacatures(), getBezetteFuncties()]);
+  return <WerkenBijPagina vacatures={vacancies} bezet={bezet} taal="en" />;
 }

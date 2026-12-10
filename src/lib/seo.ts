@@ -1,5 +1,6 @@
 import { nl } from "./woordenboek/nl";
 import type { Page, Post, Vacancy } from "./types";
+import { functieOmschrijving, functieTitel, isBezet } from "./talentpool";
 
 /**
  * Analyse achter het SEO-overzicht in de admin.
@@ -127,8 +128,21 @@ export function analysePost(p: Post): SeoRow {
 
 /** Spiegelt app/(site)/vacatures/[slug]/page.tsx — inclusief de titelsjabloon. */
 export function analyseVacancy(v: Vacancy): SeoRow {
-  // Een gesloten vacature blijft bereikbaar als "vervuld", met dat in de titel.
-  const base = v.status === "closed" ? `${v.title} • Vacature vervuld` : v.seo_title || `${v.title} • Vacature`;
+  // Een gesloten vacature is een functiepagina met een vaste titel en
+  // omschrijving (lib/talentpool.ts); ze staat in de sitemap, dus telt mee.
+  if (isBezet(v)) {
+    return row({
+      kind: "Vacature",
+      id: v.id,
+      label: `${v.title} (bezet)`,
+      path: `/vacatures/${v.slug}`,
+      editHref: `/admin/vacatures/${v.id}`,
+      published: true,
+      title: checkTitle(functieTitel(v.title, "nl"), true),
+      description: checkDescription(functieOmschrijving(v.title, "nl"), true),
+    });
+  }
+  const base = v.seo_title || `${v.title} • Vacature`;
   const description = omschrijving(v.seo_description, v.intro) || "";
   return row({
     kind: "Vacature",

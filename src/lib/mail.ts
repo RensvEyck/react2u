@@ -17,6 +17,7 @@
 // je in Resend hebt geverifieerd.
 
 import type { Taal } from "./taal";
+import { functieInZin } from "./talentpool";
 import { SAMENVATTING_LABELS, type CvSamenvatting } from "./cvSamenvatting";
 import type { ContactInfo } from "./content";
 import type { Certificate } from "./nav";
@@ -504,10 +505,15 @@ export async function notifyContactMessage(m: {
 export async function notifyApplication(a: {
   name: string; email: string; phone: string | null; vacancyTitle: string | null;
   motivation: string | null; hasCv: boolean; linkedin?: string | null; via?: string | null; samenvatting?: CvSamenvatting | null; bron?: string | null; taal?: Taal;
+  /** Ingeschreven via een bezette functiepagina: wacht op de volgende plek (lib/talentpool.ts). */
+  talentpool?: boolean;
 }) {
+  const herkomst = a.talentpool
+    ? `Ingeschreven via de bezette functiepagina "${a.vacancyTitle}": wil bericht zodra de plek weer open is. Mailen kan vanuit de vacature in het beheer.`
+    : `Binnengekomen via ${a.vacancyTitle ? `de vacature "${a.vacancyTitle}"` : "de open sollicitatie"}.`;
   await send(
-    `Nieuwe sollicitatie: ${a.vacancyTitle || "open sollicitatie"}`,
-    render("Nieuwe sollicitatie", `Binnengekomen via ${a.vacancyTitle ? `de vacature "${a.vacancyTitle}"` : "de open sollicitatie"}.`, [
+    a.talentpool ? `Talentpool: ${a.vacancyTitle}` : `Nieuwe sollicitatie: ${a.vacancyTitle || "open sollicitatie"}`,
+    render(a.talentpool ? "Nieuw in de talentpool" : "Nieuwe sollicitatie", herkomst, [
       { label: "Naam", value: a.name },
       { label: "E-mail", value: a.email },
       { label: "Telefoon", value: a.phone },
@@ -653,10 +659,11 @@ export async function notifyBedrijfsarts(p: {
  * overbrugt de tijd tot het eerste telefoontje. Gaat naar het adres van de
  * kandidaat, niet naar NOTIFY_TO.
  */
-export async function bevestigSollicitatie(b: { to: string; name: string; vacancyTitle: string | null; taal?: Taal }) {
+export async function bevestigSollicitatie(b: { to: string; name: string; vacancyTitle: string | null; taal?: Taal; talentpool?: boolean }) {
   const en = b.taal === "en";
   const voornaam = esc(b.name.split(" ")[0] || b.name);
   const functie = b.vacancyTitle ? esc(b.vacancyTitle) : en ? "React2u" : "React2u";
+  if (b.talentpool && b.vacancyTitle) return bevestigTalentpool({ to: b.to, voornaam, functie: esc(functieInZin(b.vacancyTitle)), en });
   const html = en
     ? `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:560px;color:#1c1a4e;font-size:15px;line-height:1.65">
   <p style="margin:0 0 14px">Hi ${voornaam},</p>
@@ -675,6 +682,28 @@ export async function bevestigSollicitatie(b: { to: string; name: string; vacanc
   <p style="margin:0">Groet,<br>Rens van Eyck<br><span style="color:#666">Eigenaar React2u</span></p>
 </div>`;
   await post([b.to], en ? "We have received your application" : "We hebben je sollicitatie ontvangen", html);
+}
+
+/**
+ * De bevestiging van een inschrijving op een bezette functiepagina: geen
+ * procedure, wel de belofte en hoe je eraf gaat (lib/talentpool.ts).
+ */
+async function bevestigTalentpool(b: { to: string; voornaam: string; functie: string; en: boolean }) {
+  const stijl = "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:560px;color:#1c1a4e;font-size:15px;line-height:1.65";
+  const html = b.en
+    ? `<div style="${stijl}">
+  <p style="margin:0 0 14px">Hi ${b.voornaam},</p>
+  <p style="margin:0 0 14px">Thank you for leaving your details. The place as <strong>${b.functie}</strong> is filled at the moment; as soon as there is a place again, you will hear from us by email.</p>
+  <p style="margin:0 0 14px">We keep your details for a year, only for this purpose. After that we delete them automatically. Would you like that sooner? Just reply to this email.</p>
+  <p style="margin:0">Kind regards,<br>Rens van Eyck<br><span style="color:#666">Owner, React2u</span></p>
+</div>`
+    : `<div style="${stijl}">
+  <p style="margin:0 0 14px">Hoi ${b.voornaam},</p>
+  <p style="margin:0 0 14px">Bedankt voor het achterlaten van je gegevens. De plek als <strong>${b.functie}</strong> is op dit moment bezet; zodra er weer plek is, hoor je het van ons per mail.</p>
+  <p style="margin:0 0 14px">We bewaren je gegevens een jaar, alleen hiervoor. Daarna verwijderen we ze vanzelf. Wil je dat eerder? Antwoord dan gewoon op deze mail.</p>
+  <p style="margin:0">Groet,<br>Rens van Eyck<br><span style="color:#666">Eigenaar React2u</span></p>
+</div>`;
+  await post([b.to], b.en ? "You are on the list for the next place" : "Je staat op de lijst voor de volgende plek", html);
 }
 
 /* ---------- offertes (migratie 0024) ---------- */

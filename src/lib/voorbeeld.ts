@@ -15,7 +15,8 @@ import type { Vacancy } from "./types";
  * sessie van de bezoeker (supabaseServer), dus RLS beslist: een beheerder met
  * het recht `vacatures` ziet de concepten, een ander met dezelfde cookie ziet
  * alleen wat gepubliceerd is. Een gesloten vacature staat, net als op de
- * gewone site, als "vervuld" op haar eigen pagina en nergens in een lijst.
+ * gewone site, als bezette functiepagina op haar eigen adres en alleen onder
+ * "Nu bezet" (getBezetteFuncties), nooit tussen de open vacatures.
  */
 export async function inVoorbeeld(): Promise<boolean> {
   try {
@@ -26,7 +27,7 @@ export async function inVoorbeeld(): Promise<boolean> {
 }
 
 const ZICHTBAAR = ["published", "draft"];
-// Eén vacature op haar eigen pagina: ook gesloten (vervuld), net als buiten
+// Eén vacature op haar eigen pagina: ook gesloten (bezet), net als buiten
 // de voorbeeldmodus (getVacancy in lib/content.ts).
 const ZICHTBAAR_LOS = [...ZICHTBAAR, "closed"];
 

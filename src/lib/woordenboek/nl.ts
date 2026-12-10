@@ -223,6 +223,13 @@ export const nl = {
       privacyNa: ".",
       bewaren: "Bewaar mijn gegevens een jaar, ook voor toekomstige vacatures.",
       bewarenUitleg: "Zonder vinkje verwijderen we ze uiterlijk vier weken na afloop van de procedure.",
+      /** Het formulier op een bezette functiepagina (lib/talentpool.ts): inschrijven voor de volgende plek. */
+      talentpoolKop: "Laat je gegevens achter",
+      talentpoolToestemming: "Bewaar mijn gegevens een jaar en mail me zodra er weer plek is als {titel}.",
+      talentpoolUitleg: "Daar is deze lijst voor. Na een jaar verwijderen we je gegevens vanzelf; eerder kan altijd met een mailtje.",
+      talentpoolVerstuur: "Laat mijn gegevens achter",
+      talentpoolBedankt: "Je staat op de lijst",
+      talentpoolBedanktTekst: "Komt er weer plek als {titel}, dan hoor je het van ons. Je krijgt zo een bevestiging per mail.",
     },
     contact: {
       kop: "Stuur een bericht",
@@ -246,6 +253,7 @@ export const nl = {
       herkomstVerplicht: "Kies hoe je ons gevonden hebt.",
       algemeen: "Er ging iets mis. Probeer het later opnieuw.",
       sollicitatieVerplicht: "Vul in ieder geval je naam en e-mailadres in.",
+      talentpoolToestemming: "Vink aan dat we je gegevens een jaar mogen bewaren. Anders kunnen we je niet laten weten dat er plek is.",
       linkedinOngeldig: "Controleer de link naar je LinkedIn-profiel, bijvoorbeeld linkedin.com/in/jouwnaam.",
       cvTeGroot: "CV is te groot (max 4 MB).",
       cvType: "Upload je CV als PDF of Word-bestand.",
@@ -333,6 +341,12 @@ export const nl = {
     openKaartKop: "Open sollicitatie",
     openKaartTekst: "Vertel ons wie je bent en wat je zoekt. We nemen altijd contact met je op.",
     openKaartLink: "Stuur je sollicitatie",
+    /** Bezette functies op Werken bij en de vakgebiedpagina's (lib/talentpool.ts). */
+    bezetKop: "Nu bezet: schrijf je in voor de volgende plek",
+    bezetTekst: "Voor deze functies is er op dit moment geen plek. Op de functiepagina lees je wat het werk inhoudt en laat je je gegevens achter: dan hoor je het zodra er weer plek is.",
+    bezetVakKop: "Nu bezet in dit vakgebied",
+    allesBezetKop: "Op dit moment zijn alle plekken bezet",
+    allesBezetTekst: "Laat je gegevens achter bij een functie hieronder, dan hoor je het zodra er weer plek is. Een open sollicitatie mag altijd.",
     collectiefKop: "Bedrijfsarts en zelfstandig?",
     collectiefTekst: "Sluit je aan bij ons collectief: eigen klanten en agenda, wij regelen de rest.",
     collectiefLink: "Lees hoe het werkt",
@@ -385,12 +399,30 @@ export const nl = {
       openKaartTekst: "Zie je jouw functie er niet tussen? Vertel ons wie je bent en wat je zoekt.",
       altijdWelkom: "Altijd welkom",
       standaardLocatie: "Eindhoven",
-      /** Een gesloten vacature blijft staan als vervuld (lib/content.ts); nooit een 404. */
-      vervuldLabel: "Deze vacature is vervuld",
-      vervuldTitel: "Vacature vervuld",
-      vervuldKop: "Deze vacature is vervuld",
-      vervuldTekst: "We zoeken regelmatig een {titel}. Stuur een open sollicitatie, dan nemen we contact met je op zodra er weer plek is.",
+      /**
+       * Een gesloten vacature is een bezette functie: hetzelfde adres, de tekst
+       * over het werk, en een lijst voor de volgende plek (lib/talentpool.ts).
+       * Nooit een 404 en nooit "vervuld" in de titel (HALO-herstelplan v2).
+       */
+      bezetLabel: "Op dit moment is deze plek bezet",
+      functieTitel: "{titel} bij React2u • Talentpool",
+      /** Als de titel hierboven langer wordt dan 60 tekens (lib/talentpool.ts). */
+      functieTitelKort: "{titel} • React2u",
+      functieOmschrijving: "{titel} bij arbodienst React2u, Eindhoven: werk, salaris, uren. Nu bezet: laat je gegevens achter voor de volgende plek.",
+      gegevensAchterlaten: "Laat je gegevens achter",
+      talentpoolHint: "Je hoort het zodra er weer plek is",
+      talentpoolEyebrow: "Talentpool",
+      talentpoolKop: "Schrijf je in voor de volgende plek",
+      talentpoolTekst: "Op dit moment is deze plek bezet. We zoeken vaker een {titel}: laat je gegevens achter, dan hoor je het zodra er weer plek is. Een motivatiebrief is niet nodig.",
+      talentpoolStappenKop: "Zo werkt het",
+      talentpoolStappen: [
+        { kop: "Je laat je gegevens achter", tekst: "Je naam en e-mailadres, en als je wilt je cv of LinkedIn. Dat duurt een minuut." },
+        { kop: "We bewaren ze een jaar", tekst: "Alleen om je te laten weten dat er weer plek is. Daarna verwijderen we ze vanzelf." },
+        { kop: "Komt er plek, dan mailen we je", tekst: "Heb je dan nog zin, dan maken we kennis. Opnieuw solliciteren hoeft niet." },
+      ],
+      lieverOpen: "Liever een open sollicitatie?",
       openSollicitatie: "Stuur een open sollicitatie",
+      nuOpenKop: "Wel open: vergelijkbare vacatures",
     },
     /** Vaste teksten van de nieuwe vacature-opbouw (migratie 0017). */
     opbouw: {
@@ -458,6 +490,7 @@ export const nl = {
         { kop: "Overeenkomst", tekst: "We leggen de afspraken vast in een overeenkomst van opdracht en plannen je start." },
       ],
       contactKop: "Vragen over deze vacature?",
+      contactKopFunctie: "Vragen over deze functie?",
       contactTekst: "Mail of app de eigenaar van React2u direct. Je krijgt antwoord van hem zelf.",
       whatsappKnop: "Stuur een WhatsApp",
       whatsappTekst: "Hoi Rens, ik heb een vraag over een vacature bij React2u.",

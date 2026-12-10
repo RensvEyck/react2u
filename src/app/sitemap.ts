@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { getPublishedPages, getPublishedVacancies, getPublishedPosts } from "@/lib/content";
+import { getBezetteFuncties, getPublishedPages, getPublishedVacancies, getPublishedPosts } from "@/lib/content";
+import { functieDatum } from "@/lib/talentpool";
 import { alleConceptSlugsEn, reserveSlugs } from "@/lib/concept";
 import { WERKGEBIED_BIJGEWERKT, werkgebiedPaden } from "@/lib/gemeenten";
 import { coveredByWordpress } from "@/lib/redirects";
@@ -12,10 +13,11 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "https://react2u.nl";
-  const [pages, vacancies, posts] = await Promise.all([
+  const [pages, vacancies, posts, bezet] = await Promise.all([
     getPublishedPages(),
     getPublishedVacancies(),
     getPublishedPosts(),
+    getBezetteFuncties(),
   ]);
 
   // Overzichtspagina's zijn zo vers als hun nieuwste item. Altijd "nu" melden
@@ -97,6 +99,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...vacancies.flatMap((v) => [
       { url: `${base}/vacatures/${v.slug}`, lastModified: new Date(v.updated_at), priority: 0.7, ...alternates(`/vacatures/${v.slug}`) },
       ...engels(`/vacatures/${v.slug}`, { lastModified: new Date(v.updated_at), priority: 0.6 }),
+    ]),
+    // Bezette functies blijven als functiepagina met een talentpool staan en
+    // horen in de sitemap (HALO-herstelplan v2), met minstens de datum waarop
+    // ze functiepagina werden (lib/talentpool.ts).
+    ...bezet.flatMap((v) => [
+      { url: `${base}/vacatures/${v.slug}`, lastModified: functieDatum(v), priority: 0.6, ...alternates(`/vacatures/${v.slug}`) },
+      ...engels(`/vacatures/${v.slug}`, { lastModified: functieDatum(v), priority: 0.5 }),
     ]),
     // Een vakgebiedpagina is zo vers als de nieuwste vacature in dat vakgebied;
     // zonder vacature erin de nieuwste vacature überhaupt (de tekst erop is vast).

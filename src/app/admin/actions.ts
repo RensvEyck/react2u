@@ -10,7 +10,8 @@ import { removeCvs } from "@/lib/cvs";
 import { normalizeTracking } from "@/lib/tracking";
 import { normalizeTarieven } from "@/lib/tarieven";
 import { metNieuweMeting, normalizeBelofte } from "@/lib/collectief";
-import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
+import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, stelOp, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
+import { einddatumBijOpslaan, publicatieDatum, teMailen } from "@/lib/talentpool";
 import type { Verzonden } from "@/lib/mail";
 import type { Application } from "@/lib/types";
 
@@ -165,15 +166,20 @@ export async function saveVacancy(formData: FormData) {
   };
   if (!payload.title || !payload.slug) redirect(`/admin/vacatures?fout=titel-of-slug`);
 
+  let heropend = false;
   if (id) {
     const { data: existing } = await sb.from("vacancies").select("status, slug, published_at").eq("id", id).single();
-    const published_at =
-      status === "published" && !existing?.published_at ? new Date().toISOString() : existing?.published_at || null;
-    const { error } = await sb.from("vacancies").update({ ...payload, published_at }).eq("id", id);
+    // Heropenen (gesloten → gepubliceerd) is een nieuwe vacature voor Google for
+    // Jobs: nieuwe datePosted, en een einddatum die al voorbij is vervalt (lib/talentpool.ts).
+    const published_at = publicatieDatum(existing, status);
+    const valid_through = einddatumBijOpslaan(payload.valid_through, status, existing);
+    heropend = existing?.status === "closed" && status === "published";
+    const { error } = await sb.from("vacancies").update({ ...payload, valid_through, published_at }).eq("id", id);
     // Mislukt de opslag (bijvoorbeeld omdat de slug al bestaat), dan géén
     // doorverwijzing: die zou de nog live vacature naar een andere sturen.
     if (error) redirect(`/admin/vacatures/${id}?fout=${error.code === "23505" ? "slug-bestaat-al" : "opslaan"}`);
-    if (existing?.status === "published" && existing.slug !== payload.slug) {
+    // Ook een bezette functiepagina staat in Google: een nieuw adres verwijst door.
+    if ((existing?.status === "published" || existing?.status === "closed") && existing.slug !== payload.slug) {
       await autoRedirect(sb, `/vacatures/${existing.slug}`, `/vacatures/${payload.slug}`);
     }
   } else {
@@ -183,8 +189,11 @@ export async function saveVacancy(formData: FormData) {
     });
     if (error) redirect(`/admin/vacatures/nieuw?fout=${error.code === "23505" ? "slug-bestaat-al" : "opslaan"}`);
   }
-  if (status === "published") await clearRedirect(sb, `/vacatures/${payload.slug}`);
+  // Gepubliceerd of bezet: er staat een pagina op dit adres, dus geen doorverwijzing.
+  if (status === "published" || status === "closed") await clearRedirect(sb, `/vacatures/${payload.slug}`);
   revalidateSite();
+  // Weer open: terug naar de vacature, waar de talentpool klaarstaat om te mailen.
+  if (heropend) redirect(`/admin/vacatures/${id}?heropend=1#talentpool`);
   redirect("/admin/vacatures?opgeslagen=1");
 }
 
@@ -647,6 +656,57 @@ export async function sendKandidaatMail(id: string, _prev: KandidaatMailState, f
   revalidatePath("/admin/sollicitaties");
   revalidatePath("/admin/postvak-in");
   return { status: "ok", naar: a.email, onderwerp, fase: fase && fase !== a.status ? fase : null };
+}
+
+export type TalentpoolMailState =
+  | { status: "idle" }
+  | { status: "fout"; melding: string }
+  | { status: "ok"; verstuurd: number; mislukt: number };
+
+/**
+ * De talentpool van een weer geopende functie in één keer mailen: iedereen
+ * die zich via de functiepagina inschreef en sinds deze opening nog niets
+ * kreeg (lib/talentpool.ts `teMailen`), elk in zijn eigen taal en met de
+ * kandidaatmail "plek_open", in het logboek van de sollicitatie. Wie eerder
+ * al gemaild is, wordt overgeslagen; nog een keer drukken mailt niemand dubbel.
+ */
+export async function mailTalentpool(vacancyId: string, _prev: TalentpoolMailState, formData: FormData): Promise<TalentpoolMailState> {
+  const { sb, admin } = await requirePerm("vacatures");
+  // Kandidaten mailen is Postvak-werk; zonder dat recht laat RLS de sollicitaties ook niet zien.
+  if (!admin.permissions.includes("postvak")) return { status: "fout", melding: "Kandidaten mailen kan alleen met het recht Postvak." };
+  const { data: v } = await sb.from("vacancies").select("id, title, title_en, status, published_at").eq("id", vacancyId).maybeSingle();
+  if (!v) return { status: "fout", melding: "Deze vacature bestaat niet meer." };
+  if (v.status !== "published") return { status: "fout", melding: "Zet de vacature eerst op Gepubliceerd: dan pas is er plek om over te mailen." };
+  const { data, error } = await sb.from("applications").select("*").eq("vacancy_id", vacancyId).eq("talentpool", true);
+  if (error) return { status: "fout", melding: error.code === "42703" ? "Migratie 0067 (talentpool) is nog niet gedraaid." : "De talentpool ophalen lukte niet." };
+  const ontvangers = teMailen((data as Application[]) || [], v);
+  if (!ontvangers.length) return { status: "fout", melding: "Er is niemand meer om te mailen: iedereen kreeg al bericht sinds de plek openging." };
+
+  const afzender = String(formData.get("afzender") || "").trim().slice(0, 80) || voornaamUitEmail(admin.email);
+  const [{ sendBrief }, { offerteHuisstijl }] = await Promise.all([import("@/lib/mail"), import("@/lib/offerteHuisstijl")]);
+  const { contact, certificaten } = await offerteHuisstijl();
+  let verstuurd = 0;
+  let mislukt = 0;
+  for (const a of ontvangers) {
+    const taal = a.lang === "en" ? "en" : "nl";
+    const vacature = taal === "en" ? v.title_en || v.title : v.title;
+    const brief = stelOp("plek_open", { naam: a.name, vacature, taal, retainLonger: true, afzender });
+    const r = await sendBrief({ to: a.email, subject: brief.onderwerp, alineas: [brief.aanhef, ...brief.alineas], groet: brief.groet, replyTo: admin.email, taal, contact, certificaten });
+    if (!r.ok) {
+      mislukt++;
+      console.error("[talentpool] mail aan sollicitatie %s mislukt: %s", a.id, mailFout(r));
+      continue;
+    }
+    verstuurd++;
+    const regel: KandidaatMailLog = { sjabloon: "plek_open", onderwerp: brief.onderwerp, at: new Date().toISOString(), door: admin.email };
+    const { error: logFout } = await sb.from("applications").update({ mails: [...(a.mails || []), regel] }).eq("id", a.id);
+    if (logFout) console.error("[talentpool] logboek bijwerken mislukt: %s", logFout.message);
+  }
+  revalidatePath(`/admin/vacatures/${vacancyId}`);
+  revalidatePath("/admin/vacatures");
+  revalidatePath("/admin/sollicitaties");
+  if (!verstuurd) return { status: "fout", melding: `Geen enkele mail ging weg (${mislukt} mislukt). Kijk bij Instellingen of mailen aan staat.` };
+  return { status: "ok", verstuurd, mislukt };
 }
 
 // Geen revalidateSite(): de pagina's zelf veranderen niet, de middleware houdt

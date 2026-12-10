@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getZichtbareVacatures } from "@/lib/voorbeeld";
+import { getBezetteFuncties } from "@/lib/content";
 import { metOmschrijving, paginaTitel } from "@/lib/seo";
 import { openGraphVoor } from "@/lib/og";
 import { hreflangVoor } from "@/lib/taal";
@@ -31,6 +32,6 @@ export default async function VakgebiedPage({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const g = vakgebiedOpSlug(slug);
   if (!g) notFound();
-  const vacatures = await getZichtbareVacatures();
-  return <VakgebiedPagina g={g} vacatures={vacatures} taal="en" />;
+  const [vacatures, bezet] = await Promise.all([getZichtbareVacatures(), getBezetteFuncties()]);
+  return <VakgebiedPagina g={g} vacatures={vacatures} bezet={bezet} taal="en" />;
 }
