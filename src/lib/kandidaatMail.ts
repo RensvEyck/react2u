@@ -19,7 +19,7 @@
 import type { Taal } from "./taal";
 import type { Application } from "./types";
 
-export type Sjabloon = "uitnodiging" | "tweede_gesprek" | "tussenbericht" | "afwijzing" | "afwijzing_na_gesprek" | "aanbod";
+export type Sjabloon = "uitnodiging" | "tweede_gesprek" | "tussenbericht" | "afwijzing" | "afwijzing_na_gesprek" | "aanbod" | "plek_open";
 
 export type VeldKey = "moment" | "locatie" | "uiterlijk";
 
@@ -89,6 +89,13 @@ export const SJABLONEN: SjabloonDef[] = [
       key: "moment", label: "Ik bel je", hint: "bijv. morgenochtend of vrijdag rond 14.00 uur", verplicht: true,
       standaard: { nl: "morgen", en: "tomorrow" },
     }],
+  },
+  {
+    // Voor de talentpool (lib/talentpool.ts): het beheer stuurt hem bij heropenen
+    // vanuit de vacature in één keer naar iedereen die wacht.
+    key: "plek_open", label: "Plek weer open", fase: null,
+    uitleg: "Voor de talentpool: de functie waarvoor iemand zich inschreef, is weer open.",
+    velden: [],
   },
 ];
 
@@ -267,6 +274,16 @@ const NL: Teksten = {
       "We hopen dat je net zo enthousiast bent als wij.",
     ],
   }),
+  plek_open: (c) => ({
+    onderwerp: c.vacature ? `Er is weer plek als ${c.vacature} bij React2u` : "Er is weer plek bij React2u",
+    alineas: [
+      c.vacature
+        ? `Je liet je gegevens bij ons achter voor de functie van ${c.vacature}. Goed nieuws: er is weer plek.`
+        : "Je liet je gegevens bij ons achter voor als er weer plek is. Goed nieuws: die is er.",
+      "Heb je nog steeds interesse? Antwoord dan op deze mail, dan bellen we je om kennis te maken. Een nieuwe sollicitatie of motivatiebrief is niet nodig.",
+      "Is het voor jou niet meer actueel? Laat het ons dan ook even weten, dan verwijderen we je gegevens.",
+    ],
+  }),
 };
 
 const applicationEn = (v: string | null) => (v ? `application for ${v}` : "open application");
@@ -330,6 +347,16 @@ const EN: Teksten = {
       `We have good news: we would like to make you an offer${c.vacature ? ` for the position of ${c.vacature}` : ""}.`,
       `I will call you ${c.moment} to go through the offer: salary, hours, start date and anything else you want to know. After that we put it in writing.`,
       "We hope you are as enthusiastic as we are.",
+    ],
+  }),
+  plek_open: (c) => ({
+    onderwerp: c.vacature ? `The ${c.vacature} position at React2u is open again` : "There is a place for you at React2u again",
+    alineas: [
+      c.vacature
+        ? `You left your details with us for the ${c.vacature} position. Good news: there is a place again.`
+        : "You left your details with us for when a place opens up. Good news: one has.",
+      "Still interested? Reply to this email and we will call you to get acquainted. No new application or cover letter needed.",
+      "No longer relevant for you? Let us know as well, and we will delete your details.",
     ],
   }),
 };

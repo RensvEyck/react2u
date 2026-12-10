@@ -3475,18 +3475,24 @@ als `provider`, en de organisatie noemt de certificaten uit Instellingen →
 Certificaten als `hasCredential` (OVAL als `memberOf`), zodat Google en
 AI-zoekmachines de SBCA- en ISO-certificering kunnen controleren.
 
-**Een gesloten vacature geeft nooit een 404.** Rond 20 november 2026 gingen
-achttien vacatures in het beheer op "gesloten"; de site gaf ze een 404 en
-Google haalde ze binnen een dag weg, ook uit Google for Jobs: van ±25 naar 4
-klikken per dag (HALO-herstelplan). Sindsdien blijft het adres werken: de
-pagina toont de vacature als vervuld (`vervuld` in `VacatureDetail`), zonder
-sollicitatieformulier, zonder `JobPosting` en met een open sollicitatie en de
-vergelijkbare vacatures; de titel eindigt op "Vacature vervuld" (`lib/seo.ts`
-spiegelt dat). Daarvoor leest de publieke sleutel ook gesloten vacatures
-(migratie 0058, `getVacancy()`); overzichten, feeds en sitemap vragen zelf om
-`published` en tonen ze niet. Moet een adres écht weg, dan een doorverwijzing
-naar het vakgebied in de admin. Of een gesloten vacature weer open moet, is
-een keuze in het beheer, niet in de code.
+**Een gesloten vacature geeft nooit een 404: ze is een bezette
+functiepagina.** Rond 20 november 2026 gingen achttien vacatures in het
+beheer op "gesloten". De site gaf ze een 404 en Google haalde ze binnen een
+dag weg, ook uit Google for Jobs: van ±25 naar 4 klikken per dag. Sinds 23
+november blijft het adres werken (migratie 0058, `getVacancy()`). Sinds 10
+december (HALO-herstelplan v2, [ADR 0008](docs/adr/0008-bezette-functiepagina-en-talentpool.md))
+is de pagina geen "vervuld"-melding meer maar een functiepagina. De titel en
+kop gaan over de functie (`functieTitel` in `lib/talentpool.ts`). De tekst
+over het werk blijft staan, met "Op dit moment is deze plek bezet" en de knop
+"Laat je gegevens achter". Die opent een formulier voor de talentpool: een
+sollicitatie met `talentpool = true` (migratie 0067) en een jaar bewaren. Er
+is geen `JobPosting`, maar de pagina staat wel in de sitemap. Op /vacatures en
+de vakgebiedpagina's staat ze onder "Nu bezet" (`getBezetteFuncties()`). Feeds
+en Google for Jobs blijven alleen voor `published`. Zet het beheer de
+vacature weer op Gepubliceerd, dan krijgt ze een nieuwe `published_at`
+(datePosted). Een verlopen einddatum vervalt. Op de vacature in het beheer
+mail je de talentpool met één knop ("plek_open", `mailTalentpool`). Of een
+plek weer open moet, is een keuze in het beheer, niet in de code.
 
 De provinciepagina's heten "Arbodienst in de provincie Utrecht": Utrecht en
 Groningen zijn ook een gemeente, en die paren hadden dezelfde titel en kop.

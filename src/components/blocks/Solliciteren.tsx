@@ -11,6 +11,7 @@ import { useTaal } from "@/components/site/Taal";
 import { LuChevronDown } from "react-icons/lu";
 import { NAMEN, PROFIEL_COOKIE, actieveAanbieders, leesProfiel, type Aanbieder } from "@/lib/inloggen";
 import type { CvSamenvatting } from "@/lib/cvSamenvatting";
+import { functieInZin } from "@/lib/talentpool";
 
 const geenAbonnement = () => () => {};
 const cookieNu = () => document.cookie;
@@ -72,12 +73,18 @@ function groepeer(opties: Keuze[]): [string, Keuze[]][] {
   return [...groepen.filter(([naam]) => naam), ...(los.length ? [["", los] as [string, Keuze[]]] : [])];
 }
 
-export default function Solliciteren({ keuzes, vast, kopTekst, duur }: {
+export default function Solliciteren({ keuzes, vast, kopTekst, duur, talentpool = false }: {
   keuzes: Keuze[];
   /** Op een vacaturepagina ligt de functie vast. */
   vast?: Keuze;
   kopTekst?: string;
   duur?: string;
+  /**
+   * Op een bezette functiepagina (lib/talentpool.ts): inschrijven voor de
+   * volgende plek. De toestemming om een jaar te bewaren is dan verplicht, want
+   * zonder die toestemming kunnen we niemand laten weten dat er plek is.
+   */
+  talentpool?: boolean;
 }) {
   const { taal, t } = useTaal();
   const f = t.formulier;
@@ -123,11 +130,14 @@ export default function Solliciteren({ keuzes, vast, kopTekst, duur }: {
     setCvStatus("klaar");
   }
 
+  // De functie in de zinnen van de talentpool ("… als bedrijfspsycholoog").
+  const functie = functieInZin(vast?.title || "");
+
   if (state?.ok) {
     return (
       <div role="status" className="flex flex-col gap-3">
-        <h3 className={`${kop} m-0 text-[26px] leading-[1.2]`} style={{ color: NAVY }}>{s.bedankt}</h3>
-        <p className="m-0 text-[17px] leading-[1.65]" style={{ color: BODY }}>{s.bedanktTekst}</p>
+        <h3 className={`${kop} m-0 text-[26px] leading-[1.2]`} style={{ color: NAVY }}>{talentpool ? s.talentpoolBedankt : s.bedankt}</h3>
+        <p className="m-0 text-[17px] leading-[1.65]" style={{ color: BODY }}>{talentpool ? s.talentpoolBedanktTekst.replace("{titel}", functie) : s.bedanktTekst}</p>
       </div>
     );
   }
@@ -146,6 +156,7 @@ export default function Solliciteren({ keuzes, vast, kopTekst, duur }: {
       <input type="hidden" name="vacancy_id" value={keuze?.id ?? ""} />
       <input type="hidden" name="vacancy_title" value={keuze?.title ?? ""} />
       <input type="hidden" name="bron" defaultValue="" />
+      {talentpool && <input type="hidden" name="talentpool" value="1" />}
       <input type="hidden" name="via" value={profiel?.via || ""} />
       <input type="hidden" name="foto" value={profiel?.foto || ""} />
       <input type="hidden" name="cv_samenvatting" value={samenvatting ? JSON.stringify(samenvatting) : ""} />
@@ -228,17 +239,17 @@ export default function Solliciteren({ keuzes, vast, kopTekst, duur }: {
       </div>
       <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
       <label className="flex items-start gap-3 text-[14.5px] leading-[1.5]" style={{ color: BODY }}>
-        <input type="checkbox" name="retain_longer" className="mt-1 h-4 w-4 shrink-0 accent-[#322E83]" />
+        <input type="checkbox" name="retain_longer" required={talentpool} className="mt-1 h-4 w-4 shrink-0 accent-[#322E83]" />
         <span>
-          {s.bewaren}{" "}
-          <span style={{ color: MUTE }}>{s.bewarenUitleg}</span>
+          {talentpool ? s.talentpoolToestemming.replace("{titel}", functie) : s.bewaren}{" "}
+          <span style={{ color: MUTE }}>{talentpool ? s.talentpoolUitleg : s.bewarenUitleg}</span>
         </span>
       </label>
       <TurnstileField resetKey={state?.error} />
       {state?.error && <p role="alert" className="m-0 text-[15px] font-medium" style={{ color: PINK }}>{state.error}</p>}
       <button disabled={pending}
         className="hv-btn hv-btn-roze mt-1 inline-flex h-[56px] items-center justify-center gap-2.5 rounded-full px-7 text-[16px] font-bold disabled:opacity-60">
-        {pending ? f.bezig : <>{s.verstuur}<Pijl size={18} /></>}
+        {pending ? f.bezig : <>{talentpool ? s.talentpoolVerstuur : s.verstuur}<Pijl size={18} /></>}
       </button>
       <span className="text-center text-[13px] leading-[1.5]" style={{ color: MUTE }}>
         {s.privacyVoor}<a href={DOCUMENTEN.privacyverklaring} target="_blank" rel="noopener" className="font-semibold underline underline-offset-2" style={{ color: NAVY }}>{s.privacyLink}</a>{s.privacyNa}

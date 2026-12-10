@@ -5,6 +5,7 @@ import { OPEN_SOLLICITATIE, pad, vul, type Taal } from "@/lib/taal";
 import { woordenboek } from "@/lib/woordenboek";
 import { faqLd, faqParen, isOpdracht, kenmerkInTaal, opbouwInTaal, salarisKort, salarisRest, splitsVragen, vacatureInTaal } from "@/lib/vacatures";
 import { jsonLd } from "@/lib/jsonld";
+import { functieInZin } from "@/lib/talentpool";
 import { VAKGEBIEDEN, vakgebiedVan, type Vakgebied } from "@/lib/vakgebieden";
 import { outfit } from "./HomeVerhaal";
 import Solliciteren from "./Solliciteren";
@@ -228,10 +229,15 @@ function paden(taal: Taal) {
 
 /* ---------- Werken bij React2u (/vacatures, /en/jobs) ---------- */
 
-export function WerkenBijPagina({ vacatures, taal = "nl" }: { vacatures: Vacancy[]; taal?: Taal }) {
+export function WerkenBijPagina({ vacatures, bezet = [], taal = "nl" }: { vacatures: Vacancy[]; bezet?: Vacancy[]; taal?: Taal }) {
   const t = woordenboek(taal);
   const w = t.vacatures;
   const p = paden(taal);
+  // Geen open vacature, wel bezette functies: dan zegt het overzicht dat alle
+  // plekken bezet zijn en wijst het naar de functiepagina's (HALO-herstelplan v2).
+  const labels = vacatures.length === 0 && bezet.length > 0
+    ? { ...zoekLabels(taal), geenVacaturesKop: w.allesBezetKop, geenVacaturesTekst: w.allesBezetTekst }
+    : zoekLabels(taal);
   // Voor het formulier: in de vaste volgorde en met het vakgebied, zodat de keuzelijst per vakgebied kan groeperen.
   const keuzes = sorteer(vacatures, taal).map((v) => ({
     id: v.id, title: vacatureInTaal(v, taal).title,
@@ -242,7 +248,7 @@ export function WerkenBijPagina({ vacatures, taal = "nl" }: { vacatures: Vacancy
   return (
     <div className={`hv ${outfit.variable} bg-white`} style={{ color: NAVY }}>
       {/* 1. Zoeken, filteren en de vacatures, zoals bij de grote uitzendbureaus */}
-      <VacatureZoeker kaarten={kaarten} groepen={groepen} labels={zoekLabels(taal)}
+      <VacatureZoeker kaarten={kaarten} groepen={groepen} labels={labels}
         kop={(
           <>
             <Kruimels items={[{ label: t.algemeen.home, href: p.home }, { label: w.kruimelWerkenBij }]} taal={taal} />
@@ -255,6 +261,7 @@ export function WerkenBijPagina({ vacatures, taal = "nl" }: { vacatures: Vacancy
         beeld={<Beeld src="/beeld/home/samen-leren.webp" alt={w.fotoTeamAlt} fill priority sizes="(min-width: 1024px) 40vw, 100vw" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: "50% 35%" }} />}
         onderaan={(
           <>
+            {bezet.length > 0 && <BezetteFuncties functies={bezet} taal={taal} />}
             <a href="#solliciteren" className="flex flex-col gap-3 rounded-[22px] border-2 border-dashed bg-white/60 p-7 md:flex-row md:items-center md:justify-between" style={{ borderColor: "#D9D8E6" }}>
               <span className="flex flex-col gap-1.5">
                 <span className={`${kop} text-[22px]`}>{w.openKaartKop}</span>
@@ -357,13 +364,60 @@ export function WerkenBijPagina({ vacatures, taal = "nl" }: { vacatures: Vacancy
   );
 }
 
+/**
+ * De bezette functies op Werken bij, per vakgebied: elk een link naar de
+ * functiepagina, waar je je gegevens achterlaat voor de volgende plek
+ * (lib/talentpool.ts). Rustiger dan de vacaturekaarten, want er is nu geen plek.
+ */
+function BezetteFuncties({ functies, taal }: { functies: Vacancy[]; taal: Taal }) {
+  const w = woordenboek(taal).vacatures;
+  const p = paden(taal);
+  const groepen: [string, Vacancy[]][] = [];
+  for (const v of sorteer(functies, taal)) {
+    const naam = vakgebiedVan(v.vakgebied)?.[taal].kort ?? v.vakgebied ?? "";
+    const laatste = groepen[groepen.length - 1];
+    if (laatste && laatste[0] === naam) laatste[1].push(v);
+    else groepen.push([naam, [v]]);
+  }
+  return (
+    <section id="bezet" aria-labelledby="bezet-kop" className="flex scroll-mt-28 flex-col gap-7 rounded-[22px] border bg-white p-6 md:p-8" style={{ borderColor: LINE }}>
+      <div className="flex max-w-[760px] flex-col gap-2">
+        <h2 id="bezet-kop" className={`${kop} m-0 text-[22px] leading-[1.2] md:text-[26px]`}>{w.bezetKop}</h2>
+        <p className="m-0 text-[16px] leading-[1.6]" style={{ color: BODY }}>{w.bezetTekst}</p>
+      </div>
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {groepen.map(([naam, lijst]) => (
+          <div key={naam || "overig"} className="flex flex-col gap-1">
+            {naam && <span className="text-[12.5px] font-bold uppercase tracking-[0.06em]" style={{ color: PINK }}>{naam}</span>}
+            <ul className="m-0 flex list-none flex-col p-0">
+              {lijst.map((v) => {
+                const tv = vacatureInTaal(v, taal);
+                return (
+                  <li key={v.id} className="border-b last:border-b-0" style={{ borderColor: LINE }}>
+                    <Link href={p.vacature(v.slug)} className="group flex min-h-11 items-center justify-between gap-3 py-2.5 text-[15.5px] font-semibold" style={{ color: NAVY }}>
+                      <span className="underline-offset-4 group-hover:underline" lang={tv.taal !== taal ? tv.taal : undefined}>{tv.title}</span>
+                      <span className="shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: MUTE }}><Pijl /></span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Vacaturepagina (/vacatures/[slug], /en/jobs/[slug]) ---------- */
 
 /**
- * De vacaturepagina. `vervuld`: de vacature is gesloten, maar de pagina blijft
- * staan (lib/content.ts). Dan geen sollicitatieformulier en geen plek in de
- * reeks vorige/volgende, wel de tekst, een open sollicitatie en de
- * vergelijkbare vacatures; de JobPosting laat de route zelf weg.
+ * De vacaturepagina. `vervuld`: de vacature is gesloten en de pagina is een
+ * functiepagina (lib/talentpool.ts, HALO-herstelplan v2): hetzelfde adres en
+ * dezelfde tekst over het werk, met salaris en uren, de melding dat de plek
+ * bezet is en in plaats van het sollicitatieformulier een inschrijving voor
+ * de volgende plek. Geen plek in de reeks vorige/volgende; de JobPosting laat
+ * de route zelf weg.
  */
 export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v: Vacancy; andere: Vacancy[]; taal?: Taal; vervuld?: boolean }) {
   const t = woordenboek(taal);
@@ -438,7 +492,7 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
             )}
             {vervuld && (
               <p className="m-0 inline-flex items-center gap-2.5 self-start rounded-full bg-white px-4 py-2 text-[14px] font-bold" style={{ color: NAVY }}>
-                <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: PINK }} />{d.vervuldLabel}
+                <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: PINK }} />{d.bezetLabel}
               </p>
             )}
             <div className="flex flex-col gap-3">
@@ -456,8 +510,8 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
             <div className="flex flex-wrap items-center gap-5 pt-1">
               {vervuld ? (
                 <>
-                  <Knop href={p.open}>{d.openSollicitatie}</Knop>
-                  <Link href={p.vacatures} className="inline-flex items-center gap-2 text-[15px] font-bold" style={{ color: NAVY }}>{d.bekijkAlleVacatures} <Pijl /></Link>
+                  <Knop href="#solliciteren">{d.gegevensAchterlaten}</Knop>
+                  <span className="text-[15px]" style={{ color: MUTE }}>{d.talentpoolHint}</span>
                 </>
               ) : (
                 <>
@@ -537,9 +591,9 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
                       </div>
                     ))}
                   </dl>
-                  {vervuld ? <Knop href={p.open}>{d.openSollicitatie}</Knop> : <Knop href="#solliciteren">{d.solliciteerDirect}</Knop>}
+                  <Knop href="#solliciteren">{vervuld ? d.gegevensAchterlaten : d.solliciteerDirect}</Knop>
                   <div className="flex flex-col gap-3 border-t pt-5" style={{ borderColor: LINE }}>
-                    <span className="text-[14px] font-bold" style={{ color: NAVY }}>{ob.contactKop}</span>
+                    <span className="text-[14px] font-bold" style={{ color: NAVY }}>{vervuld ? ob.contactKopFunctie : ob.contactKop}</span>
                     <ContactRegel taal={taal} />
                   </div>
                 </div>
@@ -570,7 +624,7 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
                   </div>
                 ))}
               </dl>
-              {vervuld ? <Knop href={p.open}>{d.openSollicitatie}</Knop> : <Knop href="#solliciteren">{d.solliciteerDirect}</Knop>}
+              <Knop href="#solliciteren">{vervuld ? d.gegevensAchterlaten : d.solliciteerDirect}</Knop>
               <Eigenaar taal={taal} />
             </div>
           </aside>
@@ -580,8 +634,8 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
         </>
       )}
 
-      {/* 3. Solliciteren, met hoe het daarna gaat; vervuld: een open sollicitatie in plaats van het formulier */}
-      {vervuld ? <VervuldBlok titel={tekst.title} taal={taal} /> : (
+      {/* 3. Solliciteren, met hoe het daarna gaat; bezet: inschrijven voor de volgende plek */}
+      {vervuld ? <TalentpoolBlok v={v} titel={tekst.title} taal={taal} /> : (
       <section id="solliciteren" aria-label={w.solliciterenEyebrow} className="scroll-mt-28" style={{ background: SOFT }}>
         <div className={`${BREED} grid gap-10 py-12 md:py-[88px] lg:grid-cols-12 lg:items-start lg:gap-6`}>
           <div className="flex flex-col gap-7 lg:col-span-5">
@@ -617,10 +671,10 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
 
       {/* 4. Vergelijkbare vacatures */}
       {vergelijkbaar.length > 0 && (
-        <section aria-label={d.vergelijkbaarKop} className="bg-white">
+        <section aria-label={vervuld ? d.nuOpenKop : d.vergelijkbaarKop} className="bg-white">
           <div className={`${BREED} flex flex-col gap-8 py-12 md:py-[88px]`}>
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h2 className={`${kop} m-0 text-[28px] tracking-[-0.6px] md:text-[32px]`}>{d.vergelijkbaarKop}</h2>
+              <h2 className={`${kop} m-0 text-[28px] tracking-[-0.6px] md:text-[32px]`}>{vervuld ? d.nuOpenKop : d.vergelijkbaarKop}</h2>
               <Link href={`${p.basis}#vacatures`} className="inline-flex items-center gap-2 text-[15px] font-bold" style={{ color: NAVY }}>{d.bekijkAlleVacatures} <Pijl /></Link>
             </div>
             <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
@@ -629,35 +683,62 @@ export function VacatureDetail({ v, andere, taal = "nl", vervuld = false }: { v:
           </div>
         </section>
       )}
-      {!vervuld && <SolliciteerBalk titel={tekst.title} salaris={k.bedrag ? `${k.bedrag} ${k.eenheid}` : undefined} knop={d.solliciteerKort} />}
+      <SolliciteerBalk titel={tekst.title} salaris={k.bedrag ? `${k.bedrag} ${k.eenheid}` : undefined} knop={vervuld ? d.gegevensAchterlaten : d.solliciteerKort} />
     </div>
   );
 }
 
 /**
- * Het blok onder een vervulde vacature, op de plek van het formulier: we
- * zoeken deze functie vaker, dus een open sollicitatie in plaats van een 404
- * (HALO-herstelplan, november 2026).
+ * Het blok onder een bezette functie, op de plek van het sollicitatieformulier:
+ * inschrijven voor de volgende plek (lib/talentpool.ts). Het formulier is het
+ * gewone sollicitatieformulier met de functie vast en `talentpool` aan: dan
+ * vraagt het toestemming om een jaar te bewaren, en zonder die toestemming gaat
+ * het niet weg. Een open sollicitatie blijft er altijd naast staan.
  */
-function VervuldBlok({ titel, taal }: { titel: string; taal: Taal }) {
+function TalentpoolBlok({ v, titel, taal }: { v: Vacancy; titel: string; taal: Taal }) {
   const t = woordenboek(taal);
   const d = t.vacatures.detail;
   const ob = t.vacatures.opbouw;
+  const s = t.formulier.sollicitatie;
   const p = paden(taal);
   return (
-    <section id="solliciteren" aria-label={d.vervuldKop} className="scroll-mt-28" style={{ background: SOFT }}>
-      <div className={`${BREED} flex flex-col gap-7 py-12 md:py-[88px]`}>
-        <div className="flex flex-col gap-3">
-          <h2 className={`${kop} m-0 text-[30px] leading-[1.1] tracking-[-0.8px] md:text-[38px]`}>{d.vervuldKop}</h2>
-          <p className="m-0 max-w-[640px] text-[17px] leading-[1.7]" style={{ color: BODY }}>{vul(d.vervuldTekst, { titel })}</p>
+    <section id="solliciteren" aria-label={d.talentpoolKop} className="scroll-mt-28" style={{ background: SOFT }}>
+      {/* Op de telefoon het formulier direct na de uitleg (de knop bovenaan springt hierheen), de
+          stappen en contact eronder; vanaf lg staat het formulier rechts naast beide. */}
+      <div className={`${BREED} grid gap-10 py-12 md:py-[88px] lg:grid-cols-12 lg:items-start lg:gap-x-6 lg:gap-y-7`}>
+        <div className="flex flex-col gap-3 lg:col-span-5 lg:row-start-1">
+          <Eyebrow>{d.talentpoolEyebrow}</Eyebrow>
+          <h2 className={`${kop} m-0 text-[30px] leading-[1.1] tracking-[-0.8px] md:text-[38px]`}>{d.talentpoolKop}</h2>
+          <p className="m-0 text-[17px] leading-[1.7]" style={{ color: BODY }}>{vul(d.talentpoolTekst, { titel: functieInZin(titel) })}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-5">
-          <Knop href={p.open}>{d.openSollicitatie}</Knop>
-          <Link href={p.vacatures} className="inline-flex items-center gap-2 text-[15px] font-bold" style={{ color: NAVY }}>{d.bekijkAlleVacatures} <Pijl /></Link>
+        <div className="rounded-[24px] bg-white p-6 md:p-10 lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">
+          <Solliciteren keuzes={[]} vast={{ id: v.id, title: titel }} talentpool kopTekst={s.talentpoolKop} duur={s.duur1} />
         </div>
-        <div className="flex max-w-[640px] flex-col gap-3 border-t pt-6" style={{ borderColor: "#DCDBEA" }}>
-          <span className="text-[14px] font-bold" style={{ color: NAVY }}>{ob.contactKop}</span>
-          <ContactRegel taal={taal} />
+        <div className="flex flex-col gap-7 lg:col-span-5 lg:row-start-2">
+          <div className="flex flex-col gap-4">
+            <span className="text-[15px] font-bold" style={{ color: NAVY }}>{d.talentpoolStappenKop}</span>
+            <ol className="m-0 flex list-none flex-col gap-4 p-0">
+              {d.talentpoolStappen.map((st, i) => (
+                <li key={st.kop} className="flex gap-3.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[13px] font-bold tabular-nums" style={{ color: NAVY }}>{i + 1}</span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-[15.5px] font-bold" style={{ color: NAVY }}>{st.kop}</span>
+                    <span className="text-[14.5px] leading-[1.55]" style={{ color: BODY }}>{st.tekst}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="flex flex-col gap-1.5 border-t pt-6" style={{ borderColor: "#DCDBEA" }}>
+            <span className="text-[14px] font-bold" style={{ color: NAVY }}>{d.lieverOpen}</span>
+            <Link href={p.open} className="inline-flex items-center gap-2 self-start text-[15px] font-bold underline-offset-4 hover:underline" style={{ color: NAVY }}>
+              {d.openSollicitatie} <Pijl />
+            </Link>
+          </div>
+          <div className="flex flex-col gap-3 border-t pt-6" style={{ borderColor: "#DCDBEA" }}>
+            <span className="text-[14px] font-bold" style={{ color: NAVY }}>{ob.contactKopFunctie}</span>
+            <ContactRegel taal={taal} />
+          </div>
         </div>
       </div>
     </section>
@@ -666,13 +747,15 @@ function VervuldBlok({ titel, taal }: { titel: string; taal: Taal }) {
 
 /* ---------- Vakgebied (/vacatures/vakgebied/[slug], /en/jobs/vakgebied/[slug]) ---------- */
 
-export function VakgebiedPagina({ g, vacatures, taal = "nl" }: { g: Vakgebied; vacatures: Vacancy[]; taal?: Taal }) {
+export function VakgebiedPagina({ g, vacatures, bezet = [], taal = "nl" }: { g: Vakgebied; vacatures: Vacancy[]; bezet?: Vacancy[]; taal?: Taal }) {
   const t = woordenboek(taal);
   const w = t.vacatures;
   const d = w.detail;
   const p = paden(taal);
   const x = g[taal];
   const hier = vacatures.filter((v) => vakgebiedVan(v.vakgebied)?.slug === g.slug);
+  // Bezette functies in dit vakgebied: de functiepagina's met hun talentpool (lib/talentpool.ts).
+  const bezetHier = sorteer(bezet.filter((v) => vakgebiedVan(v.vakgebied)?.slug === g.slug), taal);
   const faq = x.faq;
   return (
     <div className={`hv ${outfit.variable} bg-white`} style={{ color: NAVY }}>
@@ -747,6 +830,25 @@ export function VakgebiedPagina({ g, vacatures, taal = "nl" }: { g: Vakgebied; v
               <span className="mt-1 inline-flex items-center gap-2 text-[14.5px] font-bold">{d.altijdWelkom} <Pijl /></span>
             </Link>
           </div>
+          {bezetHier.length > 0 && (
+            <div className="flex flex-col gap-4 pt-2">
+              <h3 className={`${kop} m-0 text-[24px] tracking-[-0.4px] md:text-[28px]`}>{w.bezetVakKop}</h3>
+              <div className="grid gap-4 md:grid-cols-2">
+                {bezetHier.map((a) => {
+                  const at = vacatureInTaal(a, taal);
+                  return (
+                    <Link key={a.id} href={p.vacature(a.slug)} className="hv-btn flex flex-col gap-2 rounded-[24px] p-7" style={{ background: SOFT }}>
+                      <span className={`${kop} text-[22px]`} lang={at.taal !== taal ? at.taal : undefined}>{at.title}</span>
+                      <span className="inline-flex items-center gap-2 text-[14px] font-semibold" style={{ color: MUTE }}>
+                        <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: PINK }} />{d.bezetLabel}
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-2 text-[14.5px] font-bold">{d.gegevensAchterlaten} <Pijl /></span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

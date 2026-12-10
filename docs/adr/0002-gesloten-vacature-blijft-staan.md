@@ -1,6 +1,6 @@
 # ADR 0002: Een gesloten vacature blijft bereikbaar als "vervuld"
 
-**Datum:** 23 november 2026 · **Status:** aangenomen
+**Datum:** 23 november 2026 · **Status:** vervangen door [ADR 0008](0008-bezette-functiepagina-en-talentpool.md) (10 december 2026): geen "vervuld" meer, maar een functiepagina met talentpool
 
 ## Context
 

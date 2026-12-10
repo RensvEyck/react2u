@@ -66,13 +66,29 @@ export async function getPublishedVacancies(): Promise<Vacancy[]> {
 }
 
 /**
+ * De bezette functies: gesloten vacatures, die als functiepagina met een
+ * talentpool blijven staan (lib/talentpool.ts, HALO-herstelplan v2). Voor de
+ * sitemap, Werken bij en de vakgebiedpagina's; niet voor de feeds en niet voor
+ * Google for Jobs. Op titel, zodat de volgorde vast is.
+ */
+export async function getBezetteFuncties(): Promise<Vacancy[]> {
+  const sb = supabasePublic();
+  const data = gelukt(
+    await sb.from("vacancies").select("*").eq("status", "closed").order("title"),
+    "bezette functies",
+  );
+  return (data as Vacancy[]) || [];
+}
+
+/**
  * Eén vacature voor haar eigen pagina: gepubliceerd óf gesloten. Een gesloten
- * vacature blijft bereikbaar als "vervuld" (zonder JobPosting, met een open
- * sollicitatie) in plaats van een 404: toen in november 2026 achttien
+ * vacature blijft bereikbaar (zonder JobPosting) in plaats van een 404: toen in november 2026 achttien
  * vacatures dichtgingen, haalde Google ze binnen een dag weg en zakte het
- * verkeer van ±25 naar 4 klikken per dag (HALO-herstelplan). De overzichten,
- * feeds en sitemap gebruiken getPublishedVacancies en tonen alleen open
- * vacatures. Een concept blijft een 404 (voorbeeldmodus: lib/voorbeeld.ts).
+ * verkeer van ±25 naar 4 klikken per dag (HALO-herstelplan). Sinds december
+ * 2026 is zo'n pagina een functiepagina met een talentpool, die ook in de
+ * sitemap en op Werken bij staat (getBezetteFuncties); feeds en Google for
+ * Jobs blijven alleen voor open vacatures. Een concept blijft een 404
+ * (voorbeeldmodus: lib/voorbeeld.ts).
  */
 export async function getVacancy(slug: string): Promise<Vacancy | null> {
   const sb = supabasePublic();

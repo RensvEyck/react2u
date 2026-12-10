@@ -7,7 +7,7 @@ import { openGraphVoor } from "@/lib/og";
 import { hreflangVoor } from "@/lib/taal";
 import { vacatureInTaal } from "@/lib/vacatures";
 import { VacatureDetail } from "@/components/blocks/WerkenBij";
-import { woordenboek } from "@/lib/woordenboek";
+import { functieOmschrijving, functieTitel, isBezet } from "@/lib/talentpool";
 
 export const revalidate = 86400;
 export const dynamicParams = true;
@@ -34,14 +34,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const v = await getZichtbareVacature(slug);
   if (!v) return {};
   // Een concept zie je alleen in de voorbeeldmodus; nooit indexeren. Een
-  // gesloten vacature blijft vindbaar als "vervuld" (lib/content.ts).
+  // gesloten vacature blijft vindbaar als functiepagina (lib/talentpool.ts).
   const concept = v.status === "draft" ? { robots: { index: false, follow: false } } : {};
   const tekst = vacatureInTaal(v, "en");
-  const vervuld = v.status === "closed";
+  const bezet = isBezet(v);
   return {
     ...concept,
-    title: { absolute: paginaTitel(`${tekst.title} • ${vervuld ? woordenboek("en").vacatures.detail.vervuldTitel : "Vacancy"}`) },
-    ...metOmschrijving(tekst.taal === "en" ? omschrijving(null, tekst.intro) : omschrijving(v.seo_description, v.intro)),
+    title: { absolute: bezet ? functieTitel(tekst.title, "en") : paginaTitel(`${tekst.title} • Vacancy`) },
+    ...metOmschrijving(bezet ? functieOmschrijving(tekst.title, "en")
+      : tekst.taal === "en" ? omschrijving(null, tekst.intro) : omschrijving(v.seo_description, v.intro)),
     alternates: { canonical: `/en/jobs/${slug}`, languages: hreflangVoor(`/vacatures/${slug}`) ?? undefined },
     openGraph: await openGraphVoor({ pad: `/en/jobs/${slug}`, taal: "en" }),
   };
@@ -52,5 +53,5 @@ export default async function JobPage({ params }: { params: Promise<{ slug: stri
   const v = await getZichtbareVacature(slug);
   if (!v) notFound();
   const andere = (await getZichtbareVacatures()).filter((x) => x.id !== v.id);
-  return <VacatureDetail v={v} andere={andere} taal="en" vervuld={v.status === "closed"} />;
+  return <VacatureDetail v={v} andere={andere} taal="en" vervuld={isBezet(v)} />;
 }

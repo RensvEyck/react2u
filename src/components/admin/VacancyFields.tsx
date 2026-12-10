@@ -168,12 +168,14 @@ export default function VacancyFields({ v, engels = true }: { v?: Vacancy | null
         <select className="ainput max-w-[320px]" name="status" defaultValue={v?.status || "draft"}>
           <option value="draft">Concept (niet zichtbaar)</option>
           <option value="published">Gepubliceerd (live)</option>
-          <option value="closed">Gesloten (vervuld: de pagina blijft bereikbaar, zonder Google for Jobs)</option>
+          <option value="closed">Bezet (functiepagina met talentpool, zonder Google for Jobs)</option>
         </select>
-        <p className="mt-2 text-[13px] text-black/50">
-          Een gesloten vacature verdwijnt uit het overzicht, de feeds en Google for Jobs, maar haar adres blijft werken: de pagina
-          zegt dat de vacature vervuld is en wijst naar een open sollicitatie. Zo raak je de plek in Google niet kwijt. Moet het adres
-          écht weg, zet dan een doorverwijzing naar het vakgebied onder Doorverwijzingen.
+        <p className="mt-2 max-w-[760px] text-[13px] leading-[1.55] text-black/50">
+          Is de plek bezet, dan blijft de pagina op hetzelfde adres staan als functiepagina: over het werk, met
+          &ldquo;Op dit moment is deze plek bezet&rdquo; en de knop &ldquo;Laat je gegevens achter&rdquo;. Ze staat in de sitemap
+          en onder &ldquo;Nu bezet&rdquo; op /vacatures, maar niet in Google for Jobs of de feeds. Wie zich inschrijft, komt in de
+          talentpool hieronder. Komt er weer plek, zet de vacature dan terug op Gepubliceerd: ze krijgt een nieuwe publicatiedatum
+          en je mailt de talentpool in één keer.
         </p>
       </Section>
     </>

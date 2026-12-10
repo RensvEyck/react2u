@@ -151,6 +151,8 @@ export type Application = {
   lang?: "nl" | "en";
   /** Vaste mails die collega's naar de kandidaat stuurden (migratie 0032). */
   mails?: import("./kandidaatMail").KandidaatMailLog[] | null;
+  /** Ingeschreven via een bezette functiepagina: bericht zodra de plek weer open is (migratie 0067, lib/talentpool.ts). */
+  talentpool?: boolean | null;
   created_at: string;
 };
 

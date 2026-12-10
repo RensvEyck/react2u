@@ -368,7 +368,7 @@ function ApplicationCard({ a, onList }: { a: Application; onList: boolean }) {
               <Retention a={a} />
             </div>
             <p className="mt-1 text-[13px] text-black/45">
-              {a.vacancy_title || "Open sollicitatie"} · {fmt(a.created_at)}
+              {a.talentpool ? `Talentpool: ${a.vacancy_title || "functie"}` : a.vacancy_title || "Open sollicitatie"} · {fmt(a.created_at)}
             </p>
             <div className="mt-2 flex flex-wrap gap-4 text-[13.5px]">
               <a
