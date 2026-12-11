@@ -1,12 +1,16 @@
 import { timingSafeEqual } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
-import { vandaagNL, type Gesprek, type Klant } from "@/lib/klanten";
+import { bedrijfSleutel, vandaagNL, type Gesprek, type Klant } from "@/lib/klanten";
 import { ochtendmail } from "@/lib/ochtendmail";
 import { belPortie, belrij, type LeadKern } from "@/lib/belrij";
 import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
-import { sendOchtendmail, siteBasis } from "@/lib/mail";
+import { salesAdressen, sendOchtendmail, sendSalesmail, siteBasis } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
+import { salesmail, salesVenster, type BerichtKern, type NieuweLead, type SiteBedrijf } from "@/lib/salesmail";
+import { fetchPageViews } from "@/lib/analyticsDb";
+import { summarize, type CompanyProfile } from "@/lib/companies";
+import type { PageView } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +21,16 @@ export const maxDuration = 60;
  * Nederlandse tijd): aan elke collega met het salesrecht wat vandaag moet en
  * te laat is (eerst wat van hem of haar is), wat klanten gisteren deden en wat
  * er volgens de modules opgevolgd moet worden. De inhoud komt uit
- * lib/ochtendmail.ts; zonder iets te melden gaat er geen mail. Vercel Cron
- * stuurt `Authorization: Bearer <CRON_SECRET>` mee; met `?dry=1` alleen de
- * plannen, met `?weekend=1` ook in het weekend.
+ * lib/ochtendmail.ts; zonder iets te melden gaat er geen mail.
+ *
+ * Daarna de salesmail (lib/salesmail.ts) aan het salespostvak
+ * (NOTIFY_SALES_TO, anders sales@react2u.nl): de stand van het bord, de
+ * nieuwe leads en de rest, sinds de vorige werkdag. Die gaat elke werkdag,
+ * ook als er niets nieuws is.
+ *
+ * Vercel Cron stuurt `Authorization: Bearer <CRON_SECRET>` mee; met `?dry=1`
+ * alleen de plannen, met `?weekend=1` ook in het weekend, met `?alleen=sales`
+ * alleen de salesmail.
  *
  * Draait met de service-role-sleutel: er is geen ingelogde collega om namens
  * te werken (zie src/lib/supabase/admin.ts).
@@ -44,14 +55,26 @@ export async function GET(req: NextRequest) {
   const weekdag = new Date(`${vandaag}T12:00:00Z`).getUTCDay();
   if ((weekdag === 0 || weekdag === 6) && req.nextUrl.searchParams.get("weekend") !== "1") return NextResponse.json({ ok: true, reden: "weekend", verstuurd: 0 });
 
+  const alleenSales = req.nextUrl.searchParams.get("alleen") === "sales";
+
   const sb = supabaseAdmin();
   const gisteren = new Date(nu.getTime() - 30 * 3_600_000).toISOString();
-  const [kRes, gRes, aRes, lRes] = await Promise.all([
+  // De salesmail kijkt terug tot de vorige werkdag: op maandag tot vrijdag.
+  const venster = salesVenster(nu);
+  const vanaf = venster.sinds < gisteren ? venster.sinds : gisteren;
+  // Het sitebezoek van twee weken, zoals op het bord: zo telt een bedrijf dat terugkomt als warm.
+  const bezoekSinds = new Date(nu.getTime() - 14 * 86_400_000).toISOString();
+  const [kRes, gRes, aRes, lRes, sRes, mRes, pvRes, prRes] = await Promise.all([
     sb.from("klanten").select("*").limit(2000),
-    sb.from("klant_gesprekken").select("*").eq("soort", "systeem").eq("contact", true).gte("created_at", gisteren).order("created_at", { ascending: false }).limit(500),
+    sb.from("klant_gesprekken").select("*").eq("soort", "systeem").eq("contact", true).gte("created_at", vanaf).order("created_at", { ascending: false }).limit(1000),
     sb.from("admins").select("email, roles(permissions)"),
     // De bellijst (lib/belrij.ts): wie beloofde deze week terug te bellen.
     sb.from("leads").select("id, name, company, status, follow_up_on, last_called_at, source, created_at").limit(3000),
+    // Voor de salesmail: wat er op het bord schoof, wat er via de site binnenkwam en wie er rondkeek.
+    sb.from("klant_gesprekken").select("*").eq("soort", "status").gte("created_at", venster.sinds).order("created_at", { ascending: false }).limit(500),
+    sb.from("contact_messages").select("*").gte("created_at", venster.sinds).order("created_at", { ascending: false }).limit(200),
+    fetchPageViews(sb as unknown as Parameters<typeof fetchPageViews>[0], bezoekSinds, "path, referrer_host, visitor_hash, created_at, company, company_domain, company_source, is_company", { onlyCompanies: true }).catch(() => [] as PageView[]),
+    sb.from("company_profiles").select("key, name, domain, ignored, lead_id"),
   ]);
   if (kRes.error) {
     if (kRes.error.code === "PGRST205" || kRes.error.code === "42P01") return NextResponse.json({ ok: true, reden: "geen klantenbord", verstuurd: 0 });
@@ -60,9 +83,14 @@ export async function GET(req: NextRequest) {
   }
   const klanten = (kRes.data as Klant[] | null) || [];
   // Wat de klant zelf deed: bekeken, gekozen, getekend, ingevuld. Niet wat wij stuurden.
-  const gisterenRijen = ((gRes.data as Gesprek[] | null) || []).filter((g) => g.door === "klant" || /getekend|tekende/.test(g.tekst));
+  const klantDeed = ((gRes.data as Gesprek[] | null) || []).filter((g) => g.door === "klant" || /getekend|tekende/.test(g.tekst));
+  const gisterenRijen = klantDeed.filter((g) => g.created_at >= gisteren);
+  const bedrijvenOpSite = summarize((pvRes as PageView[]).filter((v) => v.is_company), ((prRes.data as CompanyProfile[] | null) || []), [], nu);
   const verkoop = await haalVerkoop(sb as unknown as Parameters<typeof haalVerkoop>[0], nu).catch(() => null);
-  const signalen = verkoop ? verkoopOverzicht(verkoop, [], nu).signalen : [];
+  const overzicht = verkoop
+    ? verkoopOverzicht(verkoop, bedrijvenOpSite.filter((c) => !c.ignored).map((c) => ({ naam: c.name, domein: c.domain, laatst: c.lastSeen, paginas: c.views })), nu)
+    : null;
+  const signalen = overzicht?.signalen || [];
   const basis = siteBasis();
   const bellijst = lRes.error ? null : (() => {
     const o = belPortie(belrij(((lRes.data as unknown as LeadKern[] | null) || []), klanten, vandaag));
@@ -77,7 +105,7 @@ export async function GET(req: NextRequest) {
   const plannen: { aan: string; onderwerp: string; delen: number }[] = [];
   let verstuurd = 0;
   const mislukt: string[] = [];
-  for (const o of ontvangers) {
+  for (const o of alleenSales ? [] : ontvangers) {
     const m = ochtendmail({ klanten, gisteren: gisterenRijen, signalen, vandaag, basis, bellijst }, o.email);
     if (!m) continue;
     plannen.push({ aan: o.email, onderwerp: m.onderwerp, delen: m.delen.length });
@@ -86,5 +114,33 @@ export async function GET(req: NextRequest) {
     if (res.ok) verstuurd++;
     else mislukt.push(`${o.email}: ${res.reden}${res.melding ? ` (${res.melding})` : ""}`);
   }
-  return NextResponse.json({ ok: true, ontvangers: ontvangers.length, plannen, verstuurd, mislukt });
+
+  // De salesmail: één mail aan het salespostvak, elke werkdag.
+  const leadsRijen = lRes.error ? [] : ((lRes.data as unknown as (LeadKern & NieuweLead)[] | null) || []);
+  const opSite: SiteBedrijf[] = bedrijvenOpSite.map((c) => ({
+    key: c.key, name: c.name, lastSeen: c.lastSeen, views: c.views, level: c.score.level, value: c.score.value,
+    signals: c.score.signals, hint: c.score.hint, ignored: c.ignored, sleutel: bedrijfSleutel(c.name),
+  }));
+  const sm = salesmail({
+    klanten,
+    verschoven: (sRes.data as Gesprek[] | null) || [],
+    klantdeed: klantDeed,
+    signalen,
+    cijfers: overzicht?.cijfers || null,
+    berichten: (mRes.data as BerichtKern[] | null) || [],
+    nieuweLeads: leadsRijen.map((l) => ({ id: l.id, source: l.source ?? null, created_at: l.created_at })),
+    bellijst,
+    opSite,
+    vandaag,
+    sinds: venster.sinds,
+    periode: venster.periode,
+    basis,
+    nu,
+  });
+  let sales: { aan: string[]; onderwerp: string; delen: string[]; verstuurd: boolean; reden?: string } = { aan: salesAdressen(), onderwerp: sm.onderwerp, delen: sm.delen.map((d) => d.kop), verstuurd: false };
+  if (!dry) {
+    const res = await sendSalesmail({ ...sm, contact, certificaten });
+    sales = res.ok ? { ...sales, verstuurd: true } : { ...sales, reden: `${res.reden}${res.melding ? ` (${res.melding})` : ""}` };
+  }
+  return NextResponse.json({ ok: true, ontvangers: ontvangers.length, plannen, verstuurd, mislukt, sales });
 }

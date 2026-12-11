@@ -2855,6 +2855,30 @@ met de laatste stand en soms een contactpersoon.
     samen: "Vandaag 3 acties, 2 te laat, Korenaar bekeek de offerte". Niets te
     melden is geen mail; `?dry=1` toont de plannen, `?weekend=1` ook in het
     weekend. Service-role, zoals de andere crons.
+  - **Salesmail** (dezelfde cron, inhoud in
+    [`lib/salesmail.ts`](src/lib/salesmail.ts), opmaak `salesmailHtml` in
+    `lib/mail.ts`; Rens, 11 dec 2026: "zorg voor mailing in de ochtend van de
+    stand van zaken en leads naar sales@react2u.nl"): na de ochtendmails één
+    mail aan het salespostvak (`NOTIFY_SALES_TO`, komma's mogen, anders
+    sales@react2u.nl). Het venster is *sinds de vorige werkdag*: 24 uur, op
+    maandag 72 uur (`salesVenster`). Bovenaan vier getallen (nieuwe leads,
+    offertes open met waarde, getekend in 30 dagen, acties vandaag en te
+    laat) en het bord per kolom in werkgevers (`werkgeverTelling`: een
+    concern telt één keer) met plus en min uit de statusregels van het
+    venster. Daarna *Nieuwe leads* (berichten in het Postvak IN, gelezen aan
+    het onderwerp dat de formulieren zetten: offerteaanvraag, terugbelverzoek,
+    contact, checklist, partneraanmelding; een bedrijfsarts die wil
+    kennismaken telt niet; plus nieuwe kaarten in lead, gesprek of offerte en
+    het aantal nieuwe adressen op de bellijst per bron), *Verschoven op het
+    bord* (ook een kaart die een module meteen als akkoord, inrichten of klant
+    aanmaakte: "Nieuw → Klant"),
+    *Wat klanten deden*, *Op de site gezien* (herkende bedrijven, warm of
+    lauw, nog geen akkoord/inrichten/klant, geen sollicitant of werknemer van
+    een klant), *Opvolgen volgens de modules*, *Te laat en vandaag* (het hele
+    team) en *Bellijst*. Hooguit acht regels per deel, de rest achter een
+    link. Anders dan de ochtendmail gaat hij elke werkdag, ook zonder nieuws.
+    `?alleen=sales` stuurt alleen deze; de uitkomst staat onder `sales` in het
+    antwoord van de cron.
 - **Reseller of partner op de kaart** (migratie
   [0052](supabase/migrations/0052_klantenbord_reseller.sql), Rens, 20 nov 2026:
   "zorg dat de klanten ook gelinked kunnen worden aan een reseller in het
@@ -2933,8 +2957,9 @@ met de laatste stand en soms een contactpersoon.
   het sitebezoek op de kaart, `klantenbord_inlezen()` zonder dubbelen,
   `bedrijf_sleutel` tegenover `bedrijfSleutel`, de werkrij met het
   toetsenbord, het telefoontje dat zichzelf vastlegt, mailen vanuit de kaart
-  via de nep-Resend en de ochtendmail via de cron), `lib/werkrij.test.ts`,
-  `lib/klantMail.test.ts`, `lib/belAfloop.test.ts` en `lib/ochtendmail.test.ts`.
+  via de nep-Resend, en de ochtend- en salesmail via de cron), `lib/werkrij.test.ts`,
+  `lib/klantMail.test.ts`, `lib/belAfloop.test.ts`, `lib/ochtendmail.test.ts` en
+  `lib/salesmail.test.ts`.
 
 ## Klantenlijst en stamkaart
 

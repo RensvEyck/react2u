@@ -254,30 +254,96 @@ export async function sendBrief(b: {
   return verstuur([b.to], b.subject, html, b.replyTo);
 }
 
-/**
- * De ochtendmail van het klantenbord (api/cron/klantenbord, inhoud uit
- * lib/ochtendmail.ts): per deel een kop en regels met een link naar de kaart.
- */
-export async function sendOchtendmail(m: { to: string; onderwerp: string; aanhef: string; delen: { kop: string; regels: { bedrijf: string; tekst: string; sub: string | null; href: string }[] }[]; link: string; contact?: ContactInfo; certificaten: Certificate[] }): Promise<Verzonden> {
-  const regel = (r: { bedrijf: string; tekst: string; sub: string | null; href: string }) =>
+type MailRegel = { bedrijf: string; tekst: string; sub: string | null; href: string };
+type MailDeel = { kop: string; regels: MailRegel[]; meer?: { tekst: string; href: string } };
+
+/** De delen van de ochtend- en salesmail: per deel een kop, regels met een link, en eventueel "en nog …". */
+function delenHtml(delen: MailDeel[]): string {
+  const regel = (r: MailRegel) =>
     `<tr><td style="padding:9px 0;border-top:1px solid ${KLEUR.lijn}">
       <a href="${esc(r.href)}" style="font-family:${FONT_KOP};font-size:15px;line-height:1.4;font-weight:700;color:${KLEUR.inkt};text-decoration:none">${esc(r.bedrijf)}</a>
       <div style="font-family:${FONT};font-size:14.5px;line-height:1.5;color:${KLEUR.tekst}">${esc(r.tekst)}</div>
       ${r.sub ? `<div style="font-family:${FONT};font-size:13px;line-height:1.5;color:${KLEUR.grijs}">${esc(r.sub)}</div>` : ""}
     </td></tr>`;
-  const delen = m.delen
+  const meer = (m: MailDeel["meer"]) =>
+    m ? `<tr><td style="padding:9px 0 0;border-top:1px solid ${KLEUR.lijn}"><a href="${esc(m.href)}" style="font-family:${FONT};font-size:13.5px;font-weight:600;color:${KLEUR.roze};text-decoration:none">${esc(m.tekst)} &rarr;</a></td></tr>` : "";
+  return delen
     .map(
       (d) => `${eyebrow(d.kop, KLEUR.indigo)}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 22px">${d.regels.map(regel).join("")}</table>`
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 22px">${d.regels.map(regel).join("")}${meer(d.meer)}</table>`
     )
     .join("");
+}
+
+/**
+ * De ochtendmail van het klantenbord (api/cron/klantenbord, inhoud uit
+ * lib/ochtendmail.ts): per deel een kop en regels met een link naar de kaart.
+ */
+export async function sendOchtendmail(m: { to: string; onderwerp: string; aanhef: string; delen: MailDeel[]; link: string; contact?: ContactInfo; certificaten: Certificate[] }): Promise<Verzonden> {
   const kaart = vak(`${p(esc(m.aanhef), `color:${KLEUR.inkt}`)}
 ${p(esc("Dit staat vandaag op het klantenbord. Klik op een bedrijf om naar de kaart te gaan."))}
 <div style="height:18px"></div>
-${delen}
+${delenHtml(m.delen)}
 ${knop("Open de werkrij van vandaag", m.link)}`);
   const html = omhulsel({ basis: siteBasis(), titel: m.onderwerp, preheader: m.onderwerp, kaart, contact: m.contact, certificaten: m.certificaten });
   return verstuur([m.to], m.onderwerp, html);
+}
+
+/** Waar de salesmail heen gaat: NOTIFY_SALES_TO (komma's mogen), anders sales@react2u.nl. */
+export function salesAdressen(): string[] {
+  const a = adressen(process.env.NOTIFY_SALES_TO);
+  return a.length ? a : ["sales@react2u.nl"];
+}
+
+type SalesmailHtml = {
+  onderwerp: string; preheader: string; intro: string;
+  kpis: { label: string; waarde: string; sub: string | null; nadruk?: boolean }[];
+  trechter: { label: string; aantal: number; verschil: number; kleur: string; achter: string }[];
+  bordTekst: string;
+  delen: MailDeel[];
+};
+
+/**
+ * De salesmail als html (inhoud uit lib/salesmail.ts): vier getallen, het
+ * bord per kolom met wat er bij kwam of af ging, en dan de delen zoals in de
+ * ochtendmail. Los van het versturen, zodat de cron en de previews hetzelfde
+ * renderen.
+ */
+export function salesmailHtml(m: SalesmailHtml & { basis: string; contact?: ContactInfo; certificaten: Certificate[] }): string {
+  // Elke tegel is zelf de cel: zo zijn ze in één rij even hoog. De witte rand is de ruimte ertussen,
+  // ook op een telefoon, waar `.tegel` ze twee aan twee zet en `.tegel3` het bord drie aan drie (omhulsel).
+  const tegel = (k: SalesmailHtml["kpis"][number]) => `<td class="tegel" width="25%" valign="top" style="background:${k.nadruk ? "#fdeef4" : KLEUR.zand};border:5px solid #ffffff;border-radius:20px;padding:13px 13px 12px">
+    <div style="font-family:${FONT};font-size:11.5px;line-height:1.3;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:${k.nadruk ? KLEUR.roze : KLEUR.grijs}">${esc(k.label)}</div>
+    <div style="font-family:${FONT_KOP};font-size:30px;line-height:1.15;font-weight:800;color:${k.nadruk ? KLEUR.roze : KLEUR.indigo};padding-top:4px">${esc(k.waarde)}</div>
+    <div style="font-family:${FONT};font-size:12.5px;line-height:1.4;color:${KLEUR.tekst}">${k.sub ? esc(k.sub) : "&nbsp;"}</div>
+</td>`;
+  const stap = (s: SalesmailHtml["trechter"][number]) => {
+    const delta = s.verschil ? `<div style="font-family:${FONT};font-size:12px;line-height:1.3;font-weight:700;color:${s.verschil > 0 ? "#0a7a4b" : KLEUR.grijs}">${s.verschil > 0 ? "+" : "&minus;"}${Math.abs(s.verschil)}</div>` : `<div style="font-size:12px;line-height:1.3">&nbsp;</div>`;
+    return `<td class="tegel3" width="16%" align="center" valign="top" style="background:${s.achter};border:4px solid #ffffff;border-radius:18px;padding:10px 4px 8px">
+    <div style="font-family:${FONT_KOP};font-size:24px;line-height:1.1;font-weight:800;color:${s.kleur}">${s.aantal}</div>
+    <div style="font-family:${FONT};font-size:12px;line-height:1.3;font-weight:600;color:${s.kleur};white-space:nowrap">${esc(s.label)}</div>
+    ${delta}
+</td>`;
+  };
+  const kaart = vak(`${p(esc("Goedemorgen,"), `color:${KLEUR.inkt}`)}
+${p(esc(m.intro))}
+<div style="height:10px"></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;border-collapse:separate"><tr>${m.kpis.map(tegel).join("")}</tr></table>
+${eyebrow("Het bord", KLEUR.indigo)}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px;border-collapse:separate"><tr>${m.trechter.map(stap).join("")}</tr></table>
+<p style="margin:0 0 26px;font-family:${FONT};font-size:13px;line-height:1.5;color:${KLEUR.grijs}">${esc(m.bordTekst)}. Een concern telt één keer${m.trechter.some((s) => s.verschil) ? "; plus en min is wat er sinds de vorige mail bij kwam of af ging" : ""}.</p>
+${delenHtml(m.delen)}
+${knop("Open het klantenbord", `${m.basis}/admin/klantenbord`)}
+<p style="margin:14px 0 0;text-align:center;font-family:${FONT};font-size:13px;line-height:1.5;color:${KLEUR.grijs}"><a href="${esc(`${m.basis}/admin/klantenbord/vandaag`)}" style="color:${KLEUR.indigo};font-weight:600;text-decoration:none">Werkrij van vandaag</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${esc(`${m.basis}/admin/postvak-in`)}" style="color:${KLEUR.indigo};font-weight:600;text-decoration:none">Postvak IN</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="${esc(`${m.basis}/admin/verkoop`)}" style="color:${KLEUR.indigo};font-weight:600;text-decoration:none">Verkoop</a></p>`);
+  return omhulsel({
+    basis: m.basis, titel: m.onderwerp, preheader: m.preheader, kaart, contact: m.contact, certificaten: m.certificaten,
+    voetnoot: "Elke werkdag om zeven uur uit het klantenbord, voor het salespostvak. Op maandag met alles sinds vrijdagochtend.",
+  });
+}
+
+/** De salesmail versturen naar het salespostvak (`salesAdressen()`). */
+export async function sendSalesmail(m: SalesmailHtml & { contact?: ContactInfo; certificaten: Certificate[] }): Promise<Verzonden> {
+  return verstuur(salesAdressen(), m.onderwerp, salesmailHtml({ ...m, basis: siteBasis() }));
 }
 
 /**

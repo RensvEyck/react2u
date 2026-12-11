@@ -236,6 +236,8 @@ export function omhulsel(o: {
     .binnen { padding: 22px 20px 22px !important; }
     .label { font-size: 46px !important; }
     .kol { display: inline-block !important; width: 50% !important; padding: 0 0 16px !important; box-sizing: border-box; vertical-align: top; }
+    .tegel { display: inline-block !important; width: 50% !important; box-sizing: border-box; vertical-align: top; }
+    .tegel3 { display: inline-block !important; width: 33.333% !important; box-sizing: border-box; vertical-align: top; }
     .knop { display: block !important; text-align: center !important; font-size: 15px !important; padding: 15px 14px !important; }
     .kop-groot { font-size: 30px !important; }
     .verberg-mobiel { display: none !important; }
