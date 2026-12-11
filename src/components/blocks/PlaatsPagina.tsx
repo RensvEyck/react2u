@@ -66,6 +66,35 @@ function Kop({ crumbs, titel, intro, kaart }: { crumbs: { label: string; href?: 
   );
 }
 
+// HALO-herstelplan v2, stap 2: de 354 werkgebiedpagina's linken naar de gidsen,
+// met het zoekwoord van de gids als linktekst. Zo krijgen de gidsen interne
+// links van pagina's die al bezoekers trekken.
+const GIDSLINKS = [
+  { href: "/arbodienst", tekst: "Wat doet een arbodienst?" },
+  { href: "/zieke-werknemer", tekst: "Zieke werknemer: wat moet je doen?" },
+  { href: "/wet-verbetering-poortwachter", tekst: "Wet verbetering poortwachter" },
+  { href: "/bedrijfsarts", tekst: "Wat doet een bedrijfsarts?" },
+];
+
+function Gidslinks() {
+  return (
+    <section aria-label="Gidsen" className="bg-white">
+      <div className={`${BREED} flex flex-col gap-6 pb-14 md:pb-24`}>
+        <Eyebrow>Goed om te weten</Eyebrow>
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
+          {GIDSLINKS.map((g) => (
+            <li key={g.href}>
+              <Link href={g.href} className="inline-flex items-center gap-2 text-[16px] font-bold underline underline-offset-[5px]" style={{ color: NAVY, textDecorationColor: "rgba(50,46,131,0.35)" }}>
+                {g.tekst}<Pijl size={14} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function Specialismen() {
   return (
     <section aria-label="Specialismen" style={{ background: SOFT }}>
@@ -214,6 +243,8 @@ export function PlaatsPagina({ plaats }: { plaats: Plaats }) {
         </div>
       </section>
       {t?.sectoren?.length ? <Sectoren plaats={plaats} t={t} /> : <Specialismen />}
+      {/* Alleen op een gemeente met eigen tekst (geïndexeerd); de dunne pagina's op noindex krijgen niets extra (doorway-risico). */}
+      {t ? <Gidslinks /> : null}
       <Gemeentelinks titel={eigenBuren.length ? `Gemeenten rond ${plaats.naam}` : `Meer gemeenten in ${plaats.provincie.naam}`} gemeenten={burenLijst} provincie={plaats.provincie} />
       <ContactStrook titel={t ? `Werkgever in ${plaats.naam}?` : "Benieuwd wat we voor je kunnen doen?"} tekst="Plan een kennismaking of bel ons direct. We denken graag met je mee." />
     </div>
@@ -238,6 +269,7 @@ export function ProvinciePagina({ provincie, regio }: { provincie: Provincie; re
           <GemeentenBlok provincie={provincie} regio={regio} />
         </div>
       </section>
+      <Gidslinks />
       <ContactStrook titel={`Werkgever in ${provincie.naam}?`} tekst="Plan een kennismaking of bel ons direct. We denken graag met je mee." />
     </div>
   );

@@ -244,6 +244,11 @@ export const GIDS_VAN_ARTIKEL: { artikel: string; gids: string }[] = [
   // "Wat is een loonsanctie en wanneer krijg je die?" is opgegaan in de gids; de
   // artikelen over voorkomen en bekorten blijven als verdieping eronder hangen.
   { artikel: "loonsanctie-uwv", gids: "loonsanctie" },
+  // HALO-herstelplan v2, stap 2 (10 december 2026): het artikel en de gids
+  // streden om "zieke werknemer" en "zieke medewerker" (blog plek 30–38, gids
+  // 37–62). Kosten, contact houden, vervanging en de vakantievraag staan nu in
+  // de gids onder "Als je medewerker langdurig ziek is" (migratie 0068).
+  { artikel: "medewerker-langdurig-ziek", gids: "zieke-werknemer" },
 ];
 
 /** De gidsen bij een onderwerp van de kennisbank, in de volgorde van GIDSEN. */
