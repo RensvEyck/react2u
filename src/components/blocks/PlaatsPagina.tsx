@@ -76,10 +76,13 @@ const GIDSLINKS = [
   { href: "/bedrijfsarts", tekst: "Wat doet een bedrijfsarts?" },
 ];
 
-function Gidslinks() {
+// Twee witte secties delen één witruimte. Na een gekleurde sectie (plaatspagina) komt de
+// ruimte erboven en zorgt de witte sectie erna voor de rest; na een witte sectie
+// (provinciepagina) komt de ruimte eronder, vóór de contactstrook.
+function Gidslinks({ naKleur = false }: { naKleur?: boolean }) {
   return (
     <section aria-label="Gidsen" className="bg-white">
-      <div className={`${BREED} flex flex-col gap-6 pb-14 md:pb-24`}>
+      <div className={`${BREED} flex flex-col gap-6 ${naKleur ? "pt-14 md:pt-24" : "pb-14 md:pb-24"}`}>
         <Eyebrow>Goed om te weten</Eyebrow>
         <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
           {GIDSLINKS.map((g) => (
@@ -244,7 +247,7 @@ export function PlaatsPagina({ plaats }: { plaats: Plaats }) {
       </section>
       {t?.sectoren?.length ? <Sectoren plaats={plaats} t={t} /> : <Specialismen />}
       {/* Alleen op een gemeente met eigen tekst (geïndexeerd); de dunne pagina's op noindex krijgen niets extra (doorway-risico). */}
-      {t ? <Gidslinks /> : null}
+      {t ? <Gidslinks naKleur /> : null}
       <Gemeentelinks titel={eigenBuren.length ? `Gemeenten rond ${plaats.naam}` : `Meer gemeenten in ${plaats.provincie.naam}`} gemeenten={burenLijst} provincie={plaats.provincie} />
       <ContactStrook titel={t ? `Werkgever in ${plaats.naam}?` : "Benieuwd wat we voor je kunnen doen?"} tekst="Plan een kennismaking of bel ons direct. We denken graag met je mee." />
     </div>
