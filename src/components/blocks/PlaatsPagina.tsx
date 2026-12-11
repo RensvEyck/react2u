@@ -8,6 +8,11 @@ import {
 } from "@/lib/gemeenten";
 import { inkt } from "@/lib/kleur";
 import { LABEL_INFO, REISTIJD_TEKST, SOORT_TEKST, plaatsTekst, type PlaatsTekst } from "@/lib/plaatsteksten";
+import { DIENST_KLEUR, gidsVoor } from "@/lib/gidsen";
+import arbodienstGids from "@/content/arbodienst.json";
+import ziekeWerknemerGids from "@/content/zieke-werknemer.json";
+import poortwachterGids from "@/content/wet-verbetering-poortwachter.json";
+import bedrijfsartsGids from "@/content/bedrijfsarts.json";
 
 /*
  * De werkgebiedpagina's (canvas: "Arbodienst in [plaats]"):
@@ -68,31 +73,102 @@ function Kop({ crumbs, titel, intro, kaart }: { crumbs: { label: string; href?: 
 
 // HALO-herstelplan v2, stap 2: de 354 werkgebiedpagina's linken naar de gidsen,
 // met het zoekwoord van de gids als linktekst. Zo krijgen de gidsen interne
-// links van pagina's die al bezoekers trekken.
+// links van pagina's die al bezoekers trekken. De leestijd komt uit de gids in
+// src/content/<slug>.json, dezelfde tekst als in de database (zie lib/gidsen.ts).
 const GIDSLINKS = [
-  { href: "/arbodienst", tekst: "Wat doet een arbodienst?" },
-  { href: "/zieke-werknemer", tekst: "Zieke werknemer: wat moet je doen?" },
-  { href: "/wet-verbetering-poortwachter", tekst: "Wet verbetering poortwachter" },
-  { href: "/bedrijfsarts", tekst: "Wat doet een bedrijfsarts?" },
+  { href: "/arbodienst", tekst: "Wat doet een arbodienst?", json: arbodienstGids },
+  { href: "/zieke-werknemer", tekst: "Zieke werknemer: wat moet je doen?", json: ziekeWerknemerGids },
+  { href: "/wet-verbetering-poortwachter", tekst: "Wet verbetering poortwachter", json: poortwachterGids },
+  { href: "/bedrijfsarts", tekst: "Wat doet een bedrijfsarts?", json: bedrijfsartsGids },
 ];
+
+/** Leestijd in minuten (220 woorden per minuut), geteld over de blokken van de gids. */
+function leestijd(j: { blocks?: unknown }): number {
+  let n = 0;
+  const tel = (x: unknown): void => {
+    if (typeof x === "string") n += x.split(/\s+/).filter(Boolean).length;
+    else if (Array.isArray(x)) x.forEach(tel);
+    else if (x && typeof x === "object") Object.values(x).forEach(tel);
+  };
+  tel(j.blocks);
+  return Math.max(1, Math.round(n / 220));
+}
+
+const TERMIJNEN = [6, 8, 42, 52, 104];
+
+/**
+ * De Poortwachter-planner als tegel, voor de werkgever die nú een zieke werknemer heeft.
+ * De link zelf is niet `relative`: zijn ::after vult dan de hele tegel, zodat die overal klikbaar is.
+ */
+function PlannerTegel() {
+  return (
+    <div className="group relative flex flex-col gap-4 overflow-hidden rounded-[24px] p-6 md:p-7 has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-[rgba(200,48,106,0.5)]" style={{ background: LAV }}>
+      <span aria-hidden className="absolute right-[-70px] top-[-70px] h-[180px] w-[180px] rounded-full" style={{ background: NAVY, opacity: 0.06 }} />
+      <span className="relative text-[12.5px] font-bold uppercase tracking-[1.4px]" style={{ color: MUTE }}>Hulpmiddel</span>
+      <span className={`${kop} relative text-[22px] leading-[1.2] tracking-[-0.3px] md:text-[24px]`} style={{ color: NAVY }}>Heb je nu een zieke werknemer?</span>
+      <span className="relative text-[15.5px] leading-[1.6]" style={{ color: BODY }}>Vul de eerste ziektedag in en zie elke uiterste datum tot week 104, klaar voor je agenda.</span>
+      <span aria-hidden className="relative block pt-1">
+        <span className="absolute left-4 right-5 top-[6px] h-px" style={{ background: "rgba(50,46,131,0.22)" }} />
+        <span className="relative flex justify-between">
+          {TERMIJNEN.map((w, i) => (
+            <span key={w} className="flex flex-col items-center gap-1.5">
+              <span className="h-[13px] w-[13px] rounded-full border-2" style={{ borderColor: NAVY, background: i === 0 ? NAVY : "#fff" }} />
+              <span className="text-[12px] font-bold tabular-nums" style={{ color: NAVY }}>wk {w}</span>
+            </span>
+          ))}
+        </span>
+      </span>
+      <Link href="/kennis/poortwachter-planner" className="mt-1 inline-flex items-center gap-2 self-start text-[15px] font-bold text-[#322E83] underline decoration-[rgba(50,46,131,0.35)] underline-offset-[5px] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none!">
+        Open de Poortwachter-planner<span className="transition-transform group-hover:translate-x-1"><Pijl size={14} /></span>
+      </Link>
+    </div>
+  );
+}
 
 // Twee witte secties delen één witruimte. Na een gekleurde sectie (plaatspagina) komt de
 // ruimte erboven en zorgt de witte sectie erna voor de rest; na een witte sectie
 // (provinciepagina) komt de ruimte eronder, vóór de contactstrook.
-function Gidslinks({ naKleur = false }: { naKleur?: boolean }) {
+// De linktekst blijft het zoekwoord (het advies van HALO): alleen de vraag is de link,
+// de hele rij is klikbaar via een uitgerekt ::after-vlak. De focusring staat daarom om
+// de rij (in de kleur van de algemene focusregel in globals.css), niet om de link.
+function Gidslinks({ waar, naKleur = false }: { waar: string; naKleur?: boolean }) {
   return (
-    <section aria-label="Gidsen" className="bg-white">
-      <div className={`${BREED} flex flex-col gap-6 ${naKleur ? "pt-14 md:pt-24" : "pb-14 md:pb-24"}`}>
-        <Eyebrow>Goed om te weten</Eyebrow>
-        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">
-          {GIDSLINKS.map((g) => (
-            <li key={g.href}>
-              <Link href={g.href} className="inline-flex items-center gap-2 text-[16px] font-bold underline underline-offset-[5px]" style={{ color: NAVY, textDecorationColor: "rgba(50,46,131,0.35)" }}>
-                {g.tekst}<Pijl size={14} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+    <section aria-labelledby="goed-om-te-weten" className="bg-white">
+      <div className={`${BREED} grid gap-10 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-12 ${naKleur ? "pt-14 md:pt-24" : "pb-14 md:pb-24"}`}>
+        <div className="flex flex-col gap-4 lg:col-span-5 lg:row-start-1">
+          <Eyebrow>Goed om te weten</Eyebrow>
+          <h2 id="goed-om-te-weten" className={`${kop} m-0 text-[34px] leading-[1.1] tracking-[-0.9px] md:text-[42px]`} style={{ color: NAVY }}>Wat je als werkgever in {waar} wilt weten</h2>
+          <p className="m-0 max-w-[460px] text-[17px] leading-[1.7]" style={{ color: BODY }}>Antwoorden uit onze kennisbank: wat je moet regelen, wanneer, en waar je op let.</p>
+          <Link href="/kennis" className="inline-flex items-center gap-2 self-start pt-1 text-[15px] font-bold underline underline-offset-[5px]" style={{ color: NAVY, textDecorationColor: "rgba(50,46,131,0.35)" }}>
+            Alle gidsen in de kennisbank<Pijl size={14} />
+          </Link>
+        </div>
+        <ol className="m-0 list-none border-b p-0 lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1" style={{ borderColor: LINE }}>
+          {GIDSLINKS.map((g, i) => {
+            const gids = gidsVoor(g.href);
+            const kleur = gids ? DIENST_KLEUR[gids.dienst] : NAVY;
+            return (
+              <li key={g.href} className="group relative grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 border-t py-6 sm:grid-cols-[36px_minmax(0,1fr)_44px] sm:gap-x-5 md:py-7 has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-4 has-[a:focus-visible]:outline-[rgba(200,48,106,0.5)]" style={{ borderColor: LINE }}>
+                <span aria-hidden className="pt-[3px] text-[13px] font-bold tabular-nums" style={{ color: MUTE }}>{String(i + 1).padStart(2, "0")}</span>
+                <span className="flex flex-col gap-2">
+                  <span className="flex items-center gap-2 text-[12.5px] font-bold uppercase tracking-[1.2px]" style={{ color: MUTE }}>
+                    <span className="h-2 w-2 rounded-full" style={{ background: kleur }} />Gids · {leestijd(g.json)} min lezen
+                  </span>
+                  <Link href={g.href} className={`${kop} text-[22px] leading-[1.2] tracking-[-0.4px] text-[#322E83] decoration-[rgba(50,46,131,0.35)] underline-offset-[6px] after:absolute after:inset-0 after:content-[''] group-hover:underline focus-visible:outline-none! md:text-[26px]`}>
+                    {g.tekst}
+                  </Link>
+                  {gids && <span className="max-w-[540px] text-[15.5px] leading-[1.6]" style={{ color: BODY }}>{gids.kort}</span>}
+                </span>
+                <span aria-hidden className="hidden h-11 w-11 place-items-center self-center rounded-full border border-[#E6E5EF] text-[#322E83] transition-colors group-hover:border-[#322E83] group-hover:bg-[#322E83] group-hover:text-white sm:grid">
+                  <Pijl size={15} />
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <div className="lg:col-span-5 lg:row-start-2 lg:self-start lg:pr-10">
+          <PlannerTegel />
+        </div>
       </div>
     </section>
   );
@@ -247,7 +323,7 @@ export function PlaatsPagina({ plaats }: { plaats: Plaats }) {
       </section>
       {t?.sectoren?.length ? <Sectoren plaats={plaats} t={t} /> : <Specialismen />}
       {/* Alleen op een gemeente met eigen tekst (geïndexeerd); de dunne pagina's op noindex krijgen niets extra (doorway-risico). */}
-      {t ? <Gidslinks naKleur /> : null}
+      {t ? <Gidslinks naKleur waar={plaats.naam} /> : null}
       <Gemeentelinks titel={eigenBuren.length ? `Gemeenten rond ${plaats.naam}` : `Meer gemeenten in ${plaats.provincie.naam}`} gemeenten={burenLijst} provincie={plaats.provincie} />
       <ContactStrook titel={t ? `Werkgever in ${plaats.naam}?` : "Benieuwd wat we voor je kunnen doen?"} tekst="Plan een kennismaking of bel ons direct. We denken graag met je mee." />
     </div>
@@ -272,7 +348,7 @@ export function ProvinciePagina({ provincie, regio }: { provincie: Provincie; re
           <GemeentenBlok provincie={provincie} regio={regio} />
         </div>
       </section>
-      <Gidslinks />
+      <Gidslinks waar={provincie.naam} />
       <ContactStrook titel={`Werkgever in ${provincie.naam}?`} tekst="Plan een kennismaking of bel ons direct. We denken graag met je mee." />
     </div>
   );
