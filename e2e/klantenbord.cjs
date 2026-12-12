@@ -492,6 +492,22 @@ const vandaag = sql("select (now() at time zone 'Europe/Amsterdam')::date");
   check(Boolean(ochtend) && ochtend.html.includes("/admin/klantenbord/vandaag"), "knop naar de werkrij");
   fs.writeFileSync(path.join(SHOTS, "mail-ochtend.html"), ochtend?.html || "");
 
+  stap("De salesmail aan het salespostvak (api/cron/klantenbord, lib/salesmail.ts)");
+  // Een offerteaanvraag via de site van vanochtend: die hoort bij de nieuwe leads.
+  sql(`insert into public.contact_messages (name, email, phone, subject, message) values ('Mark Bosman', 'mark@stevig.test', '0612345678', 'Offerteaanvraag: Recover', E'Aansluiting: Recover\\nBedrijf: Bouwbedrijf Stevig\\nAantal medewerkers: 42')`);
+  check(cr.sales && cr.sales.verstuurd === true && cr.sales.aan.join() === "salesmail@test.local", `bij de ochtendrun ging de salesmail mee naar NOTIFY_SALES_TO (${JSON.stringify(cr.sales)})`);
+  const voor = mails().length;
+  cr = await (await cron("?dry=1&weekend=1&alleen=sales")).json();
+  check(cr.plannen.length === 0 && cr.sales.verstuurd === false && /^Stand van zaken \w+ \d+ \w+: \d+ nieuwe leads?/.test(cr.sales.onderwerp), `droog en alleen sales: geen ochtendmails, wel een plan (${cr.sales?.onderwerp})`);
+  cr = await (await cron("?weekend=1&alleen=sales")).json();
+  check(cr.verstuurd === 0 && cr.sales.verstuurd === true && mails().length === voor + 1, `alleen sales: één mail (${mails().length - voor})`);
+  const sales = mails().filter((m) => m.to.includes("salesmail@test.local")).at(-1);
+  check(Boolean(sales) && /^Stand van zaken /.test(sales.subject || ""), `salesmail: ${sales?.subject}`);
+  check(Boolean(sales) && ["Het bord", "Nieuwe leads", "Bouwbedrijf Stevig", "Vroeg een offerte aan", "Recover, 42 medewerkers"].every((t) => sales.html.includes(t)), "nieuwe leads: de offerteaanvraag van de site, met bedrijf en omvang");
+  check(Boolean(sales) && sales.html.includes("Verschoven op het bord") && sales.html.includes("Akkoord"), "verschoven op het bord: de getekende offerte zette de kaart op akkoord");
+  check(Boolean(sales) && sales.html.includes("Offertes open") && sales.html.includes("Acties vandaag") && sales.html.includes("/admin/klantenbord"), "de vier getallen en de knop naar het bord");
+  fs.writeFileSync(path.join(SHOTS, "mail-sales.html"), sales?.html || "");
+
   check(paginafouten.length === 0, `geen fouten in de browser${paginafouten.length ? `: ${paginafouten.join(" | ")}` : ""}`);
 
   await browser.close();

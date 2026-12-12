@@ -206,6 +206,7 @@ values ('Piet Peters', 'piet@peters.test', '0612345678', 'Offerteaanvraag verzui
     NOTIFY_FROM: "React2u <noreply@react2u.nl>",
     NOTIFY_TO: "info@test.local",
     NOTIFY_OFFERTE_TO: "sales@test.local",
+    NOTIFY_SALES_TO: "salesmail@test.local",
     OFFERTE_SLEUTEL: sleutel,
     CRON_SECRET: "e2e-cron-geheim",
     NEXT_TELEMETRY_DISABLED: "1",
