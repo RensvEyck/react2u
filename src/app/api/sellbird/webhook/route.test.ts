@@ -10,7 +10,7 @@ import { emailHash, onderteken } from "@/lib/sellbird";
  * dubbel event en opt-out; plus een positieve reactie en een gewist adres.
  */
 
-const nep = vi.hoisted(() => ({ huidig: null as ReturnType<typeof import("@/lib/sellbirdNepRepo").nepRepo> | null, mails: [] as unknown[] }));
+const nep = vi.hoisted(() => ({ huidig: null as ReturnType<typeof import("@/lib/sellbirdNepRepo").nepRepo> | null, mails: [] as unknown[], waarschuwingen: [] as unknown[] }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/admin", () => ({ serviceRoleAvailable: () => true, supabaseAdmin: () => ({}) }));
@@ -18,6 +18,10 @@ vi.mock("@/lib/sellbirdRepo", () => ({ supabaseRepo: () => nep.huidig!.repo }));
 vi.mock("@/lib/mail", () => ({
   notifyAcquisitieReactie: async (m: unknown) => {
     nep.mails.push(m);
+    return { ok: true };
+  },
+  notifyAcquisitieBeschermd: async (m: unknown) => {
+    nep.waarschuwingen.push(m);
     return { ok: true };
   },
 }));
@@ -51,6 +55,7 @@ async function stuur(e: unknown, opties: { geheim?: string; t?: number } = {}) {
 beforeEach(() => {
   nep.huidig = nepRepo();
   nep.mails = [];
+  nep.waarschuwingen = [];
   vi.stubEnv("SELLBIRD_WEBHOOK_SECRET", GEHEIM);
 });
 
@@ -171,5 +176,56 @@ describe("POST /api/sellbird/webhook", () => {
     const opnieuw = await stuur(event("lead.created", {}));
     expect(opnieuw.json.uitkomst).toBe("verwerkt");
     expect(nep.huidig!.db.leads).toHaveLength(1);
+  });
+
+  describe("bestaande relaties (0069): nooit als koude lead", () => {
+    const klant = { bron: "klantenbord", sleutel: "voorbeeld zorg", email: "info@voorbeeld.nl", domein: "voorbeeld.nl" };
+
+    it("een contact op het domein van een klant: geen lead, geen inhoud bewaard, één waarschuwing", async () => {
+      nep.huidig!.db.beschermd.push(klant);
+      const r = await stuur(event("lead.created", {}));
+      expect(r.status).toBe(200);
+      expect(r.json.uitkomst).toBe("beschermd");
+      const { db } = nep.huidig!;
+      expect(db.leads).toHaveLength(0);
+      expect(db.contacten).toHaveLength(0);
+      expect(db.bedrijven).toHaveLength(0);
+      expect(db.events.get("evt_lead_created_1")).toMatchObject({ payload: null });
+      expect(db.events.get("evt_lead_created_1")?.verwerkt_at).toBeTruthy();
+      expect(nep.waarschuwingen).toHaveLength(1);
+      expect(nep.waarschuwingen[0]).toMatchObject({ email: "sam@voorbeeld.nl", bron: "klantenbord", waarop: "domein", waarde: "voorbeeld.nl" });
+
+      // Een volgend event over dezelfde persoon: nog steeds niets, en geen tweede waarschuwing.
+      const r2 = await stuur(event("reply.received", { intent: "interested", text: "Ja graag" }));
+      expect(r2.json.uitkomst).toBe("beschermd");
+      expect(db.leads).toHaveLength(0);
+      expect(nep.waarschuwingen).toHaveLength(1);
+      expect(nep.mails).toHaveLength(0);
+      expect(db.gezien.get("sam@voorbeeld.nl")?.aantal).toBe(2);
+    });
+
+    it("herkent ook een bellijst-lead op bedrijfsnaam, zonder domein (gratis mail)", async () => {
+      nep.huidig!.db.beschermd.push({ bron: "bellijst", sleutel: "voorbeeld zorg", email: "sam@gmail.com", domein: null });
+      const r = await stuur(event("lead.created", {}));
+      expect(r.json.uitkomst).toBe("beschermd");
+      expect(nep.waarschuwingen[0]).toMatchObject({ bron: "bellijst", waarop: "bedrijfsnaam" });
+    });
+
+    it("een onbekend bedrijf gaat gewoon door", async () => {
+      nep.huidig!.db.beschermd.push({ bron: "klantenbord", sleutel: "iets anders", email: "a@anders.nl", domein: "anders.nl" });
+      const r = await stuur(event("lead.created", {}));
+      expect(r.json.uitkomst).toBe("verwerkt");
+      expect(nep.waarschuwingen).toHaveLength(0);
+    });
+
+    it("een koude lead die zelf een offerte kreeg, loopt door (zijn adres staat nu in de offertes)", async () => {
+      await stuur(event("lead.created", {}));
+      const { db } = nep.huidig!;
+      db.leads[0].offerte_id = "11111111-1111-4111-8111-111111111111";
+      db.beschermd.push({ bron: "offerte", sleutel: "voorbeeld zorg", email: "sam@voorbeeld.nl", domein: "voorbeeld.nl" });
+      const r = await stuur(event("stage.changed", { from: "proposal", to: "won", by: "user" }, "evt_won"));
+      expect(r.json.uitkomst).toBe("verwerkt");
+      expect(nep.waarschuwingen).toHaveLength(0);
+    });
   });
 });

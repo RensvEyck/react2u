@@ -15,8 +15,10 @@ import { createClient } from "@supabase/supabase-js";
  *   zodat de publieke sleutel daar geen schrijfrecht meer nodig heeft;
  * - de dagelijkse opschoning van verlopen sollicitaties (api/cron/opruimen),
  *   want daar is geen ingelogde beheerder;
- * - de webhook van Sellbird (api/sellbird/webhook, koude acquisitie 0068):
- *   ook daar is niemand ingelogd. Pas ná de controle van de handtekening.
+ * - de koppeling met Sellbird (koude acquisitie 0068/0069): de webhook
+ *   (api/sellbird/webhook, pas ná de controle van de handtekening) en de
+ *   nooit-benaderen-lijst die Sellbird ophaalt (api/sellbird/nooit-benaderen,
+ *   pas ná het token). Ook daar is niemand ingelogd.
  *
  * Regels die hier gelden:
  *
@@ -27,7 +29,8 @@ import { createClient } from "@supabase/supabase-js";
  *    herstellen controleren eerst `requirePerm("gebruikers")` (herstellen ook
  *    dat je zelf met een code bent ingelogd); het cv-formulier honeypot, limiet, type en
  *    grootte; de cron-route het geheim in de Authorization-header; de
- *    Sellbird-webhook de HMAC-handtekening met SELLBIRD_WEBHOOK_SECRET.
+ *    Sellbird-webhook de HMAC-handtekening met SELLBIRD_WEBHOOK_SECRET; de
+ *    nooit-benaderen-lijst het token SELLBIRD_SYNC_TOKEN.
  * 3. **Nooit in de browser.** De import van `server-only` bovenaan laat de
  *    build falen zodra dit bestand in een client component belandt — dat is een
  *    hardere garantie dan een afspraak.

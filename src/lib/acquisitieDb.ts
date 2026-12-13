@@ -1,6 +1,7 @@
 import "server-only";
 import type { supabaseServer } from "./supabase/server";
 import { faseRegel, type Activiteit, type Bedrijf, type Contact, type Fase, type Lead, type LeadVolledig } from "./acquisitie";
+import type { BeschermdRij } from "./beschermd";
 
 /*
  * Wat de schermen van koude acquisitie (0068) uit de database halen. Altijd
@@ -89,4 +90,18 @@ export async function koppelAanAcquisitie(sb: Sb, leadId: string, offerteId: str
   const regels = [{ lead_id: leadId, soort: "offerte", inhoud: "Offerte aangemaakt in de offertemodule.", door }];
   if (naar !== huidig) regels.push({ lead_id: leadId, soort: "fasewijziging", inhoud: faseRegel(huidig, naar, "offerte gemaakt"), door });
   await sb.from("acquisitie_activiteiten").insert(regels);
+}
+
+/**
+ * Wie nooit benaderd mag worden (0069). Null als de lijst niet te laden is: de
+ * aanroeper stopt dan (uit voorzorg niets exporteren of importeren), nooit
+ * doorgaan met een lege lijst.
+ */
+export async function haalBeschermdeRijen(sb: Sb): Promise<BeschermdRij[] | null> {
+  const { data, error } = await sb.rpc("acquisitie_beschermd");
+  if (error) {
+    console.error("[acquisitie] beschermde lijst laden mislukt:", error.message);
+    return null;
+  }
+  return (data as BeschermdRij[] | null) || [];
 }

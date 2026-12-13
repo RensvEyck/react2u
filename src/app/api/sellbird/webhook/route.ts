@@ -3,7 +3,8 @@ import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseRepo } from "@/lib/sellbirdRepo";
 import { sellbirdWebhook } from "@/lib/sellbirdVerwerken";
 import { SIGNATURE_HEADER } from "@/lib/sellbird";
-import { notifyAcquisitieReactie } from "@/lib/mail";
+import { notifyAcquisitieBeschermd, notifyAcquisitieReactie } from "@/lib/mail";
+import { bronLabel } from "@/lib/beschermd";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,9 @@ export async function POST(req: NextRequest) {
       repo: () => supabaseRepo(supabaseAdmin()),
       melden: async (m) => {
         await notifyAcquisitieReactie(m);
+      },
+      beschermdMelden: async (m) => {
+        await notifyAcquisitieBeschermd({ email: m.email, naam: m.naam, bedrijf: m.bedrijf, bron: bronLabel(m.treffer.bron), waarop: m.treffer.waarop, waarde: m.treffer.waarde, eventType: m.eventType });
       },
     }
   );

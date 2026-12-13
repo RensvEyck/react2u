@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Contact, Lead } from "./acquisitie";
+import type { BeschermdRij } from "./beschermd";
 import type { Repo } from "./sellbirdVerwerken";
 
 /**
@@ -78,6 +79,25 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
     async voegActiviteitToe(a) {
       const { error } = await sb.from("acquisitie_activiteiten").insert({ ...a, bron: "sellbird", door: "Sellbird" });
       if (error && error.code !== "23505") fout("activiteit toevoegen", error);
+    },
+    async beschermdeLijst() {
+      // Eén keer per event: de lijst is een paar duizend regels en events zijn zeldzaam.
+      const { data, error } = await sb.rpc("acquisitie_beschermd");
+      fout("beschermde lijst lezen", error);
+      return (data as BeschermdRij[] | null) || [];
+    },
+    async zagBeschermd(r) {
+      const { error } = await sb.from("acquisitie_beschermd_gezien").insert(r);
+      if (!error) return true;
+      if (error.code !== "23505") fout("beschermd contact vastleggen", error);
+      const { data, error: e2 } = await sb.from("acquisitie_beschermd_gezien").select("aantal").eq("email", r.email).maybeSingle();
+      fout("beschermd contact lezen", e2);
+      const { error: e3 } = await sb
+        .from("acquisitie_beschermd_gezien")
+        .update({ aantal: ((data as { aantal: number } | null)?.aantal ?? 1) + 1, laatste_at: new Date().toISOString(), event_type: r.event_type })
+        .eq("email", r.email);
+      fout("beschermd contact bijwerken", e3);
+      return false;
     },
   };
 }

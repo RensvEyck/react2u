@@ -13,7 +13,7 @@ import { EigenaarPil, wanneer } from "./bits";
  * de tijdlijn (zetFase). Bovenaan wat positief reageerde en nog geen eigenaar
  * heeft, met een knop om hem op te pakken.
  */
-export default function Bord({ leads: begin, team, ik, ikId }: { leads: LeadVolledig[]; team: Teamlid[]; ik: string; ikId: string }) {
+export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: { leads: LeadVolledig[]; team: Teamlid[]; ik: string; ikId: string; /** lead-id → waarom het een bestaande relatie is (0069) */ beschermd?: Record<string, string> }) {
   const [leads, setLeads] = useState(begin);
   const [q, setQ] = useState("");
   const [wie, setWie] = useState("");
@@ -189,6 +189,11 @@ export default function Bord({ leads: begin, team, ik, ikId }: { leads: LeadVoll
                           <LuUserRound className="shrink-0 text-[12px] text-black/35" />
                           {l.contact.gewist_at ? <em>gegevens gewist</em> : l.contact.naam}
                           {l.contact.opt_out && !l.contact.gewist_at && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+                        </p>
+                      )}
+                      {beschermd[l.id] && (
+                        <p title={beschermd[l.id]} className="mt-1.5 rounded-[8px] bg-[#eda100]/12 px-2 py-1 text-[11.5px] font-semibold text-[#8a5d00]">
+                          Bestaande relatie: zet in Sellbird op de blokkadelijst
                         </p>
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-black/45">

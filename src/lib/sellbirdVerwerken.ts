@@ -1,4 +1,5 @@
 import { bedrijfSleutel, bedrijfsnaamVoor, faseRegel, sellbirdMagNaar, type Contact, type Fase, type Lead } from "./acquisitie";
+import { beschermdDoor, maakBescherming, type BeschermdRij, type Treffer } from "./beschermd";
 import { emailHash, handtekeningGeldig, leesEvent, planVoor, sellbirdToelichting, type SellbirdEvent } from "./sellbird";
 
 /**
@@ -14,7 +15,11 @@ import { emailHash, handtekeningGeldig, leesEvent, planVoor, sellbirdToelichting
  *    is dit een herhaalde levering: 200 zonder iets te doen. Bestaat het maar
  *    liep de verwerking mis, dan gewoon opnieuw (een tijdlijnregel komt er
  *    per event en soort maar één keer in: unieke index in 0068).
- * 4. Verwerken, en dan pas `verwerkt_at`. Gaat er iets mis: 500, zodat
+ * 4. Beschermd (0069: staat op het klantenbord, de bellijst, in een offerte,
+ *    enz.): geen bedrijf, contact of lead aanmaken, de inhoud niet bewaren, en
+ *    het team één keer per adres waarschuwen. Uitzondering: een lead die via
+ *    koude acquisitie zelf een offerte kreeg, loopt gewoon door.
+ * 5. Verwerken, en dan pas `verwerkt_at`. Gaat er iets mis: 500, zodat
  *    Sellbird het later opnieuw probeert.
  */
 
@@ -33,37 +38,75 @@ export interface Repo {
   werkLeadBij(id: string, patch: Partial<Lead>): Promise<void>;
   /** Een regel in de tijdlijn. Een tweede regel met hetzelfde event-id en dezelfde soort wordt stil genegeerd. */
   voegActiviteitToe(a: { lead_id: string; soort: string; inhoud: string; op: string; sellbird_event_id: string }): Promise<void>;
+  /** Wie nooit benaderd mag worden (acquisitie_beschermd(), 0069). */
+  beschermdeLijst(): Promise<BeschermdRij[]>;
+  /** Legt vast dat Sellbird een beschermd contact noemde. True als dit adres nog niet eerder gezien was. */
+  zagBeschermd(r: { email: string; naam: string | null; bedrijf: string | null; bron: string; event_type: string }): Promise<boolean>;
 }
+
+/** Waarschuwing als Sellbird iets stuurt over iemand die al bij React2u bekend is. */
+export type BeschermdMelding = { email: string; naam: string | null; bedrijf: string | null; treffer: Treffer; eventType: string };
 
 /** Wat het team te horen krijgt bij een positieve reactie op een lead zonder eigenaar. */
 export type Melding = { leadId: string; bedrijf: string; contact: string | null; antwoord: string | null };
 
 export type Uitkomst =
   | { status: "verwerkt"; leadId: string; gemeld: boolean }
+  | { status: "beschermd"; gemeld: boolean }
   | { status: "dubbel" | "test" | "genegeerd" | "geblokkeerd" };
 
 export type WebhookAntwoord = { status: number; body: Record<string, unknown> };
 
 /** Eén event verwerken, na de controle van de handtekening. */
-export async function verwerkEvent(repo: Repo, e: SellbirdEvent, melden: (m: Melding) => Promise<void>): Promise<Uitkomst> {
+export async function verwerkEvent(
+  repo: Repo,
+  e: SellbirdEvent,
+  melden: (m: Melding) => Promise<void>,
+  beschermdMelden: (m: BeschermdMelding) => Promise<void> = async () => {}
+): Promise<Uitkomst> {
   const p = e.persoon;
   const blok = p?.email ? await repo.geblokkeerd(emailHash(p.email)) : false;
-  // Een gewist of geblokkeerd adres: het id wel vastleggen (idempotentie), de inhoud niet.
-  const claim = await repo.claim({ id: e.id, type: e.type, payload: blok ? null : { id: e.id, type: e.type, created_at: e.created_at, data: e.data } });
+  const soortBekend = Boolean(p) && ["lead.created", "reply.received", "meeting.booked", "stage.changed"].includes(e.type);
+
+  // Beschermd? Alleen nodig voor een event dat we zouden verwerken.
+  let contact = !blok && soortBekend && p ? await repo.zoekContact(p.id, p.email) : null;
+  let treffer: Treffer | null = null;
+  if (!blok && soortBekend && p) {
+    const bestaand = contact ? await repo.zoekLead(p.id, contact.id) : await repo.zoekLead(p.id, null);
+    // Een lead die via koude acquisitie een offerte kreeg, staat daardoor ook in de offertes: die loopt door.
+    if (!bestaand?.offerte_id) treffer = beschermdDoor(maakBescherming(await repo.beschermdeLijst()), { email: p.email, bedrijf: p.bedrijf });
+  }
+
+  // Een gewist, geblokkeerd of beschermd adres: het id wel vastleggen (idempotentie), de inhoud niet.
+  const zonderInhoud = blok || Boolean(treffer);
+  const claim = await repo.claim({ id: e.id, type: e.type, payload: zonderInhoud ? null : { id: e.id, type: e.type, created_at: e.created_at, data: e.data } });
   if (claim === "dubbel") return { status: "dubbel" };
   if (blok) {
     await repo.markeer(e.id, null);
     return { status: "geblokkeerd" };
   }
-  if (!p || !["lead.created", "reply.received", "meeting.booked", "stage.changed"].includes(e.type)) {
+  if (!p || !soortBekend) {
     await repo.markeer(e.id, p ? `Onbekend soort event: ${e.type}` : "Event zonder persoon");
     return { status: "genegeerd" };
+  }
+  if (treffer) {
+    let gemeld = false;
+    const email = p.email?.trim().toLowerCase() || `sellbird:${p.id}`;
+    if (await repo.zagBeschermd({ email: email.slice(0, 254), naam: p.naam, bedrijf: p.bedrijf, bron: treffer.bron, event_type: e.type })) {
+      try {
+        await beschermdMelden({ email, naam: p.naam, bedrijf: p.bedrijf, treffer, eventType: e.type });
+        gemeld = true;
+      } catch (err) {
+        console.error("[sellbird] waarschuwing beschermd contact mislukt:", err);
+      }
+    }
+    await repo.markeer(e.id, null);
+    return { status: "beschermd", gemeld };
   }
 
   const plan = planVoor(e);
 
-  // Contact en bedrijf: op het Sellbird-id, anders op het e-mailadres; anders nieuw.
-  let contact = await repo.zoekContact(p.id, p.email);
+  // Contact en bedrijf: op het Sellbird-id, anders op het e-mailadres (al opgezocht); anders nieuw.
   if (contact?.gewist_at) {
     await repo.markeer(e.id, null);
     return { status: "geblokkeerd" };
@@ -130,7 +173,7 @@ export async function verwerkEvent(repo: Repo, e: SellbirdEvent, melden: (m: Mel
 /** De hele webhook: handtekening, event lezen, verwerken. Geeft status en body voor het antwoord. */
 export async function sellbirdWebhook(
   verzoek: { body: string; handtekening: string | null },
-  deps: { geheim: string | undefined; repo: () => Repo; melden: (m: Melding) => Promise<void>; nu?: number }
+  deps: { geheim: string | undefined; repo: () => Repo; melden: (m: Melding) => Promise<void>; beschermdMelden?: (m: BeschermdMelding) => Promise<void>; nu?: number }
 ): Promise<WebhookAntwoord> {
   if (!deps.geheim) return { status: 503, body: { ok: false, reden: "SELLBIRD_WEBHOOK_SECRET ontbreekt" } };
   if (!handtekeningGeldig(deps.geheim, verzoek.body, verzoek.handtekening, deps.nu)) {
@@ -142,7 +185,7 @@ export async function sellbirdWebhook(
 
   const repo = deps.repo();
   try {
-    const uitkomst = await verwerkEvent(repo, e, deps.melden);
+    const uitkomst = await verwerkEvent(repo, e, deps.melden, deps.beschermdMelden);
     return { status: 200, body: { ok: true, uitkomst: uitkomst.status } };
   } catch (err) {
     const fout = err instanceof Error ? err.message : String(err);

@@ -210,6 +210,7 @@ values ('Piet Peters', 'piet@peters.test', '0612345678', 'Offerteaanvraag verzui
     OFFERTE_SLEUTEL: sleutel,
     CRON_SECRET: "e2e-cron-geheim",
     SELLBIRD_WEBHOOK_SECRET: "e2e-sellbird-geheim",
+    SELLBIRD_SYNC_TOKEN: "e2e-sellbird-sync-token-0123456789",
     NOTIFY_ACQUISITIE_TO: "acquisitie@test.local",
     NEXT_TELEMETRY_DISABLED: "1",
   };

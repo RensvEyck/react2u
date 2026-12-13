@@ -25,15 +25,71 @@ event voor). *Benaderd* betekent dus "toegevoegd in Sellbird". Concepten
 goedkeuren gebeurt in Sellbird zelf: de goedkeur-API daarvan werkt alleen
 lokaal met een gebruikerstoken, dus de admin kan dat niet overnemen.
 
-## Instellen
+## Bestaande relaties worden nooit benaderd
 
-1. **Migratie** `supabase/migrations/0068_koude_acquisitie.sql` draaien in Supabase.
+Klanten, leads en iedereen die al bij React2u bekend is, worden nooit koud
+benaderd. Dat geldt voor alles op het klantenbord (elke status, ook Inactief),
+de bellijst, offertes, brochures, contracten, onboardings, evaluaties, losse
+opdrachten en partners (migratie 0069). Ze worden herkend op e-mailadres, op
+domein van een e-mailadres of website (behalve gmail en andere gratis
+maildiensten) en op bedrijfsnaam.
+
+De admin bewaakt dat op vier plekken:
+
+| Waar | Wat er gebeurt |
+|---|---|
+| **Export naar Sellbird** | Een bestaande relatie gaat nooit mee in de CSV. Op Lijsten staat zo'n bedrijf gemarkeerd en is het niet aan te vinken. |
+| **Import en handmatig toevoegen** | Een bestaande relatie wordt overgeslagen of geweigerd. |
+| **Webhook** | Noemt Sellbird een bestaande relatie, dan maakt de admin geen bedrijf, contact of lead aan en bewaart hij de inhoud niet. Het team krijgt één waarschuwing per adres, en Lijsten toont "Sellbird noemde bestaande relaties". Uitzondering: een koude lead die via de admin zelf een offerte kreeg, loopt gewoon door. |
+| **Bord** | Een koude lead die intussen ergens anders als relatie bekend is, krijgt de melding "Bestaande relatie: zet in Sellbird op de blokkadelijst". |
+
+**Belangrijk: Sellbird verstuurt de mails, niet de admin.** Iemand die je
+rechtstreeks in Sellbird importeert of die Sellbird zelf vindt, houdt de admin
+niet tegen. Daarom moet de lijst ook in Sellbird staan, in de blokkadelijst
+(`sellbird suppressions`). Sellbird controleert die bij elke mail en elke
+import. Laat hem automatisch bijwerken op de machine waar Sellbird draait:
+
+```sh
+#!/bin/sh
+# sellbird-nooit-benaderen.sh: elk uur via cron, in de map van Sellbird.
+# Voegt alleen nieuwe regels toe; een fout bij het ophalen laat alles zoals het was.
+set -eu
+cd /pad/naar/sellbird
+curl -fsS -H "Authorization: Bearer $SELLBIRD_SYNC_TOKEN" \
+  https://www.react2u.nl/api/sellbird/nooit-benaderen > nooit.nieuw
+touch nooit.gedaan
+sort -u nooit.nieuw | comm -13 nooit.gedaan - | while read -r regel; do
+  sellbird suppressions add "$regel" >/dev/null
+done
+sort -u nooit.nieuw > nooit.gedaan
+```
+
+```cron
+7 * * * * SELLBIRD_SYNC_TOKEN=... /pad/naar/sellbird-nooit-benaderen.sh
+```
+
+Draai het script één keer met de hand **vóór de eerste campagne**. Zonder
+script kan het ook met de hand: Lijsten → Nooit benaderen → Lijst downloaden,
+en dan `xargs -n1 sellbird suppressions add < sellbird-nooit-benaderen.txt`.
+
+Twee kanttekeningen:
+
+- Sellbird kan alleen adressen en domeinen blokkeren. Een bestaande relatie die
+  alleen een bedrijfsnaam heeft, of alleen een gmail-adres, staat in de lijst
+  met dat adres. Een collega met een ander adres bij datzelfde bedrijf houdt
+  alleen de admin tegen, bij import, export en in de webhook. Vul op het
+  klantenbord dus de website van een klant in.
+- De lijst haalt nooit iets weg: wie ooit relatie was, blijft geblokkeerd.
+
+
+1. **Migraties** `0068_koude_acquisitie.sql` en `0069_acquisitie_beschermd.sql` draaien in Supabase.
 2. **Omgevingsvariabelen** in Vercel (Production, en Preview als je daar test):
 
    | Variabele | Wat |
    |---|---|
    | `SELLBIRD_WEBHOOK_SECRET` | Gedeeld geheim, minstens 32 tekens. Maak er een met `openssl rand -hex 32`. Zonder dit geheim antwoordt de webhook 503 en neemt hij niets aan. |
    | `SUPABASE_SERVICE_ROLE_KEY` | Bestaat al. De webhook schrijft ermee, maar pas nadat de handtekening klopt. |
+   | `SELLBIRD_SYNC_TOKEN` | Geheim waarmee Sellbird de nooit-benaderen-lijst ophaalt, minstens 24 tekens (`openssl rand -hex 32`). Zonder dit geheim geeft `/api/sellbird/nooit-benaderen` 503. |
    | `NOTIFY_ACQUISITIE_TO` | Optioneel: wie de mail krijgt bij een positieve reactie (komma's tussen adressen). Zonder deze variabele gaat de mail naar de salesadressen (`NOTIFY_SALES_TO`). |
 
 3. **Sellbird**: zet hetzelfde geheim in de omgeving van Sellbird (ook
@@ -46,7 +102,8 @@ lokaal met een gebruikerstoken, dus de admin kan dat niet overnemen.
    ```
 
    Stuur daarna een test-event vanuit Sellbird (`test.ping`). Het antwoord moet
-   200 zijn.
+   200 zijn. Zet ook het script voor de nooit-benaderen-lijst aan (zie hierboven)
+   en draai het één keer.
 4. **Rechten**: iedereen met het salesrecht (`bellijst`) ziet alles en kan
    leads bewerken. Alleen wie het nieuwe recht **Persoonsgegevens wissen**
    (`persoonsgegevens_wissen`) heeft, mag een lead verwijderen of de gegevens

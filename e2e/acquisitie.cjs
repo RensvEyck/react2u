@@ -90,6 +90,24 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   check(sql("select opt_out from public.acquisitie_contacten where email = 'lotte@afmelden-e2e.test'") === "t", "contact staat op afgemeld");
   check(sql("select count(*) from public.acquisitie_activiteiten where soort = 'afmelding' and sellbird_event_id = 'evt_e2e_af'") === "1", "afmelding in de tijdlijn");
 
+  stap("Bestaande relaties worden nooit benaderd (0069)");
+  sql("delete from public.klanten where bedrijf = 'Hoveniers Groen (e2e)'; delete from public.acquisitie_beschermd_gezien;");
+  sql("insert into public.klanten (bedrijf, status, email, website) values ('Hoveniers Groen (e2e)', 'inactief', 'info@groen-e2e.test', 'https://www.groen-e2e.test')");
+  const klantEvent = await stuur(event("evt_e2e_klant", "lead.created", { person: persoon("p_e2e_k", "bas@groen-e2e.test", { name: "Bas Groen", company: "Hoveniers Groen (e2e)", stage: "new" }) }));
+  check(klantEvent.status === 200 && klantEvent.json.uitkomst === "beschermd", `event over een klant (ook Inactief): beschermd (${JSON.stringify(klantEvent.json)})`);
+  check(sql("select count(*) from public.acquisitie_contacten where email = 'bas@groen-e2e.test'") === "0", "geen koud contact aangemaakt voor de klant");
+  check(sql("select payload is null from public.sellbird_events where id = 'evt_e2e_klant'") === "t", "inhoud van het event niet bewaard");
+  check(sql("select bron from public.acquisitie_beschermd_gezien where email = 'bas@groen-e2e.test'") === "klantenbord", "vastgelegd als gezien");
+  await wacht(800);
+  check(mails().filter((m) => /bestaande relatie/i.test(m.subject || "")).length === 1, "team kreeg één waarschuwing");
+  await stuur(event("evt_e2e_klant2", "reply.received", { person: persoon("p_e2e_k", "bas@groen-e2e.test", { company: "Hoveniers Groen (e2e)" }), intent: "interested", text: "Ja" }));
+  await wacht(500);
+  check(mails().filter((m) => /bestaande relatie/i.test(m.subject || "")).length === 1, "geen tweede waarschuwing");
+  const sync = await fetch(`${BASIS}/api/sellbird/nooit-benaderen`, { headers: { authorization: `Bearer ${process.env.SELLBIRD_SYNC_TOKEN}` } });
+  const syncTekst = await sync.text();
+  check(sync.status === 200 && syncTekst.split("\n").includes("groen-e2e.test"), "nooit-benaderen-lijst bevat het domein van de klant");
+  check((await fetch(`${BASIS}/api/sellbird/nooit-benaderen`)).status === 401, "nooit-benaderen-lijst zonder token: 401");
+
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "nl-NL", acceptDownloads: true });
   const page = await ctx.newPage();
@@ -163,12 +181,14 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   await page.goto(`${BASIS}/admin/acquisitie/lijsten`);
   await page.waitForSelector("h2:has-text('Lijst importeren')");
   const csv = path.join(UIT, "lijst.csv");
-  fs.writeFileSync(csv, "Bedrijfsnaam;Plaats;Branche;Naam;E-mail\nGarage Hendriks (e2e);Venlo;Automotive;Kees Hendriks;kees@hendriks-e2e.test\nBakkerij Mol (e2e);Venlo;Food;;\n");
+  fs.writeFileSync(csv, "Bedrijfsnaam;Plaats;Branche;Naam;E-mail\nGarage Hendriks (e2e);Venlo;Automotive;Kees Hendriks;kees@hendriks-e2e.test\nBakkerij Mol (e2e);Venlo;Food;;\nHoveniers Groen (e2e);Venlo;Groen;Bas;bas@groen-e2e.test\n");
   await page.setInputFiles('input[type="file"]', csv);
   await page.click("button:has-text('Importeren')");
   await page.waitForSelector("text=2 nieuwe bedrijven", { timeout: 15000 });
   check(true, "lijst geïmporteerd: 2 bedrijven");
   check(sql("select bron from public.acquisitie_bedrijven where naam = 'Garage Hendriks (e2e)'") === "import", "bron is import");
+  check(sql("select count(*) from public.acquisitie_bedrijven where naam = 'Hoveniers Groen (e2e)'") === "0", "klant uit de lijst niet geïmporteerd");
+  check(await page.locator("text=al bij React2u staan").count(), "import meldt de overgeslagen klant");
   await page.selectOption('select[aria-label="Plaats"]', "Venlo");
   await page.click('input[aria-label="Alles kiezen"]');
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('voor Sellbird')")]);

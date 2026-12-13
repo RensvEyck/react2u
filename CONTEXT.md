@@ -126,8 +126,9 @@ het cv uit het publieke sollicitatieformulier in de bucket zetten
 groottecontrole — zodat de publieke sleutel geen schrijfrecht op `cvs` meer
 nodig heeft, migratie 0014), en de dagelijkse opschoning van verlopen
 sollicitaties (`api/cron/opruimen`), en de Sellbird-webhook
-(`api/sellbird/webhook`, pas ná een geldige HMAC-handtekening; zie *Koude
-acquisitie (Sellbird)*). Zie
+(`api/sellbird/webhook`, pas ná een geldige HMAC-handtekening, en
+`api/sellbird/nooit-benaderen`, pas ná het token; zie *Koude acquisitie
+(Sellbird)*). Zie
 [`src/lib/supabase/admin.ts`](src/lib/supabase/admin.ts) — die importeert
 `server-only`, zodat de build faalt als het bestand ooit in een client component
 belandt. Gebruik hem nooit in het adminpaneel: die sleutel omzeilt alle RLS, en
@@ -3000,6 +3001,20 @@ Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
   - De velden van het contact en de tekst van de tijdlijn worden leeggemaakt.
   - De ruwe payloads in `sellbird_events` worden op null gezet.
   - Het e-mailadres gaat als sha-256 op `acquisitie_blokkades`, zodat een nieuw event het niet terugzet.
+- **Bestaande relaties nooit benaderen** ([0069](supabase/migrations/0069_acquisitie_beschermd.sql),
+  Rens: "zorg dat klanten, leads en alle andere opties van het klantenbord nooit
+  benaderd worden"):
+  - `acquisitie_beschermd()` geeft iedereen die React2u al kent: klantenbord
+    (alle statussen), bellijst, offertes, brochures, contracten, onboardings,
+    evaluaties, losse opdrachten en partners.
+  - [`lib/beschermd.ts`](src/lib/beschermd.ts) herkent een relatie op adres, domein
+    (met subdomeinen; geen gratis maildiensten) en `bedrijf_sleutel`.
+  - Export en import slaan bestaande relaties over. De webhook maakt er niets van aan
+    en waarschuwt één keer per adres (`acquisitie_beschermd_gezien`).
+  - Sellbird haalt de lijst op voor zijn blokkadelijst via `api/sellbird/nooit-benaderen`
+    (token `SELLBIRD_SYNC_TOKEN`).
+  - Lukt het laden van de lijst niet, dan stopt de actie. Er wordt nooit doorgegaan
+    met een lege lijst.
 - Testleads: [`supabase/seed/acquisitie_testleads.sql`](supabase/seed/acquisitie_testleads.sql)
   (geen migratie). Browsertest: `e2e/acquisitie.cjs`.
 

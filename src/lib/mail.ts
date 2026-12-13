@@ -668,6 +668,31 @@ export async function notifyAcquisitieReactie(r: { leadId: string; bedrijf: stri
 }
 
 /**
+ * Sellbird noemde iemand die al bij React2u bekend is (klantenbord, bellijst,
+ * offerte, ...; 0069). De admin neemt hem niet op, maar Sellbird kan hem dan
+ * al gemaild hebben of nog mailen: het team zet hem in Sellbird op de
+ * blokkadelijst. Eén keer per adres (acquisitie_beschermd_gezien).
+ */
+export async function notifyAcquisitieBeschermd(r: { email: string; naam: string | null; bedrijf: string | null; bron: string; waarop: string; waarde: string; eventType: string }): Promise<Verzonden> {
+  const aan = adressen(process.env.NOTIFY_ACQUISITIE_TO);
+  const wie = [r.naam, r.bedrijf].filter(Boolean).join(", ") || r.email;
+  const domein = r.waarop === "domein" ? r.waarde : r.email.includes("@") ? r.email : r.waarde;
+  return verstuur(
+    aan.length ? aan : salesAdressen(),
+    `Let op: Sellbird benadert een bestaande relatie (${wie})`,
+    persoonlijk(
+      "Sellbird noemde een bestaande relatie",
+      [
+        `Sellbird stuurde een melding (${esc(r.eventType)}) over <strong>${esc(wie)}</strong> (${esc(r.email)}). Die staat al bij React2u: ${esc(r.bron)}, herkend op ${esc(r.waarop)} <strong>${esc(r.waarde)}</strong>.`,
+        "Koude acquisitie heeft er niets van aangemaakt. Maar Sellbird kan deze persoon al gemaild hebben, of het nog doen.",
+        `Zet het meteen in Sellbird op de blokkadelijst: <code>sellbird suppressions add ${esc(domein)}</code>, en kijk in Sellbird of er een mail is uitgegaan. Draait de automatische lijst (zie docs/sellbird.md)? Controleer dan of die nog werkt.`,
+      ],
+      { tekst: "Naar Lijsten", link: `${siteBasis()}/admin/acquisitie/lijsten` }
+    )
+  );
+}
+
+/**
  * De checklist poortwachterdossier (/kennis/checklist-poortwachterdossier)
  * naar de aanvrager, met de pdf als bijlage. Antwoorden komt bij het team
  * uit. Zonder mailconfiguratie gebeurt er niets; de pagina biedt de pdf dan

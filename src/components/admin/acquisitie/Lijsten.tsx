@@ -3,11 +3,13 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { faseLabel, isFase } from "@/lib/acquisitie";
-import { exporteerVoorSellbird, importeerLijst, maakBedrijf } from "@/app/admin/acquisitieActions";
+import { exporteerVoorSellbird, importeerLijst, maakBedrijf, nooitBenaderenBestand } from "@/app/admin/acquisitieActions";
 
 export type LijstBedrijf = {
   id: string; naam: string; plaats: string | null; branche: string | null; bron: string; created_at: string;
   contacten: number; bruikbaar: number; afgemeld: number; fase: string | null;
+  /** Waarom dit bedrijf nooit benaderd wordt (staat al bij React2u), of null. */
+  beschermd: string | null;
 };
 
 const BRON_LABEL: Record<string, string> = { sellbird: "Sellbird", import: "Import", handmatig: "Handmatig" };
@@ -50,12 +52,13 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
     if (zoek && !b.naam.toLowerCase().includes(zoek.toLowerCase())) return false;
     return true;
   });
-  const alleGekozen = zichtbaar.length > 0 && zichtbaar.every((b) => gekozen.has(b.id));
+  const kiesbaar = zichtbaar.filter((b) => !b.beschermd);
+  const alleGekozen = kiesbaar.length > 0 && kiesbaar.every((b) => gekozen.has(b.id));
 
   const wissel = (id: string) => setGekozen((g) => { const n = new Set(g); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const wisselAlles = () => setGekozen((g) => {
     const n = new Set(g);
-    if (alleGekozen) zichtbaar.forEach((b) => n.delete(b.id)); else zichtbaar.forEach((b) => n.add(b.id));
+    if (alleGekozen) kiesbaar.forEach((b) => n.delete(b.id)); else kiesbaar.forEach((b) => n.add(b.id));
     return n;
   });
 
@@ -67,7 +70,8 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
       const r = await importeerLijst(await f.text(), importBranche || null);
       if (!r.ok) { setMelding({ ok: false, tekst: [r.fout, ...(r.problemen || []).slice(1, 6)].join("\n") }); return; }
       const extra = r.problemen.length ? `\nLet op:\n${r.problemen.slice(0, 6).join("\n")}` : "";
-      setMelding({ ok: true, tekst: `${r.bedrijven} nieuwe bedrijven, ${r.contacten} contacten. ${r.bestaand} bedrijven stonden er al.${extra}` });
+      const besch = r.beschermd ? ` ${r.beschermd} overgeslagen omdat ze al bij React2u staan (klantenbord, bellijst, offerte, ...).` : "";
+      setMelding({ ok: true, tekst: `${r.bedrijven} nieuwe bedrijven, ${r.contacten} contacten. ${r.bestaand} bedrijven stonden er al.${besch}${extra}` });
       if (bestand.current) bestand.current.value = "";
       router.refresh();
     });
@@ -84,7 +88,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
     start(async () => {
       const r = await exporteerVoorSellbird([...gekozen]);
       if (!r.ok) { setMelding({ ok: false, tekst: r.fout }); return; }
-      if (!r.aantal) { setMelding({ ok: false, tekst: "Geen bruikbare contacten in deze selectie (zonder e-mailadres, afgemeld of gewist)." }); return; }
+      if (!r.aantal) { setMelding({ ok: false, tekst: `Geen bruikbare contacten in deze selectie (zonder e-mailadres, afgemeld, gewist${r.beschermd ? " of bestaande relatie" : ""}).` }); return; }
       // UTF-8 met BOM, zodat Excel de tekens goed toont; Sellbird leest het ook zo.
       const url = URL.createObjectURL(new Blob(["﻿", r.csv], { type: "text/csv;charset=utf-8" }));
       const a = document.createElement("a");
@@ -94,12 +98,35 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
       URL.revokeObjectURL(url);
       const delen = [`${r.aantal} contacten geëxporteerd.`];
       if (r.overgeslagen) delen.push(`${r.overgeslagen} overgeslagen (afgemeld, gewist, dubbel of zonder geldig adres).`);
+      if (r.beschermd) delen.push(`${r.beschermd} niet meegenomen: bestaande relatie (klantenbord, bellijst, offerte, ...).`);
       if (r.zonderContact) delen.push(`${r.zonderContact} bedrijven hebben nog geen contactpersoon.`);
       setMelding({ ok: true, tekst: `${delen.join(" ")}\nImporteer het bestand met: sellbird import <bestand>.csv` });
     });
 
+  const downloadNooit = () =>
+    start(async () => {
+      const r = await nooitBenaderenBestand();
+      if (!r.ok) { setMelding({ ok: false, tekst: r.fout }); return; }
+      const url = URL.createObjectURL(new Blob([r.tekst], { type: "text/plain;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sellbird-nooit-benaderen.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+      setMelding({ ok: true, tekst: `${r.aantal} domeinen en adressen. Zet ze in Sellbird op de blokkadelijst:\nxargs -n1 sellbird suppressions add < sellbird-nooit-benaderen.txt` });
+    });
+
   return (
     <div className="space-y-6">
+      <section className="acard flex flex-wrap items-center gap-3 p-5" aria-labelledby="kop-nooit">
+        <div className="mr-auto max-w-[640px]">
+          <h2 id="kop-nooit" className="text-[15px] font-bold text-[#1c1a4e]">Nooit benaderen</h2>
+          <p className="text-[13px] text-black/55">
+            Klanten, leads en alles van het klantenbord, de bellijst, offertes, contracten, onboarding en partners. De admin exporteert ze nooit; Sellbird moet ze ook op de blokkadelijst hebben. Dat gaat automatisch als het script uit docs/sellbird.md draait, of met dit bestand.
+          </p>
+        </div>
+        <button type="button" className="abtn-ghost" onClick={downloadNooit} disabled={bezig}>Lijst downloaden</button>
+      </section>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="acard space-y-3 p-5" aria-labelledby="kop-import">
           <h2 id="kop-import" className="text-[15px] font-bold text-[#1c1a4e]">Lijst importeren</h2>
@@ -179,8 +206,11 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
               <tbody className="divide-y divide-black/[0.06]">
                 {zichtbaar.slice(0, 1000).map((b) => (
                   <tr key={b.id} className={gekozen.has(b.id) ? "bg-[#312e82]/[0.04]" : undefined}>
-                    <td className="py-2"><input type="checkbox" checked={gekozen.has(b.id)} onChange={() => wissel(b.id)} aria-label={`Kies ${b.naam}`} /></td>
-                    <td className="py-2 pr-3 font-semibold text-[#1c1a4e]">{b.naam}</td>
+                    <td className="py-2"><input type="checkbox" checked={!b.beschermd && gekozen.has(b.id)} disabled={Boolean(b.beschermd)} onChange={() => wissel(b.id)} aria-label={`Kies ${b.naam}`} /></td>
+                    <td className="py-2 pr-3 font-semibold text-[#1c1a4e]">
+                      {b.naam}
+                      {b.beschermd && <span title={b.beschermd} className="ml-2 rounded-full bg-[#eda100]/15 px-2 py-0.5 text-[11.5px] font-semibold text-[#8a5d00]">Bestaande relatie, nooit benaderen</span>}
+                    </td>
                     <td className="px-2 py-2 text-black/60">{b.plaats || "–"}</td>
                     <td className="px-2 py-2 text-black/60">{b.branche || "–"}</td>
                     <td className="px-2 py-2 tabular-nums text-black/60">

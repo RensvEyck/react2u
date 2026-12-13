@@ -5,7 +5,10 @@ import { requirePerm } from "@/lib/admin";
 import {
   bedrijfSleutel, faseRegel, isFase, leesLijst, sellbirdCsv, type ExportRij, type Fase,
 } from "@/lib/acquisitie";
-import { haalTeam } from "@/lib/acquisitieDb";
+import { haalBeschermdeRijen, haalTeam } from "@/lib/acquisitieDb";
+import { beschermdDoor, maakBescherming, nooitBenaderenLijst, trefferTekst } from "@/lib/beschermd";
+
+const GEEN_LIJST = "De lijst met bestaande relaties (klantenbord, bellijst, offertes) kon niet worden geladen. Uit voorzorg is er niets gedaan; probeer het opnieuw.";
 
 /*
  * Koude acquisitie (0068): wat het team in het beheer doet. Lezen en bewerken
@@ -167,7 +170,7 @@ export async function verwijderLead(leadId: string): Promise<void> {
 
 /* ---------- lijsten ---------- */
 
-export type ImportResultaat = { ok: true; bedrijven: number; contacten: number; bestaand: number; problemen: string[] } | { ok: false; fout: string; problemen?: string[] };
+export type ImportResultaat = { ok: true; bedrijven: number; contacten: number; bestaand: number; beschermd: number; problemen: string[] } | { ok: false; fout: string; problemen?: string[] };
 
 /**
  * Een lijst bedrijven (CSV) in koude acquisitie zetten, met bron "import".
@@ -181,14 +184,25 @@ export async function importeerLijst(tekstInvoer: string, brancheStandaard: stri
   const { rijen, problemen } = leesLijst(tekstInvoer);
   if (!rijen.length) return { ok: false, fout: problemen[0] || "Geen rijen gevonden.", problemen };
   const branche = tekst(brancheStandaard, 120);
+  const rijenBeschermd = await haalBeschermdeRijen(sb);
+  if (!rijenBeschermd) return { ok: false, fout: GEEN_LIJST };
+  const bescherming = maakBescherming(rijenBeschermd);
 
   const { data: bestaandeBedrijven } = await sb.from("acquisitie_bedrijven").select("id, sleutel").limit(20000);
   const perSleutel = new Map(((bestaandeBedrijven as { id: string; sleutel: string }[] | null) || []).map((b) => [b.sleutel, b.id]));
   const { data: bestaandeContacten } = await sb.from("acquisitie_contacten").select("email").not("email", "is", null).limit(50000);
   const bekend = new Set(((bestaandeContacten as { email: string }[] | null) || []).map((c) => c.email.toLowerCase()));
 
-  let bedrijven = 0, contacten = 0, bestaand = 0;
+  let bedrijven = 0, contacten = 0, bestaand = 0, beschermd = 0;
+  const beschermdeNamen: string[] = [];
   for (const r of rijen) {
+    // Bestaande klanten, leads en alles van het klantenbord komen er nooit in (0069).
+    const t = beschermdDoor(bescherming, { email: r.email, bedrijf: r.bedrijf, website: r.website });
+    if (t) {
+      beschermd++;
+      if (beschermdeNamen.length < 10) beschermdeNamen.push(`${r.bedrijf}: ${trefferTekst(t)}, overgeslagen.`);
+      continue;
+    }
     const sleutel = bedrijfSleutel(r.bedrijf);
     let bedrijfId = perSleutel.get(sleutel);
     if (!bedrijfId) {
@@ -206,7 +220,7 @@ export async function importeerLijst(tekstInvoer: string, brancheStandaard: stri
     }
   }
   revalidatePath("/admin/acquisitie/lijsten");
-  return { ok: true, bedrijven, contacten, bestaand, problemen: problemen.slice(0, 20) };
+  return { ok: true, bedrijven, contacten, bestaand, beschermd, problemen: [...beschermdeNamen, ...problemen].slice(0, 20) };
 }
 
 /** Eén bedrijf met de hand toevoegen, met eventueel een contactpersoon. */
@@ -216,6 +230,10 @@ export async function maakBedrijf(fd: FormData): Promise<Resultaat> {
   if (!naam) return { ok: false, fout: "Vul de naam van het bedrijf in." };
   const email = tekst(fd.get("email"), 254)?.toLowerCase() ?? null;
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, fout: "Het e-mailadres klopt niet." };
+  const rijenBeschermd = await haalBeschermdeRijen(sb);
+  if (!rijenBeschermd) return { ok: false, fout: GEEN_LIJST };
+  const t = beschermdDoor(maakBescherming(rijenBeschermd), { email, bedrijf: naam, website: tekst(fd.get("website")) });
+  if (t) return { ok: false, fout: `Niet toegevoegd: dit bedrijf ${trefferTekst(t)}. Bestaande relaties benadert koude acquisitie nooit.` };
   const { data, error } = await sb.from("acquisitie_bedrijven").insert({
     naam, sleutel: bedrijfSleutel(naam), plaats: tekst(fd.get("plaats"), 120), branche: tekst(fd.get("branche"), 120), website: tekst(fd.get("website")), bron: "handmatig",
   }).select("id").single();
@@ -232,25 +250,47 @@ export async function maakBedrijf(fd: FormData): Promise<Resultaat> {
  * De gekozen bedrijven als CSV voor `sellbird import`: hun contacten met een
  * e-mailadres, zonder afgemelde en gewiste. De browser maakt er een bestand van.
  */
-export async function exporteerVoorSellbird(bedrijfIds: string[]): Promise<{ ok: true; csv: string; aantal: number; overgeslagen: number; zonderContact: number } | { ok: false; fout: string }> {
+export async function exporteerVoorSellbird(bedrijfIds: string[]): Promise<{ ok: true; csv: string; aantal: number; overgeslagen: number; zonderContact: number; beschermd: number } | { ok: false; fout: string }> {
   const { sb } = await requirePerm("bellijst");
   const ids = bedrijfIds.filter((i) => UUID.test(i)).slice(0, 5000);
   if (!ids.length) return { ok: false, fout: "Kies eerst een of meer bedrijven." };
+  const rijenBeschermd = await haalBeschermdeRijen(sb);
+  if (!rijenBeschermd) return { ok: false, fout: GEEN_LIJST };
+  const bescherming = maakBescherming(rijenBeschermd);
+  let beschermd = 0;
   const rijen: ExportRij[] = [];
   const metContact = new Set<string>();
   for (let i = 0; i < ids.length; i += 200) {
     const { data, error } = await sb
       .from("acquisitie_contacten")
-      .select("bedrijf_id, naam, functie, email, telefoon, linkedin_url, opt_out, gewist_at, bedrijf:acquisitie_bedrijven(naam)")
+      .select("bedrijf_id, naam, functie, email, telefoon, linkedin_url, opt_out, gewist_at, bedrijf:acquisitie_bedrijven(naam, website)")
       .in("bedrijf_id", ids.slice(i, i + 200));
     if (error) return { ok: false, fout: "De contacten konden niet worden opgehaald." };
-    for (const c of (data as unknown as { bedrijf_id: string; naam: string | null; functie: string | null; email: string | null; telefoon: string | null; linkedin_url: string | null; opt_out: boolean; gewist_at: string | null; bedrijf: { naam: string } | { naam: string }[] | null }[]) || []) {
+    for (const c of (data as unknown as { bedrijf_id: string; naam: string | null; functie: string | null; email: string | null; telefoon: string | null; linkedin_url: string | null; opt_out: boolean; gewist_at: string | null; bedrijf: { naam: string; website: string | null } | { naam: string; website: string | null }[] | null }[]) || []) {
       metContact.add(c.bedrijf_id);
       const b = Array.isArray(c.bedrijf) ? c.bedrijf[0] : c.bedrijf;
+      // Bestaande klanten, leads en alles van het klantenbord gaan nooit naar Sellbird (0069).
+      if (beschermdDoor(bescherming, { email: c.email, bedrijf: b?.naam, website: b?.website })) {
+        beschermd++;
+        continue;
+      }
       rijen.push({ email: c.email, naam: c.naam, functie: c.functie, bedrijf: b?.naam ?? "", telefoon: c.telefoon, linkedin_url: c.linkedin_url, opt_out: c.opt_out, gewist: Boolean(c.gewist_at) });
     }
   }
   const { csv, aantal, overgeslagen } = sellbirdCsv(rijen);
-  return { ok: true, csv, aantal, overgeslagen, zonderContact: ids.length - metContact.size };
+  return { ok: true, csv, aantal, overgeslagen, zonderContact: ids.length - metContact.size, beschermd };
+}
+
+/**
+ * De nooit-benaderen-lijst voor Sellbird, als tekst: één domein of adres per
+ * regel, voor `sellbird suppressions add` of compliance.do_not_contact.
+ * Dezelfde lijst als api/sellbird/nooit-benaderen, voor wie hem met de hand zet.
+ */
+export async function nooitBenaderenBestand(): Promise<{ ok: true; tekst: string; aantal: number } | { ok: false; fout: string }> {
+  const { sb } = await requirePerm("bellijst");
+  const rijen = await haalBeschermdeRijen(sb);
+  if (!rijen) return { ok: false, fout: GEEN_LIJST };
+  const lijst = nooitBenaderenLijst(rijen);
+  return { ok: true, tekst: lijst.join("\n") + (lijst.length ? "\n" : ""), aantal: lijst.length };
 }
 

@@ -1,5 +1,6 @@
 import type { Bedrijf, Contact, Lead } from "./acquisitie";
 import type { Repo } from "./sellbirdVerwerken";
+import type { BeschermdRij } from "./beschermd";
 
 /**
  * Een Repo in het geheugen, alleen voor de tests van de Sellbird-webhook. Doet
@@ -17,8 +18,19 @@ export function nepRepo() {
     leads: [] as Lead[],
     activiteiten: [] as { lead_id: string; soort: string; inhoud: string; op: string; sellbird_event_id: string }[],
     blokkades: new Set<string>(),
+    beschermd: [] as BeschermdRij[],
+    gezien: new Map<string, { bron: string; aantal: number }>(),
   };
   const repo: Repo = {
+    async beschermdeLijst() {
+      return db.beschermd;
+    },
+    async zagBeschermd(r) {
+      const oud = db.gezien.get(r.email);
+      if (oud) { oud.aantal++; return false; }
+      db.gezien.set(r.email, { bron: r.bron, aantal: 1 });
+      return true;
+    },
     async claim(e) {
       const oud = db.events.get(e.id);
       if (oud) return oud.verwerkt_at ? "dubbel" : "nieuw";
