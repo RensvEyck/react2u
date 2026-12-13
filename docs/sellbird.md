@@ -51,24 +51,85 @@ import. Laat hem automatisch bijwerken op de machine waar Sellbird draait:
 
 ```sh
 #!/bin/sh
-# sellbird-nooit-benaderen.sh: elk uur via cron, in de map van Sellbird.
-# Voegt alleen nieuwe regels toe; een fout bij het ophalen laat alles zoals het was.
+# sellbird-nooit-benaderen.sh: haalt de nooit-benaderen-lijst van React2u op en
+# zet nieuwe regels op de blokkadelijst van Sellbird. Elk uur via cron.
+# Een fout laat alles zoals het was: de volgende run probeert het opnieuw.
 set -eu
-cd /pad/naar/sellbird
-curl -fsS -H "Authorization: Bearer $SELLBIRD_SYNC_TOKEN" \
-  https://www.react2u.nl/api/sellbird/nooit-benaderen > nooit.nieuw
+
+# --- Aanpassen ---
+SELLBIRD_MAP=/pad/naar/sellbird
+# Map waar `sellbird` staat (zie `command -v sellbird`), vooraan in PATH:
+PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+URL=https://www.react2u.nl/api/sellbird/nooit-benaderen
+# Eén regel "Authorization: Bearer <token>", chmod 600. Zo staat het token
+# niet in de crontab en niet in de lijst met processen.
+HEADER="$HOME/.sellbird-sync-header"
+# -----------------
+
+export PATH
+# Cron heeft een andere taalinstelling dan een terminal; sort en comm moeten
+# bij elke run hetzelfde sorteren, anders kan een nieuwe regel wegvallen.
+export LC_ALL=C
+
+nu() { date '+%Y-%m-%d %H:%M:%S'; }
+trap 's=$?; [ "$s" -eq 0 ] || echo "$(nu) FOUT (code $s): niets bijgewerkt"' EXIT
+
+cd "$SELLBIRD_MAP"
+curl -fsS --max-time 60 -H @"$HEADER" "$URL" > nooit.nieuw
 touch nooit.gedaan
-sort -u nooit.nieuw | comm -13 nooit.gedaan - | while read -r regel; do
+sort -u nooit.nieuw | comm -13 nooit.gedaan - > nooit.toevoegen
+nieuw=0
+while read -r regel; do
   sellbird suppressions add "$regel" >/dev/null
-done
+  nieuw=$((nieuw + 1))
+done < nooit.toevoegen
 sort -u nooit.nieuw > nooit.gedaan
+rm -f nooit.toevoegen
+echo "$(nu) ok: $(wc -l < nooit.gedaan | tr -d ' ') op de lijst, $nieuw nieuw toegevoegd"
 ```
 
-```cron
-7 * * * * SELLBIRD_SYNC_TOKEN=... /pad/naar/sellbird-nooit-benaderen.sh
-```
+Instellen, als de gebruiker onder wie Sellbird draait:
 
-Draai het script één keer met de hand **vóór de eerste campagne**. Zonder
+1. Sla het script op als `sellbird-nooit-benaderen.sh`, zet bovenin `SELLBIRD_MAP`
+   op de map van Sellbird, en maak het uitvoerbaar: `chmod +x sellbird-nooit-benaderen.sh`.
+2. Kijk met `command -v sellbird` waar `sellbird` staat. Staat die map niet in de
+   `PATH`-regel van het script, zet hem er dan vooraan bij. Cron kent zelf maar een
+   paar mappen.
+3. Zet het token in een bestand dat alleen jij kunt lezen (`<token>` is de waarde van
+   `SELLBIRD_SYNC_TOKEN` in Vercel):
+
+   ```sh
+   umask 077
+   printf 'Authorization: Bearer %s\n' '<token>' > ~/.sellbird-sync-header
+   chmod 600 ~/.sellbird-sync-header
+   ```
+
+4. De eerste run met de hand, en dan controleren dat jullie klanten erin staan:
+
+   ```sh
+   /pad/naar/sellbird-nooit-benaderen.sh && sellbird suppressions
+   ```
+
+5. De regel voor de crontab (`crontab -e`), elk uur op minuut 7, met een log:
+
+   ```cron
+   7 * * * * /pad/naar/sellbird-nooit-benaderen.sh >> /pad/naar/sellbird/nooit.log 2>&1
+   ```
+
+   In `nooit.log` komt na elke run een regel `ok: … op de lijst, … nieuw toegevoegd`,
+   of `FOUT (code …): niets bijgewerkt`. Bij een fout blijft alles zoals het was,
+   en de volgende run probeert het opnieuw.
+
+Waarom het script er zo uitziet:
+- `LC_ALL=C`: cron heeft een andere taalinstelling dan een terminal. Zonder deze regel
+  sorteren de run met de hand en de cron-runs anders, en kan `comm` een nieuwe klant
+  zonder foutmelding overslaan.
+- Een eigen `PATH`: zodat cron `sellbird` vindt.
+- `curl -H @bestand`: het token staat niet in de crontab en niet in de lijst met
+  processen (`ps`). Dit vraagt curl 7.55 of nieuwer.
+- Een logregel na elke run, ook als die misgaat.
+
+Doe stap 4 **vóór de eerste campagne**. Het adres `/api/sellbird/nooit-benaderen` bestaat pas als deze code online staat. Zonder
 script kan het ook met de hand: Lijsten → Nooit benaderen → Lijst downloaden,
 en dan `xargs -n1 sellbird suppressions add < sellbird-nooit-benaderen.txt`.
 
