@@ -127,7 +127,9 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
 
   stap("Het bord");
   await page.goto(`${BASIS}/admin/acquisitie`);
-  await page.waitForSelector("h1:has-text('Koude acquisitie')");
+  // De kop van het bord heet Pipeline; "Koude acquisitie · Sellbird" staat erboven als kicker.
+  await page.waitForSelector("h1:has-text('Pipeline')");
+  check(await page.locator("text=Koude acquisitie · Sellbird").count(), "kicker Koude acquisitie");
   check(await page.locator('nav a[href="/admin/acquisitie"]').count(), "Koude acquisitie staat in het menu");
   check(await page.locator("text=Klaar om toe te wijzen").count(), "strook Klaar om toe te wijzen");
   for (const f of ["Benaderd", "Gereageerd", "Afspraak", "Offerte", "Klant", "Afgewezen"]) check(await page.locator(`text=${f}`).count(), `kolom ${f}`);
