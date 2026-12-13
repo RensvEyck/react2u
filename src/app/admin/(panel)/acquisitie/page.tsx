@@ -1,0 +1,34 @@
+import { requirePerm } from "@/lib/admin";
+import { isMissingTable } from "@/lib/dbErrors";
+import { haalLeads, haalTeam } from "@/lib/acquisitieDb";
+import Bord from "@/components/admin/acquisitie/Bord";
+import { AcquisitieKop, NogNietAan } from "@/components/admin/acquisitie/bits";
+
+/**
+ * Koude acquisitie (0068): het pipelinebord met de leads die Sellbird meldt.
+ * Een eigen omgeving, los van de bellijst en het klantenbord; pas bij een
+ * offerte stapt een lead over naar het gewone traject.
+ */
+export default async function AcquisitiePagina() {
+  const { sb, admin, user } = await requirePerm("bellijst");
+  const [{ leads, fout }, team] = await Promise.all([haalLeads(sb), haalTeam(sb)]);
+
+  return (
+    <>
+      <AcquisitieKop
+        actief="bord"
+        titel="Pipeline"
+        uitleg="Leads uit Sellbird per fase. Sleep een kaart naar een andere kolom om de fase te wijzigen; dat komt in de tijdlijn van de lead. Concepten keur je goed in Sellbird zelf."
+      />
+      {fout && isMissingTable(fout) ? (
+        <NogNietAan />
+      ) : leads.length === 0 ? (
+        <div className="acard p-8 text-center text-[14px] text-black/55">
+          Nog geen leads. Zodra Sellbird een event stuurt naar <code className="rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13px]">/api/sellbird/webhook</code>, verschijnen ze hier. Zie de README voor het instellen.
+        </div>
+      ) : (
+        <Bord leads={leads} team={team} ik={admin.email} ikId={user.id} />
+      )}
+    </>
+  );
+}

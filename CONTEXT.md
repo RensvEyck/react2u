@@ -28,6 +28,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Certificaat** (`certificates`) | Keurmerk op de site, vrije lijst van `{image, alt, href}`. De lijst bepaalt welke keurmerken er staan (voet, dienstpagina's, Over React2u, Certificeringen, offerte, brochure, onboarding, pdf's, de voet van de klantmails); SBCA, ISO 9001, ISO 27001, ISO 27701 en OVAL krijgen het logo van de site ([`lib/keurmerken.ts`](src/lib/keurmerken.ts)). `href` mag leeg — dan geen doorklik. |
 | **Lead** (`leads`) | Iemand die gebeld moet worden, met belstatus, notities en een terugbeldatum. Staat op `/admin/bellijst`. Handmatig toe te voegen of vanuit het Postvak IN — zie *Van Postvak IN naar bellijst*. Interne data, zie de RLS-uitzondering hieronder. |
 | **Te bellen** | Wat vandaag op de bellijst staat: status `te_bellen` of `terugbellen` waarvan de datum is bereikt of ontbreekt, en `niet_bereikt` met een bereikte datum. Bepaald door `needsCall()` in [`src/lib/leads.ts`](src/lib/leads.ts). De werkrij op *Vandaag* deelt dit op in beloften en voorraad — zie *De bellijst in de werkrij* onder Klantenbord. |
+| **Koude acquisitie** (`acquisitie_*`) | Bedrijven, contacten, leads en tijdlijn uit de koude outreach van Sellbird, los van de bellijst en het klantenbord. Fases *Benaderd*, *Gereageerd*, *Afspraak*, *Offerte*, *Klant*, *Afgewezen*. Op `/admin/acquisitie`, zie *Koude acquisitie (Sellbird)*. |
 | **Bezoek** (`page_views`) | Eén paginaweergave. Bevat géén IP-adres: alleen de afgeleide organisatie en een bezoekershash die dagelijks roteert. Zie `/admin/bezoek`. |
 | **Bedrijfsbezoek** | Een bezoek waarvan het IP naar een organisatie herleidt (`is_company`), via de netwerkeigenaar of reverse DNS. Providers en datacenters vallen af — zie [`src/lib/companies.ts`](src/lib/companies.ts). Zie *Bedrijfsbezoek*. |
 | **Warm / lauw / koud** | Interesse-score van een herkend bedrijf, uit bezoeken, terugkomen en welke pagina's (contact en diensten zwaar, vacatures niet). Zie `score()` in `companies.ts`. |
@@ -116,7 +117,7 @@ een verwijderde gebruiker, een gewijzigde rol of een uitgeklede rechtenlijst.
 Zonder dat slot is één verkeerde klik genoeg om iedereen buiten te sluiten, en
 is alleen een ingreep in de database nog een uitweg.
 
-**Er is nu wél een service-role-sleutel**, voor precies drie dingen waar de
+**Er is nu wél een service-role-sleutel**, voor precies vier dingen waar de
 sleutel van een ingelogde beheerder niet bij kan: auth-beheer voor iemand anders
 (een account aanmaken bij het uitnodigen, en bij Gebruikers zien wie
 tweestapsverificatie aan heeft en die herstellen na een kwijtgeraakte telefoon),
@@ -124,7 +125,9 @@ het cv uit het publieke sollicitatieformulier in de bucket zetten
 ([`src/lib/cvs.ts`](src/lib/cvs.ts), ná honeypot, limiet, type- en
 groottecontrole — zodat de publieke sleutel geen schrijfrecht op `cvs` meer
 nodig heeft, migratie 0014), en de dagelijkse opschoning van verlopen
-sollicitaties (`api/cron/opruimen`). Zie
+sollicitaties (`api/cron/opruimen`), en de Sellbird-webhook
+(`api/sellbird/webhook`, pas ná een geldige HMAC-handtekening; zie *Koude
+acquisitie (Sellbird)*). Zie
 [`src/lib/supabase/admin.ts`](src/lib/supabase/admin.ts) — die importeert
 `server-only`, zodat de build faalt als het bestand ooit in een client component
 belandt. Gebruik hem nooit in het adminpaneel: die sleutel omzeilt alle RLS, en
@@ -2960,6 +2963,45 @@ met de laatste stand en soms een contactpersoon.
   via de nep-Resend, en de ochtend- en salesmail via de cron), `lib/werkrij.test.ts`,
   `lib/klantMail.test.ts`, `lib/belAfloop.test.ts`, `lib/ochtendmail.test.ts` en
   `lib/salesmail.test.ts`.
+
+## Koude acquisitie (Sellbird)
+
+Sinds migratie [0068](supabase/migrations/0068_koude_acquisitie.sql) (Rens, 13
+dec 2026: koude acquisitie uit Sellbird volgen in de admin, "een aparte omgeving
+zodat de normale leads en de salesbird niet door elkaar gaan"), achter het
+salesrecht `bellijst`: [`/admin/acquisitie`](src/app/admin/(panel)/acquisitie/page.tsx).
+Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
+
+- **Los van alles**: eigen tabellen (`acquisitie_bedrijven`, `_contacten`,
+  `_leads`, `_activiteiten`), niet de bellijst (`leads`) en niet het
+  klantenbord (`klanten`). De overstap gaat via een offerte: "Offerte maken" op
+  de leadpagina opent `/admin/offertes/nieuw?acquisitie=<id>`. De nieuwe offerte
+  zet de lead op *Offerte* (`koppelAanAcquisitie`), en de bestaande trigger van
+  het klantenbord maakt dan de kaart.
+- **Geen Sellbird-code** (AGPL-3.0). Alleen de webhook komt binnen en alleen een
+  CSV voor `sellbird import` gaat eruit. Concepten goedkeuren blijft in Sellbird.
+- **Webhook** [`api/sellbird/webhook`](src/app/api/sellbird/webhook/route.ts):
+  - De logica staat in [`lib/sellbirdVerwerken.ts`](src/lib/sellbirdVerwerken.ts) (los
+    testbaar met een nep-opslag) en [`lib/sellbird.ts`](src/lib/sellbird.ts) (handtekening,
+    event lezen, plan).
+  - Eerst de handtekening, dan `sellbird_events` claimen op event-id (een dubbel event doet niets),
+    dan verwerken. Een fout geeft 500, zodat Sellbird het opnieuw probeert.
+  - Sellbird zet een lead alleen vooruit (`sellbirdMagNaar`). Wat het team met de hand doet, gaat voor.
+- **Schermen**:
+  - Bord met slepen; elke verplaatsing komt in de tijdlijn.
+  - Leadpagina met tijdlijn, eigenaar en notitie.
+  - Activiteit: feed van vandaag en deze week, per teamlid, ververst elke 30 s.
+  - Cijfers per week en per campagne.
+  - Lijsten: import en export.
+- **Rechten**: `bellijst` mag alles zien en bewerken. Verwijderen en wissen
+  vragen het nieuwe recht `persoonsgegevens_wissen` (RLS op delete, en de functie
+  `acquisitie_contact_wissen`).
+- **Wissen** laat de lead en de cijfers staan, maar haalt de persoon eruit:
+  - De velden van het contact en de tekst van de tijdlijn worden leeggemaakt.
+  - De ruwe payloads in `sellbird_events` worden op null gezet.
+  - Het e-mailadres gaat als sha-256 op `acquisitie_blokkades`, zodat een nieuw event het niet terugzet.
+- Testleads: [`supabase/seed/acquisitie_testleads.sql`](supabase/seed/acquisitie_testleads.sql)
+  (geen migratie). Browsertest: `e2e/acquisitie.cjs`.
 
 ## Klantenlijst en stamkaart
 

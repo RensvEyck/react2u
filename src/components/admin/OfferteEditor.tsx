@@ -28,7 +28,7 @@ export type EditorBegin = Partial<Pick<
   | "id" | "status" | "bedrijf" | "contactpersoon" | "email" | "telefoon" | "medewerkers" | "titel" | "intro" | "geldig_tot" | "ingangsdatum"
   | "afzender_naam" | "afzender_functie" | "afzender_email" | "afzender_telefoon" | "vorm" | "betreft" | "inhoud" | "voorwaarden" | "factuur"
   | "herkomst" | "herkomst_toelichting"
->> & { regels?: Regel[]; vervolg?: Stap[] | null };
+>> & { regels?: Regel[]; vervolg?: Stap[] | null; /** De lead uit koude acquisitie (0068) waar deze offerte voor is; alleen bij een nieuwe offerte. */ acquisitie_lead_id?: string };
 
 /** Tekstvak met een knop om te zien hoe het er voor de klant uitziet (OfferteTekst). */
 function TekstVeld({
@@ -235,6 +235,7 @@ export default function OfferteEditor({
       onInput={() => setDirty(true)}
     >
       {begin.id && <input type="hidden" name="id" value={begin.id} />}
+      {!begin.id && begin.acquisitie_lead_id && <input type="hidden" name="acquisitie_lead_id" value={begin.acquisitie_lead_id} />}
       <input type="hidden" name="regels" value={JSON.stringify(regels)} />
       <input type="hidden" name="vorm" value={vorm} />
       <input type="hidden" name="vervolg" value={JSON.stringify(vervolg.filter((s) => s.kop.trim()))} />

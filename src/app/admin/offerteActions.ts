@@ -12,6 +12,7 @@ import { isHerkomst } from "@/lib/herkomst";
 import { sendOfferte, offerteUrl } from "@/lib/mail";
 import { offerteSamenvatting } from "@/lib/offerteMail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
+import { koppelAanAcquisitie } from "@/lib/acquisitieDb";
 
 /*
  * Offertes in het beheer (migratie 0024). Alles achter het salesrecht
@@ -122,6 +123,9 @@ export async function saveOfferte(_prev: OfferteFormState, fd: FormData): Promis
   if (error || !data) return { fout: foutUit(error) };
   const nieuw = (data as { id: string }).id;
   await log(sb, nieuw, "aangemaakt", admin.email);
+  // Vanuit koude acquisitie (0068): de lead krijgt deze offerte en gaat naar fase offerte.
+  const lead = String(fd.get("acquisitie_lead_id") || "");
+  if (/^[0-9a-f-]{36}$/.test(lead)) await koppelAanAcquisitie(sb, lead, nieuw, admin.email);
   ververs();
   redirect(`/admin/offertes/${nieuw}?opgeslagen=offerte-nieuw`);
 }

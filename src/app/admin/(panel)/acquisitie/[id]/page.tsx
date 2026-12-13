@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { LuArrowLeft, LuFilePenLine, LuMail, LuPhone, LuTrash2, LuEraser } from "react-icons/lu";
+import { requirePerm } from "@/lib/admin";
+import { ACTIVITEIT_SOORTEN, toeTeWijzen } from "@/lib/acquisitie";
+import { haalLead, haalTeam } from "@/lib/acquisitieDb";
+import { verwijderLead, wisContact } from "@/app/admin/acquisitieActions";
+import ConfirmButton from "@/components/admin/ConfirmButton";
+import { BedrijfForm, ContactForm, LeadStatus, NotitieForm } from "@/components/admin/acquisitie/LeadBeheer";
+import { FasePil, tijdstip } from "@/components/admin/acquisitie/bits";
+
+/**
+ * Eén lead uit koude acquisitie: de tijdlijn met alle mails, antwoorden en
+ * notities, eigenaar en fase, de gegevens van bedrijf en contact, en de knop
+ * die de bestaande offerteflow opent. Verwijderen en wissen alleen met het
+ * recht persoonsgegevens_wissen.
+ */
+export default async function LeadPagina({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const { sb, admin, user } = await requirePerm("bellijst");
+  const [gevonden, team] = await Promise.all([haalLead(sb, id), haalTeam(sb)]);
+  if (!gevonden) notFound();
+  const { lead, activiteiten, offerte } = gevonden;
+  const magWissen = admin.permissions.includes("persoonsgegevens_wissen");
+  const c = lead.contact;
+
+  return (
+    <div className="space-y-6">
+      <Link href="/admin/acquisitie" className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-black/50 hover:text-[#312e82]">
+        <LuArrowLeft /> Pipeline
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-black/40">Koude acquisitie</p>
+          <h1 className="font-heading text-[26px] font-bold text-[#312e82]">{lead.bedrijf?.naam ?? "Onbekend bedrijf"}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-black/55">
+            <FasePil fase={lead.fase} />
+            {c && !c.gewist_at && c.naam && <span>{c.naam}{c.functie ? `, ${c.functie}` : ""}</span>}
+            {c && !c.gewist_at && c.email && <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuMail />{c.email}</a>}
+            {c && !c.gewist_at && c.telefoon && <a href={`tel:${c.telefoon.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuPhone />{c.telefoon}</a>}
+            {c?.opt_out && <span className="rounded-full bg-[#fdeef4] px-2 py-0.5 text-[11.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+            {toeTeWijzen(lead) && <span className="rounded-full bg-[#f0edff] px-2 py-0.5 text-[11.5px] font-bold uppercase text-[#6250d6]">klaar om toe te wijzen</span>}
+          </div>
+        </div>
+        {offerte ? (
+          <Link href={`/admin/offertes/${offerte.id}`} className="abtn"><LuFilePenLine /> Offerte {offerte.nummer ?? ""} ({offerte.status})</Link>
+        ) : (
+          <Link href={`/admin/offertes/nieuw?acquisitie=${lead.id}`} className="abtn"><LuFilePenLine /> Offerte maken</Link>
+        )}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+        <div className="min-w-0 space-y-6">
+          <LeadStatus lead={lead} team={team} ik={admin.email} ikId={user.id} />
+          <NotitieForm leadId={lead.id} />
+
+          <section className="acard p-5" aria-labelledby="tijdlijn-kop">
+            <h2 id="tijdlijn-kop" className="mb-3 text-[15px] font-bold text-[#1c1a4e]">Tijdlijn</h2>
+            {activiteiten.length === 0 ? (
+              <p className="text-[14px] text-black/50">Nog niets gebeurd.</p>
+            ) : (
+              <ol className="space-y-3">
+                {activiteiten.map((a) => (
+                  <li key={a.id} className="rounded-[12px] border border-black/[0.06] bg-white p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+                      <span className="flex items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 font-bold ${a.soort === "antwoord" ? "bg-[#f0edff] text-[#6250d6]" : a.soort === "afspraak" ? "bg-[#e9f8f1] text-[#0a7a4b]" : a.soort === "afmelding" || a.soort === "gewist" ? "bg-[#fdeef4] text-[#b0204f]" : "bg-black/[0.05] text-black/60"}`}>
+                          {ACTIVITEIT_SOORTEN[a.soort] ?? a.soort}
+                        </span>
+                        <span className="text-black/45">{a.bron === "sellbird" ? "Sellbird" : a.door ?? "Beheer"}</span>
+                      </span>
+                      <time dateTime={a.op} className="text-black/40">{tijdstip(a.op)}</time>
+                    </div>
+                    <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-[#1c1a4e]">{a.inhoud}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        <aside className="space-y-6">
+          <BedrijfForm lead={lead} />
+          <ContactForm lead={lead} />
+          <section className="acard space-y-2 p-5 text-[13px] text-black/55">
+            <p>Bron in Sellbird: {lead.bron ?? "onbekend"}{lead.campagne ? ` · campagne ${lead.campagne}` : ""}</p>
+            <p>Aangemaakt {tijdstip(lead.created_at)} · laatst actief {tijdstip(lead.laatst_actief)}</p>
+          </section>
+          {magWissen && (
+            <section className="acard space-y-3 border-[#e75387]/20 p-5" aria-labelledby="wissen-kop">
+              <h2 id="wissen-kop" className="text-[15px] font-bold text-[#b0204f]">Verwijderen en wissen</h2>
+              <p className="text-[13px] text-black/55">
+                Op verzoek van de persoon (AVG). Wissen haalt naam, e-mail, functie en telefoon weg, en de inhoud van antwoorden en notities. In Sellbird zelf staat de persoon dan nog: zet hem daar op de never-email-lijst.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {c && !c.gewist_at && (
+                  <ConfirmButton action={wisContact.bind(null, c.id, lead.id)} message="De persoonsgegevens van deze contactpersoon wissen? Dit kan niet ongedaan worden gemaakt." className="abtn-ghost !text-[#b0204f]">
+                    <LuEraser /> Contactgegevens wissen
+                  </ConfirmButton>
+                )}
+                <ConfirmButton action={verwijderLead.bind(null, lead.id)} message="Deze lead met zijn hele tijdlijn verwijderen?" className="abtn-ghost !text-[#b0204f]">
+                  <LuTrash2 /> Lead verwijderen
+                </ConfirmButton>
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

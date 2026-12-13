@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
  * Client met de service-role-sleutel. **Omzeilt alle RLS.**
  *
  * De rest van dit project werkt bewust zonder deze sleutel — zie CONTEXT.md.
- * Er zijn precies drie dingen die niet zonder kunnen, en meer horen er niet
+ * Er zijn precies vier dingen die niet zonder kunnen, en meer horen er niet
  * bij te komen:
  *
  * - auth-beheer voor iemand anders (`auth.admin`): een account aanmaken bij het
@@ -14,7 +14,9 @@ import { createClient } from "@supabase/supabase-js";
  * - een cv uit het publieke formulier in de bucket zetten (src/lib/cvs.ts),
  *   zodat de publieke sleutel daar geen schrijfrecht meer nodig heeft;
  * - de dagelijkse opschoning van verlopen sollicitaties (api/cron/opruimen),
- *   want daar is geen ingelogde beheerder.
+ *   want daar is geen ingelogde beheerder;
+ * - de webhook van Sellbird (api/sellbird/webhook, koude acquisitie 0068):
+ *   ook daar is niemand ingelogd. Pas ná de controle van de handtekening.
  *
  * Regels die hier gelden:
  *
@@ -24,7 +26,8 @@ import { createClient } from "@supabase/supabase-js";
  * 2. **Nooit zonder eigen controle aanroepen.** Uitnodigen en tweestaps
  *    herstellen controleren eerst `requirePerm("gebruikers")` (herstellen ook
  *    dat je zelf met een code bent ingelogd); het cv-formulier honeypot, limiet, type en
- *    grootte; de cron-route het geheim in de Authorization-header.
+ *    grootte; de cron-route het geheim in de Authorization-header; de
+ *    Sellbird-webhook de HMAC-handtekening met SELLBIRD_WEBHOOK_SECRET.
  * 3. **Nooit in de browser.** De import van `server-only` bovenaan laat de
  *    build falen zodra dit bestand in een client component belandt — dat is een
  *    hardere garantie dan een afspraak.

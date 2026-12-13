@@ -7,6 +7,9 @@ import { LuCircleCheck, LuCircleAlert } from "react-icons/lu";
 // hebben. Ontbreekt er één, dan krijgt de gebruiker "Er ging iets mis" en moet
 // hij raden — precies het geval waarin je juist wilt weten wát er scheelt.
 const FOUT_TEKST: Record<string, string> = {
+  wissen: "Wissen lukte niet. Probeer het opnieuw; blijft het misgaan, kijk dan of migratie 0068 gedraaid is.",
+  verwijderen: "Verwijderen lukte niet. Mogelijk mis je het recht Persoonsgegevens wissen.",
+  onbekend: "Dit onderdeel bestaat niet (meer).",
   json: "Opslaan mislukt — ongeldige invoer.",
   "titel-of-slug": "Vul een titel en URL-slug in.",
   "slug-bestaat-al": "Dit adres (URL-slug) is al in gebruik — kies een ander.",
@@ -247,6 +250,8 @@ const OK_TEKST: Record<string, string> = {
   "evaluatie-heropend": "De evaluatie staat weer open.",
   "evaluatie-link": "Nieuwe link gemaakt. De oude werkt niet meer.",
   "sjabloon-standaard": "Terug naar de standaardversie.",
+  "acquisitie-gewist": "Persoonsgegevens gewist. Het adres staat op de blokkadelijst; wis de persoon ook in Sellbird (never-email-lijst).",
+  "acquisitie-verwijderd": "Lead verwijderd, met zijn tijdlijn.",
 };
 
 export default function Toast() {

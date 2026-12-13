@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { requirePerm } from "@/lib/admin";
 import OfferteEditor, { type EditorBegin } from "@/components/admin/OfferteEditor";
-import { laadCatalogus, laadSjablonen, standaardAfzender, uitAanvraag, uitBrochure } from "@/lib/offerteBeheer";
+import { laadCatalogus, laadSjablonen, standaardAfzender, uitAanvraag, uitAcquisitie, uitBrochure } from "@/lib/offerteBeheer";
 import { datumOver, GELDIG_DAGEN, VORMEN, type Vorm, VORM_GROEPEN } from "@/lib/offertes";
 import { aantalOnderdelen, sjabloonVoorStart, type Sjabloon } from "@/lib/offerteSjablonen";
-import { LuArrowLeft, LuInbox, LuFilePlus, LuSettings2, LuChevronRight } from "react-icons/lu";
+import { LuArrowLeft, LuInbox, LuFilePlus, LuSettings2, LuChevronRight, LuSend } from "react-icons/lu";
 
 /**
  * Nieuwe offerte. Eerst de vorm: een sjabloon met tekst, onderdelen,
  * voorwaarden en geldigheid (lib/offerteSjablonen.ts, plus wat het team
  * aanpaste). Daarna de editor met alles ingevuld. Vanuit een offerteaanvraag
  * in het Postvak IN (?bericht=<id>) staan klant en aansluiting al klaar.
+ * Vanuit koude acquisitie (?acquisitie=<lead-id>, 0068) bedrijf en
+ * contactpersoon; bij opslaan krijgt de lead de offerte.
  */
 export default async function NieuweOfferte({
   searchParams,
 }: {
-  searchParams: Promise<{ bericht?: string; start?: string; sjabloon?: string; brochure?: string }>;
+  searchParams: Promise<{ bericht?: string; start?: string; sjabloon?: string; brochure?: string; acquisitie?: string }>;
 }) {
   const { sb, user, admin } = await requirePerm("bellijst");
-  const { bericht, start, sjabloon, brochure } = await searchParams;
+  const { bericht, start, sjabloon, brochure, acquisitie } = await searchParams;
   const catalogus = await laadCatalogus(sb);
   const [{ sjablonen }, afzender, aanvraag] = await Promise.all([
     laadSjablonen(sb, catalogus),
@@ -27,9 +29,10 @@ export default async function NieuweOfferte({
   ]);
   // Vanuit een brochure (0030): dezelfde prospect en afzender, de rest kies je hier.
   const vanBrochure = brochure && /^[0-9a-f-]{36}$/.test(brochure) ? await uitBrochure(sb, brochure) : null;
+  const vanAcquisitie = acquisitie && /^[0-9a-f-]{36}$/.test(acquisitie) ? await uitAcquisitie(sb, acquisitie) : null;
 
   const sleutel = sjabloon || sjabloonVoorStart(start) || (aanvraag ? `verzuim-${aanvraag.startpunt}` : null);
-  const terugNaarKiezer = bericht && aanvraag ? `?bericht=${bericht}&sjabloon=kies` : brochure ? `?brochure=${brochure}&sjabloon=kies` : "";
+  const terugNaarKiezer = bericht && aanvraag ? `?bericht=${bericht}&sjabloon=kies` : brochure ? `?brochure=${brochure}&sjabloon=kies` : vanAcquisitie ? `?acquisitie=${acquisitie}&sjabloon=kies` : "";
   const gekozen = sjablonen.find((s) => s.sleutel === sleutel);
   const kop = (
     <div className="flex flex-col gap-3">
@@ -52,6 +55,12 @@ export default async function NieuweOfferte({
           {aanvraag.bedrijf ? ` (${aanvraag.bedrijf})` : ""}. Controleer en vul aan.
         </p>
       )}
+      {vanAcquisitie && (
+        <p className="flex items-center gap-2 text-[14px] text-black/55">
+          <LuSend className="text-[#312e82]" /> Ingevuld vanuit koude acquisitie: {vanAcquisitie.bedrijf}
+          {vanAcquisitie.contactpersoon ? ` (${vanAcquisitie.contactpersoon})` : ""}. Bij opslaan krijgt de lead deze offerte.
+        </p>
+      )}
     </div>
   );
 
@@ -59,7 +68,7 @@ export default async function NieuweOfferte({
     return (
       <div className="space-y-6">
         {kop}
-        <Kiezer sjablonen={sjablonen} bericht={bericht && aanvraag ? bericht : undefined} brochure={vanBrochure ? brochure : undefined} />
+        <Kiezer sjablonen={sjablonen} bericht={bericht && aanvraag ? bericht : undefined} brochure={vanBrochure ? brochure : undefined} acquisitie={vanAcquisitie ? acquisitie : undefined} />
       </div>
     );
   }
@@ -77,6 +86,7 @@ export default async function NieuweOfferte({
       ? { bedrijf: aanvraag.bedrijf, contactpersoon: aanvraag.contactpersoon, email: aanvraag.email, telefoon: aanvraag.telefoon, medewerkers: aanvraag.medewerkers, herkomst: aanvraag.herkomst }
       : {}),
     ...(vanBrochure ?? {}),
+    ...(vanAcquisitie ?? {}),
   };
 
   return (
@@ -87,8 +97,8 @@ export default async function NieuweOfferte({
   );
 }
 
-function Kiezer({ sjablonen, bericht, brochure }: { sjablonen: Sjabloon[]; bericht?: string; brochure?: string }) {
-  const href = (sleutel: string) => `/admin/offertes/nieuw?${bericht ? `bericht=${bericht}&` : brochure ? `brochure=${brochure}&` : ""}sjabloon=${sleutel}`;
+function Kiezer({ sjablonen, bericht, brochure, acquisitie }: { sjablonen: Sjabloon[]; bericht?: string; brochure?: string; acquisitie?: string }) {
+  const href = (sleutel: string) => `/admin/offertes/nieuw?${bericht ? `bericht=${bericht}&` : brochure ? `brochure=${brochure}&` : acquisitie ? `acquisitie=${acquisitie}&` : ""}sjabloon=${sleutel}`;
   return (
     <div className="space-y-6">
       {VORM_GROEPEN.map((groep) => {

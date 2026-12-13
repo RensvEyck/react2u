@@ -28,6 +28,7 @@ export const PERMISSIONS = [
   { key: "overleg", label: "CM-overleg", hint: "Het overleg van de casemanagers: agenda, actiepunten en de kaart met klanten (sinds 0053)" },
   { key: "ideeen", label: "Ideeënbord", hint: "Ideeën en meldingen van collega's lezen, indienen, erop stemmen en reageren (sinds 0055)" },
   { key: "waarneming", label: "Waarneming", hint: "Zien wie wie waarneemt en je eigen afwezigheid plannen met een waarnemer (sinds 0060)" },
+  { key: "persoonsgegevens_wissen", label: "Persoonsgegevens wissen", hint: "Bij koude acquisitie leads verwijderen en de gegevens van een contactpersoon wissen op verzoek (sinds 0068)" },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];
@@ -96,6 +97,8 @@ const PATH_PERMISSIONS: [string, Permission][] = [
   ["/admin/sollicitaties", "postvak"],
   ["/admin/bellijst", "bellijst"],
   ["/admin/klantenbord", "bellijst"],
+  // Koude acquisitie (0068): de leads uit Sellbird, een eigen omgeving naast bellijst en klantenbord.
+  ["/admin/acquisitie", "bellijst"],
   ["/admin/klanten", "bellijst"],
   ["/admin/klantbestand", "bellijst"],
   ["/admin/verkoop", "bellijst"],

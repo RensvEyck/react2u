@@ -129,3 +129,33 @@ export async function uitBrochure(sb: Sb, id: string) {
   const b = data as Pick<Brochure, "bedrijf" | "contactpersoon" | "email" | "telefoon" | "afzender_naam" | "afzender_functie" | "afzender_email" | "afzender_telefoon">;
   return { ...b, afzender_email: b.afzender_email || OFFERTE_EMAIL };
 }
+
+/**
+ * Een lead uit koude acquisitie (0068) als beginpunt: bedrijf en
+ * contactpersoon uit de lead, herkomst "anders" met als toelichting koude
+ * acquisitie. Het lead-id gaat mee in het formulier, zodat saveOfferte de
+ * offerte aan de lead koppelt en de lead op fase offerte zet.
+ */
+export async function uitAcquisitie(sb: Sb, id: string) {
+  const { data } = await sb
+    .from("acquisitie_leads")
+    .select("id, bedrijf:acquisitie_bedrijven(naam), contact:acquisitie_contacten(naam, email, telefoon, gewist_at)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  type Een<T> = T | T[] | null;
+  const een = <T,>(x: Een<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
+  const r = data as unknown as { id: string; bedrijf: Een<{ naam: string }>; contact: Een<{ naam: string | null; email: string | null; telefoon: string | null; gewist_at: string | null }> };
+  const b = een(r.bedrijf);
+  const c = een(r.contact);
+  const gewist = Boolean(c?.gewist_at);
+  return {
+    bedrijf: b?.naam ?? "",
+    contactpersoon: gewist ? null : c?.naam ?? null,
+    email: gewist ? null : c?.email ?? null,
+    telefoon: gewist ? null : c?.telefoon ?? null,
+    herkomst: "anders" as const,
+    herkomst_toelichting: "Koude acquisitie (Sellbird)",
+    acquisitie_lead_id: r.id,
+  };
+}

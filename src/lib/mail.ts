@@ -643,6 +643,31 @@ export async function notifyTerugbel(t: {
 }
 
 /**
+ * Koude acquisitie (0068): een lead uit Sellbird reageerde positief en heeft
+ * nog geen eigenaar. Naar NOTIFY_ACQUISITIE_TO, anders naar het salesadres
+ * (NOTIFY_SALES_TO, standaard sales@). Het antwoord staat er kort in; de rest
+ * staat op de leadpagina.
+ */
+export async function notifyAcquisitieReactie(r: { leadId: string; bedrijf: string; contact: string | null; antwoord: string | null }): Promise<Verzonden> {
+  const aan = adressen(process.env.NOTIFY_ACQUISITIE_TO);
+  const link = `${siteBasis()}/admin/acquisitie/${r.leadId}`;
+  const fragment = r.antwoord ? r.antwoord.trim().slice(0, 600) : null;
+  return verstuur(
+    aan.length ? aan : salesAdressen(),
+    `Positieve reactie via Sellbird: ${r.bedrijf}`,
+    persoonlijk(
+      "Positieve reactie op koude acquisitie",
+      [
+        `${esc(r.contact || "Iemand")} van <strong>${esc(r.bedrijf)}</strong> reageerde positief op een mail uit Sellbird. De lead staat op Gereageerd en heeft nog geen eigenaar.`,
+        ...(fragment ? [`<em>"${esc(fragment)}${r.antwoord && r.antwoord.length > 600 ? "…" : ""}"</em>`] : []),
+        "Pak hem op door jezelf als eigenaar te zetten.",
+      ],
+      { tekst: "Open de lead", link }
+    )
+  );
+}
+
+/**
  * De checklist poortwachterdossier (/kennis/checklist-poortwachterdossier)
  * naar de aanvrager, met de pdf als bijlage. Antwoorden komt bij het team
  * uit. Zonder mailconfiguratie gebeurt er niets; de pagina biedt de pdf dan

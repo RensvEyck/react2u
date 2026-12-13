@@ -1,0 +1,83 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Contact, Lead } from "./acquisitie";
+import type { Repo } from "./sellbirdVerwerken";
+
+/**
+ * De Repo uit sellbirdVerwerken.ts op Supabase, voor de webhook. Krijgt de
+ * client met de service-role-sleutel: er is geen ingelogde collega, en de
+ * handtekening is dan al gecontroleerd (zie src/lib/supabase/admin.ts).
+ */
+export function supabaseRepo(sb: SupabaseClient): Repo {
+  const fout = (wat: string, e: { message: string } | null) => {
+    if (e) throw new Error(`${wat}: ${e.message}`);
+  };
+  return {
+    async claim({ id, type, payload }) {
+      const { error } = await sb.from("sellbird_events").insert({ id, type, payload });
+      if (!error) return "nieuw";
+      if (error.code !== "23505") fout("event vastleggen", error);
+      const { data, error: e2 } = await sb.from("sellbird_events").select("verwerkt_at").eq("id", id).maybeSingle();
+      fout("event lezen", e2);
+      return (data as { verwerkt_at: string | null } | null)?.verwerkt_at ? "dubbel" : "nieuw";
+    },
+    async markeer(id, f) {
+      const { error } = await sb.from("sellbird_events").update(f ? { fout: f } : { verwerkt_at: new Date().toISOString(), fout: null }).eq("id", id);
+      fout("event markeren", error);
+    },
+    async geblokkeerd(hash) {
+      const { data, error } = await sb.from("acquisitie_blokkades").select("email_hash").eq("email_hash", hash).maybeSingle();
+      fout("blokkade lezen", error);
+      return Boolean(data);
+    },
+    async zoekContact(sellbirdId, email) {
+      const { data, error } = await sb.from("acquisitie_contacten").select("*").eq("sellbird_id", sellbirdId).maybeSingle();
+      fout("contact zoeken", error);
+      if (data) return data as Contact;
+      if (!email) return null;
+      const { data: d2, error: e2 } = await sb.from("acquisitie_contacten").select("*").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle();
+      fout("contact zoeken op e-mail", e2);
+      return (d2 as Contact | null) ?? null;
+    },
+    async zoekBedrijf(sleutel) {
+      const { data, error } = await sb.from("acquisitie_bedrijven").select("id").eq("sleutel", sleutel).order("created_at").limit(1).maybeSingle();
+      fout("bedrijf zoeken", error);
+      return (data as { id: string } | null) ?? null;
+    },
+    async maakBedrijf(b) {
+      const { data, error } = await sb.from("acquisitie_bedrijven").insert(b).select("id").single();
+      fout("bedrijf maken", error);
+      return data as { id: string };
+    },
+    async maakContact(c) {
+      const { data, error } = await sb.from("acquisitie_contacten").insert(c).select("*").single();
+      fout("contact maken", error);
+      return data as Contact;
+    },
+    async werkContactBij(id, patch) {
+      const { error } = await sb.from("acquisitie_contacten").update(patch).eq("id", id);
+      fout("contact bijwerken", error);
+    },
+    async zoekLead(sellbirdPersonId, contactId) {
+      const { data, error } = await sb.from("acquisitie_leads").select("*").eq("sellbird_person_id", sellbirdPersonId).maybeSingle();
+      fout("lead zoeken", error);
+      if (data || !contactId) return (data as Lead | null) ?? null;
+      const { data: d2, error: e2 } = await sb.from("acquisitie_leads").select("*").eq("contact_id", contactId).maybeSingle();
+      fout("lead zoeken op contact", e2);
+      return (d2 as Lead | null) ?? null;
+    },
+    async maakLead(l) {
+      const { data, error } = await sb.from("acquisitie_leads").insert(l).select("*").single();
+      fout("lead maken", error);
+      return data as Lead;
+    },
+    async werkLeadBij(id, patch) {
+      const { error } = await sb.from("acquisitie_leads").update(patch).eq("id", id);
+      fout("lead bijwerken", error);
+    },
+    async voegActiviteitToe(a) {
+      const { error } = await sb.from("acquisitie_activiteiten").insert({ ...a, bron: "sellbird", door: "Sellbird" });
+      if (error && error.code !== "23505") fout("activiteit toevoegen", error);
+    },
+  };
+}
