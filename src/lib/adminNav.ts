@@ -3,7 +3,7 @@ import {
   LuSettings, LuUserRound, LuMessageSquare, LuNewspaper, LuSearch, LuPhone,
   LuChartNoAxesColumn, LuUserCog, LuPlus, LuConstruction, LuExternalLink, LuUserPlus, LuUpload,
   LuShieldCheck, LuSignpost, LuTrash2, LuBuilding, LuLogOut, LuMail, LuHandshake, LuFilePenLine, LuBookOpen, LuScrollText,
-  LuTrendingUp, LuEuro, LuClock, LuGauge, LuClipboardCheck, LuLayoutGrid, LuFiles, LuClipboardList, LuCalendarCheck, LuChartColumn, LuIdCard, LuGlobe, LuSlidersHorizontal, LuRoute, LuMap, LuMessagesSquare, LuLightbulb, LuUserRoundCheck, LuSend
+  LuTrendingUp, LuEuro, LuClock, LuGauge, LuClipboardCheck, LuLayoutGrid, LuFiles, LuClipboardList, LuCalendarCheck, LuChartColumn, LuIdCard, LuGlobe, LuSlidersHorizontal, LuRoute, LuMap, LuMessagesSquare, LuLightbulb, LuUserRoundCheck, LuSend, LuTarget
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 
@@ -44,9 +44,11 @@ export type NavItem = {
  * een groep die vanzelf openklapt als je erin zit. Een groep waarvan je maar
  * één scherm mag zien, wordt gewoon dat ene item.
  */
-export type NavGroepKey = "cijfers" | "website" | "beheer";
+export type NavGroepKey = "sales" | "cijfers" | "website" | "beheer";
 
 export const NAV_GROEPEN: Record<NavGroepKey, { label: string; icon: IconType }> = {
+  // Sales (13 dec 2026): Klantenbord en Koude acquisitie samen, zodat het zijmenu kort blijft; de teller van Koude acquisitie staat dicht op de groep.
+  sales: { label: "Sales", icon: LuTarget },
   cijfers: { label: "Cijfers", icon: LuChartColumn },
   website: { label: "Website", icon: LuGlobe },
   beheer: { label: "Beheer", icon: LuSlidersHorizontal },
@@ -59,9 +61,9 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LuLayoutDashboard, keywords: "home start overzicht vandaag" },
   { label: "Postvak IN", href: "/admin/postvak-in", icon: LuInbox, badge: "inbox", keywords: "inbox berichten sollicitaties inzendingen" },
   { label: "Bellijst", href: "/admin/bellijst", icon: LuPhone, badge: "leads", keywords: "leads bellen crm terugbellen" },
-  { label: "Klantenbord", href: "/admin/klantenbord", icon: LuLayoutGrid, keywords: "whiteboard klanten leads bord kanban status laatste gesprek volgende stap pijplijn klantlijst importeren crm" },
+  { label: "Klantenbord", href: "/admin/klantenbord", icon: LuLayoutGrid, keywords: "whiteboard klanten leads bord kanban status laatste gesprek volgende stap pijplijn klantlijst importeren crm", groep: "sales" },
   // Koude acquisitie (0068): de leads uit Sellbird, apart van bellijst en klantenbord. De teller: positief gereageerd, nog geen eigenaar.
-  { label: "Koude acquisitie", href: "/admin/acquisitie", icon: LuSend, badge: "acquisitie", keywords: "sellbird koude acquisitie outreach cold mail pipeline benaderd gereageerd afspraak campagne toewijzen" },
+  { label: "Koude acquisitie", href: "/admin/acquisitie", icon: LuSend, badge: "acquisitie", keywords: "sellbird koude acquisitie outreach cold mail pipeline benaderd gereageerd afspraak campagne toewijzen", groep: "sales" },
   { label: "Acquisitie: activiteit", href: "/admin/acquisitie/activiteit", icon: LuSend, keywords: "sellbird feed vandaag deze week wat is er gebeurd teamlid", paletteOnly: true },
   { label: "Acquisitie: cijfers", href: "/admin/acquisitie/cijfers", icon: LuSend, keywords: "sellbird reactiepercentage benaderd afspraken offertes per week campagne", paletteOnly: true },
   { label: "Acquisitie: lijsten", href: "/admin/acquisitie/lijsten", icon: LuSend, keywords: "sellbird import export csv lijst bedrijven selecteren branche zorg", paletteOnly: true },

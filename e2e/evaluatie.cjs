@@ -75,14 +75,15 @@ const kies = (pagina, punt, label) => pagina.click(`#ev-checklist-${punt} label:
   const soorten = await page.locator("article[data-soort]").evaluateAll((els) => els.map((e) => e.getAttribute("data-soort")));
   check(soorten.join(",") === "brochure,offerte,contract,onboarding,evaluatie,reseller", `alle documentsoorten als tegel (${soorten.join(",")})`);
   check(await page.locator("#bij-de-klant-lijst h2:has-text('Ligt bij de klant')").count(), "bovenaan wat bij de klant ligt");
-  // Het zijmenu kort: losse ingangen (waaronder de vier van Mijn React2u: Weekevaluatie, CM-overleg, Ideeënbord, Waarneming) plus drie inklapbare groepen; de documentsoorten zelf niet los.
+  // Het zijmenu kort: losse ingangen (waaronder de vier van Mijn React2u: Weekevaluatie, CM-overleg, Ideeënbord, Waarneming) plus vier inklapbare groepen (Sales, Cijfers, Website, Beheer); de documentsoorten zelf niet los.
   const regels = await page.locator("aside nav > *").count();
   check(regels <= 13, `het zijmenu heeft ${regels} regels (was 25)`);
   for (const h of ["/admin/offertes", "/admin/contracten", "/admin/onboarding", "/admin/brochures"]) {
     check((await page.locator(`aside nav a[href="${h}"]`).count()) === 0, `${h} staat niet meer los in het menu`);
   }
-  const groepen = await page.locator("aside nav button[aria-expanded]").evaluateAll((els) => els.map((e) => `${e.textContent.trim()}:${e.getAttribute("aria-expanded")}`));
-  check(groepen.join(",") === "Cijfers:false,Website:false,Beheer:false", `drie groepen, dicht buiten hun schermen (${groepen.join(",")})`);
+  // Alleen de naam van de groep: dicht staat er soms een teller naast (Sales, met de koude acquisitie).
+  const groepen = await page.locator("aside nav button[aria-expanded]").evaluateAll((els) => els.map((e) => `${e.querySelector("span").textContent.trim()}:${e.getAttribute("aria-expanded")}`));
+  check(groepen.join(",") === "Sales:false,Cijfers:false,Website:false,Beheer:false", `vier groepen, dicht buiten hun schermen (${groepen.join(",")})`);
   check(await page.locator('aside nav a[href="/admin/documenten"][aria-current="page"]').count(), "Documenten licht op");
   // Dicht staan de links nog in de pagina (inert), afgeknipt door een rij van hoogte 0; Playwright noemt ze dan nog "zichtbaar".
   const websiteHoogte = () => page.evaluate(() => document.getElementById("menu-website").getBoundingClientRect().height);

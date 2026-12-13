@@ -122,6 +122,7 @@ export default function AdminShell({
         const binnen = r.items.some(isActief);
         const isOpen = uitgeklapt[r.key] ?? binnen;
         const id = `menu-${r.key}`;
+        const groepTeller = r.items.reduce((som, n) => som + (n.badge ? counts[n.badge] : 0), 0);
         return (
           <div key={r.key}>
             <button
@@ -135,6 +136,10 @@ export default function AdminShell({
             >
               <g.icon className={`text-[17px] ${binnen ? "text-[#ff8ab5]" : "text-white/50 group-hover:text-white/80"}`} />
               <span className="flex-1">{g.label}</span>
+              {/* Dicht zie je de items niet; dan staat hun teller op de groep, anders mis je hem. */}
+              {!isOpen && groepTeller > 0 && (
+                <span className="rounded-full bg-[#e75387] px-2 py-0.5 text-[11px] font-bold text-white">{groepTeller}</span>
+              )}
               <LuChevronDown className={`text-[15px] text-white/40 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {/* Dicht blijven de links in de pagina (het palet en de tests vinden ze), maar inert: niet te tabben. */}
