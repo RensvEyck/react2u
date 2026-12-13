@@ -3,7 +3,7 @@ import {
   LuSettings, LuUserRound, LuMessageSquare, LuNewspaper, LuSearch, LuPhone,
   LuChartNoAxesColumn, LuUserCog, LuPlus, LuConstruction, LuExternalLink, LuUserPlus, LuUpload,
   LuShieldCheck, LuSignpost, LuTrash2, LuBuilding, LuLogOut, LuMail, LuHandshake, LuFilePenLine, LuBookOpen, LuScrollText,
-  LuTrendingUp, LuEuro, LuClock, LuGauge, LuClipboardCheck, LuLayoutGrid, LuFiles, LuClipboardList, LuCalendarCheck, LuChartColumn, LuIdCard, LuGlobe, LuSlidersHorizontal, LuRoute, LuMap, LuMessagesSquare, LuLightbulb, LuUserRoundCheck
+  LuTrendingUp, LuEuro, LuClock, LuGauge, LuClipboardCheck, LuLayoutGrid, LuFiles, LuClipboardList, LuCalendarCheck, LuChartColumn, LuIdCard, LuGlobe, LuSlidersHorizontal, LuRoute, LuMap, LuMessagesSquare, LuLightbulb, LuUserRoundCheck, LuSend, LuTarget
 } from "react-icons/lu";
 import type { IconType } from "react-icons";
 
@@ -15,7 +15,8 @@ import type { IconType } from "react-icons";
  * hier — daar kijkt ook `requirePerm()` naar.
  */
 
-export type Counts = { apps: number; msgs: number; inbox: number; leads: number };
+/** `acquisitie`: koude leads die positief reageerden en nog geen eigenaar hebben (0068). */
+export type Counts = { apps: number; msgs: number; inbox: number; leads: number; acquisitie: number };
 
 /** Wat per collega aan of uit staat, los van rechten: heeft deze collega een inwerkreis (0050)? Kijkt hij in Mijn React2u (Goed om te weten)? */
 export type NavVlaggen = { inwerkreis: boolean; weten: boolean };
@@ -43,9 +44,11 @@ export type NavItem = {
  * een groep die vanzelf openklapt als je erin zit. Een groep waarvan je maar
  * één scherm mag zien, wordt gewoon dat ene item.
  */
-export type NavGroepKey = "cijfers" | "website" | "beheer";
+export type NavGroepKey = "sales" | "cijfers" | "website" | "beheer";
 
 export const NAV_GROEPEN: Record<NavGroepKey, { label: string; icon: IconType }> = {
+  // Sales (13 dec 2026): Klantenbord en Koude acquisitie samen, zodat het zijmenu kort blijft; de teller van Koude acquisitie staat dicht op de groep.
+  sales: { label: "Sales", icon: LuTarget },
   cijfers: { label: "Cijfers", icon: LuChartColumn },
   website: { label: "Website", icon: LuGlobe },
   beheer: { label: "Beheer", icon: LuSlidersHorizontal },
@@ -58,7 +61,12 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LuLayoutDashboard, keywords: "home start overzicht vandaag" },
   { label: "Postvak IN", href: "/admin/postvak-in", icon: LuInbox, badge: "inbox", keywords: "inbox berichten sollicitaties inzendingen" },
   { label: "Bellijst", href: "/admin/bellijst", icon: LuPhone, badge: "leads", keywords: "leads bellen crm terugbellen" },
-  { label: "Klantenbord", href: "/admin/klantenbord", icon: LuLayoutGrid, keywords: "whiteboard klanten leads bord kanban status laatste gesprek volgende stap pijplijn klantlijst importeren crm" },
+  { label: "Klantenbord", href: "/admin/klantenbord", icon: LuLayoutGrid, keywords: "whiteboard klanten leads bord kanban status laatste gesprek volgende stap pijplijn klantlijst importeren crm", groep: "sales" },
+  // Koude acquisitie (0068): de leads uit Sellbird, apart van bellijst en klantenbord. De teller: positief gereageerd, nog geen eigenaar.
+  { label: "Koude acquisitie", href: "/admin/acquisitie", icon: LuSend, badge: "acquisitie", keywords: "sellbird koude acquisitie outreach cold mail pipeline benaderd gereageerd afspraak campagne toewijzen", groep: "sales" },
+  { label: "Acquisitie: activiteit", href: "/admin/acquisitie/activiteit", icon: LuSend, keywords: "sellbird feed vandaag deze week wat is er gebeurd teamlid", paletteOnly: true },
+  { label: "Acquisitie: cijfers", href: "/admin/acquisitie/cijfers", icon: LuSend, keywords: "sellbird reactiepercentage benaderd afspraken offertes per week campagne", paletteOnly: true },
+  { label: "Acquisitie: lijsten", href: "/admin/acquisitie/lijsten", icon: LuSend, keywords: "sellbird import export csv lijst bedrijven selecteren branche zorg", paletteOnly: true },
   { label: "Vandaag: wie bel ik", href: "/admin/klantenbord/vandaag", icon: LuPhone, keywords: "werkrij vandaag bellen te laat opvolgen warm klantenbord bellijst beloofd voorraad", paletteOnly: true },
   // De klantenlijst met stamkaart (0048): alle klanten onder elkaar, per klant de bedrijfsgegevens, documenten en tariefafspraken.
   { label: "Alle klanten: stamkaarten", href: "/admin/klanten", icon: LuIdCard, keywords: "klantenlijst klanten stamkaart bedrijfsgegevens kvk iban documenten tariefafspraken tarieven adres contactpersoon factuur", paletteOnly: true },
@@ -133,7 +141,7 @@ export const ADMIN_ACTIONS: PaletteAction[] = [
 ];
 
 export const CRUMBS: Record<string, string> = {
-  admin: "Dashboard", "postvak-in": "Postvak IN", bellijst: "Bellijst", klantenbord: "Klantenbord", vandaag: "Vandaag", klanten: "Klanten", brochures: "Brochures", paginas: "Pagina's", blog: "Blog",
+  admin: "Dashboard", "postvak-in": "Postvak IN", acquisitie: "Koude acquisitie", activiteit: "Activiteit", cijfers: "Cijfers", lijsten: "Lijsten", bellijst: "Bellijst", klantenbord: "Klantenbord", vandaag: "Vandaag", klanten: "Klanten", brochures: "Brochures", paginas: "Pagina's", blog: "Blog",
   vacatures: "Vacatures", sollicitaties: "Sollicitaties", berichten: "Berichten",
   bezoek: "Bezoek", media: "Media", seo: "SEO", gebruikers: "Gebruikers",
   instellingen: "Instellingen", account: "Account",

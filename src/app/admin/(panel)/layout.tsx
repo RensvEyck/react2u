@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Zonder het bijbehorende recht blokkeert RLS deze query's toch al — dan zou
   // de teller altijd 0 zijn. Ze overslaan scheelt drie query's per paginaladen
   // voor wie het onderdeel niet eens ziet.
-  const [apps, msgs, leads, maintenance, inwerkreis] = await Promise.all([
+  const [apps, msgs, leads, maintenance, inwerkreis, acquisitie] = await Promise.all([
     can("postvak")
       ? sb.from("applications").select("id", { count: "exact", head: true }).eq("status", "nieuw")
       : Promise.resolve({ count: 0 }),
@@ -41,6 +41,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     sb.from("site_settings").select("value").eq("key", "maintenance").maybeSingle(),
     // Heeft deze collega een inwerkreis die aan staat (0050, 0051)? Dan staat Inwerkreis in het menu. Vóór de migratie: een fout, en dan niet.
     sb.from("inwerkreizen").select("id").eq("user_id", user.id).eq("aan", true).maybeSingle(),
+    // Koude acquisitie (0068): positief gereageerd en nog niemand die hem oppakt (toeTeWijzen in lib/acquisitie.ts). Vóór de migratie: een fout, en dan 0.
+    can("bellijst")
+      ? sb.from("acquisitie_leads").select("id", { count: "exact", head: true }).is("eigenaar", null).not("positief_at", "is", null).neq("fase", "afgewezen")
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const appCount = apps.count ?? 0;
@@ -55,7 +59,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       email={admin.email || user.email || ""}
       roleLabel={admin.roleLabel}
       permissions={rechten}
-      counts={{ apps: appCount, msgs: msgCount, inbox: appCount + msgCount, leads: leadCount }}
+      counts={{ apps: appCount, msgs: msgCount, inbox: appCount + msgCount, leads: leadCount, acquisitie: acquisitie.count ?? 0 }}
       vlaggen={{ inwerkreis: Boolean(inwerkreis.data), weten: mijn }}
       maintenance={normalizeMaintenance(maintenance.data?.value).enabled}
       signOut={signOutAction}
