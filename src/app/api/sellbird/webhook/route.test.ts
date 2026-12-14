@@ -157,6 +157,17 @@ describe("POST /api/sellbird/webhook", () => {
     expect(nep.huidig!.db.events.get("evt_lead_created_1")?.payload).toBeNull();
   });
 
+  it("een regeleinde achter het geheim in Vercel telt niet mee", async () => {
+    vi.stubEnv("SELLBIRD_WEBHOOK_SECRET", `${GEHEIM}\n`);
+    const { status } = await stuur({ id: "evt_ping_nl", type: "test.ping", created_at: "2026-12-10T09:30:00", data: {} });
+    expect(status).toBe(200);
+  });
+
+  it("alleen witruimte als geheim: 503", async () => {
+    vi.stubEnv("SELLBIRD_WEBHOOK_SECRET", " \n");
+    expect((await stuur(event("lead.created", {}))).status).toBe(503);
+  });
+
   it("test.ping van de knop in Sellbird: 200, niets opgeslagen", async () => {
     const { status, json } = await stuur({ id: "evt_ping", type: "test.ping", created_at: "2026-12-10T09:30:00", data: {} });
     expect(status).toBe(200);

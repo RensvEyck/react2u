@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseRepo } from "@/lib/sellbirdRepo";
 import { sellbirdWebhook } from "@/lib/sellbirdVerwerken";
-import { SIGNATURE_HEADER } from "@/lib/sellbird";
+import { SIGNATURE_HEADER, sellbirdGeheim } from "@/lib/sellbird";
 import { notifyAcquisitieBeschermd, notifyAcquisitieReactie } from "@/lib/mail";
 import { bronLabel } from "@/lib/beschermd";
 
@@ -30,14 +30,14 @@ export async function POST(req: NextRequest) {
   const body = await req.text();
   if (body.length > MAX_BYTES) return NextResponse.json({ ok: false, reden: "Te groot" }, { status: 413 });
 
-  if (process.env.SELLBIRD_WEBHOOK_SECRET && !serviceRoleAvailable()) {
+  if (sellbirdGeheim("SELLBIRD_WEBHOOK_SECRET") && !serviceRoleAvailable()) {
     return NextResponse.json({ ok: false, reden: "SUPABASE_SERVICE_ROLE_KEY ontbreekt in Vercel" }, { status: 503 });
   }
 
   const { status, body: antwoord } = await sellbirdWebhook(
     { body, handtekening: req.headers.get(SIGNATURE_HEADER) },
     {
-      geheim: process.env.SELLBIRD_WEBHOOK_SECRET,
+      geheim: sellbirdGeheim("SELLBIRD_WEBHOOK_SECRET"),
       repo: () => supabaseRepo(supabaseAdmin()),
       melden: async (m) => {
         await notifyAcquisitieReactie(m);
