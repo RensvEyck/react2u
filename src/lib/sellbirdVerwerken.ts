@@ -1,4 +1,4 @@
-import { bedrijfSleutel, bedrijfsnaamVoor, faseRegel, sellbirdMagNaar, type Contact, type Fase, type Lead } from "./acquisitie";
+import { bedrijfSleutel, bedrijfsnaamVoor, faseRegel, segmentVoor, sellbirdMagNaar, type Bedrijf, type Contact, type Fase, type Lead } from "./acquisitie";
 import { beschermdDoor, maakBescherming, type BeschermdRij, type Treffer } from "./beschermd";
 import { emailHash, handtekeningGeldig, leesEvent, planVoor, sellbirdToelichting, type SellbirdEvent } from "./sellbird";
 
@@ -21,6 +21,11 @@ import { emailHash, handtekeningGeldig, leesEvent, planVoor, sellbirdToelichting
  *    koude acquisitie zelf een offerte kreeg, loopt gewoon door.
  * 5. Verwerken, en dan pas `verwerkt_at`. Gaat er iets mis: 500, zodat
  *    Sellbird het later opnieuw probeert.
+ *
+ * Wat Sellbird over het bedrijf meestuurt (sinds 14 dec 2026: website, plaats,
+ * branche, telefoon) komt op het bedrijf en het contact, maar vult alleen wat
+ * leeg is: wat het team invulde blijft staan. Het bord (segment, 0072) wordt
+ * afgeleid uit de branche zodra die voor het eerst bekend is.
  */
 
 export interface Repo {
@@ -29,9 +34,11 @@ export interface Repo {
   markeer(id: string, fout: string | null): Promise<void>;
   geblokkeerd(hash: string): Promise<boolean>;
   zoekContact(sellbirdId: string, email: string | null): Promise<Contact | null>;
-  zoekBedrijf(sleutel: string): Promise<{ id: string } | null>;
-  maakBedrijf(b: { naam: string; sleutel: string; bron: "sellbird" }): Promise<{ id: string }>;
-  maakContact(c: Pick<Contact, "bedrijf_id" | "naam" | "functie" | "email" | "sellbird_id">): Promise<Contact>;
+  zoekBedrijf(sleutel: string): Promise<BedrijfKort | null>;
+  haalBedrijf(id: string): Promise<BedrijfKort | null>;
+  maakBedrijf(b: Pick<Bedrijf, "naam" | "sleutel" | "website" | "plaats" | "branche" | "segment"> & { bron: "sellbird" }): Promise<{ id: string }>;
+  werkBedrijfBij(id: string, patch: Partial<Pick<Bedrijf, "website" | "plaats" | "branche" | "segment">>): Promise<void>;
+  maakContact(c: Pick<Contact, "bedrijf_id" | "naam" | "functie" | "email" | "sellbird_id" | "telefoon" | "linkedin_url" | "email_geverifieerd">): Promise<Contact>;
   werkContactBij(id: string, patch: Partial<Contact>): Promise<void>;
   zoekLead(sellbirdPersonId: string, contactId: string | null): Promise<Lead | null>;
   maakLead(l: Pick<Lead, "bedrijf_id" | "contact_id" | "sellbird_person_id" | "bron" | "fase"> & { campagne: string | null }): Promise<Lead>;
@@ -42,6 +49,22 @@ export interface Repo {
   beschermdeLijst(): Promise<BeschermdRij[]>;
   /** Legt vast dat Sellbird een beschermd contact noemde. True als dit adres nog niet eerder gezien was. */
   zagBeschermd(r: { email: string; naam: string | null; bedrijf: string | null; bron: string; event_type: string }): Promise<boolean>;
+}
+
+export type BedrijfKort = Pick<Bedrijf, "id" | "website" | "plaats" | "branche" | "segment">;
+
+/** Wat Sellbird over het bedrijf weet en hier nog leeg is, aanvullen; het bord erbij zodra de branche voor het eerst bekend is. */
+async function vulBedrijfAan(repo: Repo, bedrijf: BedrijfKort, uit: Pick<Bedrijf, "website" | "plaats" | "branche">, naam: string): Promise<void> {
+  const patch: Partial<Pick<Bedrijf, "website" | "plaats" | "branche" | "segment">> = {};
+  if (!bedrijf.website && uit.website) patch.website = uit.website;
+  if (!bedrijf.plaats && uit.plaats) patch.plaats = uit.plaats;
+  if (!bedrijf.branche && uit.branche) {
+    patch.branche = uit.branche;
+    // Alleen van het standaardbord (MKB) af: een bord dat het team koos, blijft staan.
+    const segment = segmentVoor(uit.branche, naam);
+    if (bedrijf.segment === "mkb" && segment !== "mkb") patch.segment = segment;
+  }
+  if (Object.keys(patch).length) await repo.werkBedrijfBij(bedrijf.id, patch);
 }
 
 /** Waarschuwing als Sellbird iets stuurt over iemand die al bij React2u bekend is. */
@@ -111,11 +134,19 @@ export async function verwerkEvent(
     await repo.markeer(e.id, null);
     return { status: "geblokkeerd" };
   }
-  const bedrijfsnaam = bedrijfsnaamVoor(p.bedrijf, p.email);
+  const bedrijfsnaam = bedrijfsnaamVoor(p.bedrijf ?? e.bedrijf?.naam, p.email);
+  const uitSellbird = { website: e.bedrijf?.website ?? null, plaats: e.bedrijf?.plaats ?? null, branche: e.bedrijf?.branche ?? null };
+  // Het nummer van de persoon, anders dat van het bedrijf: een algemene postbus is de receptie.
+  const telefoon = p.telefoon ?? e.bedrijf?.telefoon ?? null;
   if (!contact) {
     const sleutel = bedrijfSleutel(bedrijfsnaam);
-    const bedrijf = (sleutel && (await repo.zoekBedrijf(sleutel))) || (await repo.maakBedrijf({ naam: bedrijfsnaam, sleutel, bron: "sellbird" }));
-    contact = await repo.maakContact({ bedrijf_id: bedrijf.id, naam: p.naam, functie: p.functie, email: p.email, sellbird_id: p.id });
+    let bedrijf: { id: string } | null = sleutel ? await repo.zoekBedrijf(sleutel) : null;
+    if (bedrijf) await vulBedrijfAan(repo, bedrijf as BedrijfKort, uitSellbird, bedrijfsnaam);
+    else bedrijf = await repo.maakBedrijf({ naam: bedrijfsnaam, sleutel, bron: "sellbird", ...uitSellbird, segment: segmentVoor(uitSellbird.branche, bedrijfsnaam) });
+    contact = await repo.maakContact({
+      bedrijf_id: bedrijf.id, naam: p.naam, functie: p.functie, email: p.email, sellbird_id: p.id,
+      telefoon, linkedin_url: p.linkedin_url, email_geverifieerd: p.email_status === "verified",
+    });
   } else {
     // Wat Sellbird nu weet en hier nog leeg is, vullen we aan; wat het team invulde blijft staan.
     const patch: Partial<Contact> = {};
@@ -123,11 +154,17 @@ export async function verwerkEvent(
     if (!contact.naam && p.naam) patch.naam = p.naam;
     if (!contact.functie && p.functie) patch.functie = p.functie;
     if (!contact.email && p.email) patch.email = p.email;
+    if (!contact.telefoon && telefoon) patch.telefoon = telefoon;
+    if (!contact.linkedin_url && p.linkedin_url) patch.linkedin_url = p.linkedin_url;
+    if (!contact.email_geverifieerd && p.email_status === "verified") patch.email_geverifieerd = true;
     if (Object.keys(patch).length) await repo.werkContactBij(contact.id, patch);
+    const bedrijf = await repo.haalBedrijf(contact.bedrijf_id);
+    if (bedrijf) await vulBedrijfAan(repo, bedrijf, uitSellbird, bedrijfsnaam);
   }
   if (plan.optOut && !contact.opt_out) await repo.werkContactBij(contact.id, { opt_out: true, opt_out_at: e.created_at });
 
   let lead = await repo.zoekLead(p.id, contact.id);
+  const leadBestond = Boolean(lead);
   if (!lead) {
     lead = await repo.maakLead({
       bedrijf_id: contact.bedrijf_id, contact_id: contact.id, sellbird_person_id: p.id, bron: p.bron, fase: "benaderd", campagne: plan.campagne,
@@ -135,6 +172,8 @@ export async function verwerkEvent(
   }
 
   for (const a of plan.activiteiten) {
+    // Meldt Sellbird een bestaande lead nog eens aan (bijvoorbeeld met aangevulde bedrijfsgegevens), dan is dat geen nieuwe regel.
+    if (a.soort === "aangemaakt" && leadBestond) continue;
     await repo.voegActiviteitToe({ lead_id: lead.id, soort: a.soort, inhoud: a.inhoud, op: e.created_at, sellbird_event_id: e.id });
   }
 

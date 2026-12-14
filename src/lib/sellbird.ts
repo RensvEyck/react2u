@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { faseLabel, FASE_UIT_SELLBIRD, INTENT_LABELS, POSITIEVE_INTENTS, type Fase } from "./acquisitie";
+import { brancheLabel, faseLabel, FASE_UIT_SELLBIRD, INTENT_LABELS, POSITIEVE_INTENTS, type Fase } from "./acquisitie";
 
 /**
  * Sellbird-webhooks: de handtekening en wat een event betekent.
@@ -70,6 +70,19 @@ export type Persoon = {
   bedrijf: string | null;
   stage: string | null;
   bron: string | null;
+  telefoon: string | null;
+  linkedin_url: string | null;
+  /** Sellbird's oordeel over het adres: verified, risky, guess of leeg. */
+  email_status: string | null;
+};
+
+/** Het bedrijf zoals Sellbird het sinds 14 dec 2026 meestuurt (`data.company`). */
+export type BedrijfUitSellbird = {
+  naam: string | null;
+  website: string | null;
+  plaats: string | null;
+  branche: string | null;
+  telefoon: string | null;
 };
 
 export type SellbirdEvent = {
@@ -78,12 +91,44 @@ export type SellbirdEvent = {
   created_at: string;
   data: Record<string, unknown>;
   persoon: Persoon | null;
+  bedrijf: BedrijfUitSellbird | null;
 };
 
 const tekst = (v: unknown, max = 500): string | null => {
   if (typeof v !== "string") return null;
   const s = v.trim();
   return s ? s.slice(0, max) : null;
+};
+
+/** Een webadres zoals het bedrijf het publiceert; alleen http(s), hooguit 200 tekens. */
+const webadres = (v: unknown): string | null => {
+  const s = tekst(v, 200);
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:" ? s : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Een telefoonnummer: cijfers, plus, spaties en streepjes, hooguit 40 tekens. */
+const telefoonTekst = (v: unknown): string | null => {
+  const s = tekst(v, 40);
+  return s && /^[+\d][\d\s()./-]{5,}$/.test(s) ? s : null;
+};
+
+/** Sellbird's eigen functienamen in het Nederlands; de rest zoals de site van het bedrijf hem noemt. */
+const FUNCTIES: Record<string, string> = { "general inbox": "Algemene postbus", "general inbox (sales)": "Algemene postbus (sales)" };
+const functieTekst = (v: unknown): string | null => {
+  const s = tekst(v, 200);
+  return s ? FUNCTIES[s.toLowerCase()] ?? s : null;
+};
+
+/** "Venlo, Netherlands" wordt "Venlo": het land voegt op een Nederlands bord niets toe. */
+const plaatsTekst = (v: unknown): string | null => {
+  const s = tekst(v, 120);
+  return s ? s.replace(/,\s*(the )?netherlands$|,\s*nederland$|,\s*nl$/i, "").trim().slice(0, 120) || null : null;
 };
 
 /** Leest de body. Null als het geen bruikbaar Sellbird-event is. */
@@ -108,10 +153,23 @@ export function leesEvent(body: string): SellbirdEvent | null {
         id: pid,
         email: email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : null,
         naam: tekst(p.name, 200),
-        functie: tekst(p.title, 200),
+        functie: functieTekst(p.title),
         bedrijf: tekst(p.company, 200),
         stage: tekst(p.stage, 40),
         bron: tekst(p.source, 60),
+        telefoon: telefoonTekst(p.phone),
+        linkedin_url: webadres(p.linkedin_url),
+        email_status: tekst(p.email_status, 20),
+      }
+    : null;
+  const c = data.company && typeof data.company === "object" ? (data.company as Record<string, unknown>) : null;
+  const bedrijf: BedrijfUitSellbird | null = c
+    ? {
+        naam: tekst(c.name, 200),
+        website: webadres(c.website) ?? (tekst(c.domain, 190) ? `https://${tekst(c.domain, 190)}` : null),
+        plaats: plaatsTekst(c.location),
+        branche: brancheLabel(tekst(c.industry, 200)),
+        telefoon: telefoonTekst(c.phone),
       }
     : null;
   const created = tekst(r.created_at, 40);
@@ -119,7 +177,7 @@ export function leesEvent(body: string): SellbirdEvent | null {
   const op = created && !Number.isNaN(Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(created) ? created : `${created}Z`))
     ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(created) ? created : `${created}Z`).toISOString()
     : new Date().toISOString();
-  return { id, type, created_at: op, data, persoon };
+  return { id, type, created_at: op, data, persoon, bedrijf };
 }
 
 /* ---------- wat het event betekent ---------- */

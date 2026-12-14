@@ -91,11 +91,71 @@ export const INTENT_LABELS: Record<string, string> = {
 /** Een positieve reactie: de lead gaat naar gereageerd en is klaar om toe te wijzen. */
 export const POSITIEVE_INTENTS = new Set(["interested", "accepted_offer"]);
 
+/* ---------- de drie borden (0072) ---------- */
+
+/**
+ * Elk bedrijf hoort op één bord (Rens, 14 dec 2026): MKB-werkgevers door heel
+ * Nederland, de flexbranche, en de partners die klanten doorverwijzen. De
+ * webhook leidt het bord af uit de branche die Sellbird meestuurt; het team
+ * kan het op de leadpagina veranderen.
+ */
+export const SEGMENTEN = [
+  { key: "mkb", label: "MKB Nederland", uitleg: "Werkgevers met personeel in loondienst, door heel Nederland: logistiek, productie, bouw, horeca, zorg, retail." },
+  { key: "flex", label: "Flexbranche", uitleg: "Payrollbedrijven, backoffice-bureaus en grote uitzendbureaus die eigenrisicodrager zijn." },
+  { key: "partner", label: "Partnerprogramma", uitleg: "HR-bureaus, accountants, boekhouders en salariskantoren die hun klanten doorverwijzen." },
+] as const;
+
+export type Segment = (typeof SEGMENTEN)[number]["key"];
+
+export function isSegment(v: unknown): v is Segment {
+  return SEGMENTEN.some((s) => s.key === v);
+}
+
+export function segmentLabel(s: string): string {
+  return SEGMENTEN.find((x) => x.key === s)?.label ?? s;
+}
+
+const FLEX = /uitzend|detacher|payroll|flexbranche|flexbedrijf|backoffice|back-office|employment_agency|staffing|werving|personeelsdienst|interim/i;
+const PARTNER = /accountant|administratie|boekhoud|salaris|loonadmin|loonverwerk|hr[- ]?(bureau|advies|dienst)|p&o|personeelsadvies|assurantie|verzekering|insurance|arbeidsjurist|arbeidsrecht/i;
+
+/** Het bord voor een bedrijf, afgeleid uit zijn branche (en als die ontbreekt, zijn naam). */
+export function segmentVoor(branche: string | null | undefined, naam?: string | null): Segment {
+  const tekst = `${branche || ""} ${naam || ""}`;
+  if (FLEX.test(tekst)) return "flex";
+  if (PARTNER.test(tekst)) return "partner";
+  return "mkb";
+}
+
+/**
+ * De branche zoals Sellbird hem meestuurt, leesbaar: een OpenStreetMap-categorie
+ * ("car_repair") wordt Nederlands, een lange profielzin wordt zijn kern, de rest
+ * krijgt een hoofdletter.
+ */
+const OSM_BRANCHES: Record<string, string> = {
+  car_repair: "Garagebedrijf", car: "Autobedrijf", hotel: "Hotel", restaurant: "Restaurant", cafe: "Café", caterer: "Catering",
+  garden_centre: "Tuincentrum", supermarket: "Supermarkt", bakery: "Bakkerij", hardware: "Bouwmarkt", doityourself: "Bouwmarkt",
+  wholesale: "Groothandel", logistics: "Logistiek", transport: "Transportbedrijf", works: "Productiebedrijf", metal_construction: "Metaalbedrijf",
+  builder: "Bouwbedrijf", construction_company: "Aannemer", electrician: "Installatiebedrijf", plumber: "Loodgieter", hvac: "Installatiebedrijf",
+  roofer: "Dakdekker", painter: "Schildersbedrijf", gardener: "Hovenier", cleaning: "Schoonmaakbedrijf", employment_agency: "Uitzendbureau",
+  accountant: "Accountantskantoor", insurance: "Assurantiekantoor", dentist: "Tandartspraktijk", pharmacy: "Apotheek", childcare: "Kinderopvang",
+  kindergarten: "Kinderopvang", nurse: "Thuiszorg", social_facility: "Zorginstelling", nursing_home: "Zorginstelling", clinic: "Zorg", doctors: "Huisartsenpraktijk",
+  company: "Bedrijf",
+};
+
+export function brancheLabel(industry: string | null | undefined): string | null {
+  const b = (industry || "").trim();
+  if (!b) return null;
+  const osm = OSM_BRANCHES[b.toLowerCase()];
+  if (osm) return osm;
+  const kern = b.split(" (")[0].split(" met ")[0].trim();
+  return (kern[0].toUpperCase() + kern.slice(1)).slice(0, 120);
+}
+
 /* ---------- rijen ---------- */
 
 export type Bedrijf = {
   id: string; naam: string; sleutel: string; website: string | null; kvk: string | null; plaats: string | null;
-  branche: string | null; bron: "sellbird" | "import" | "handmatig"; notitie: string | null; created_at: string; updated_at: string;
+  branche: string | null; segment: Segment; bron: "sellbird" | "import" | "handmatig"; notitie: string | null; created_at: string; updated_at: string;
 };
 
 export type Contact = {

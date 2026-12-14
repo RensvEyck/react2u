@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FASES, type Fase, type LeadVolledig } from "@/lib/acquisitie";
+import { SEGMENTEN, FASES, type Fase, type LeadVolledig } from "@/lib/acquisitie";
 import { bewaarBedrijf, bewaarContact, bewaarLead, voegNotitieToe, zetEigenaar, zetFase, type Resultaat } from "@/app/admin/acquisitieActions";
 import type { Teamlid } from "@/lib/acquisitieDb";
 
@@ -157,7 +157,13 @@ export function BedrijfForm({ lead }: { lead: LeadVolledig }) {
         <label className="block"><span className="alabel">KvK (optioneel)</span><input name="kvk" inputMode="numeric" maxLength={12} defaultValue={b.kvk ?? ""} className="ainput" /></label>
         <label className="block"><span className="alabel">Plaats</span><input name="plaats" maxLength={120} defaultValue={b.plaats ?? ""} className="ainput" /></label>
         <label className="block"><span className="alabel">Branche</span><input name="branche" maxLength={120} defaultValue={b.branche ?? ""} className="ainput" /></label>
-        <p className="self-end pb-2 text-[13px] text-black/50">Bron: {b.bron === "sellbird" ? "Sellbird" : b.bron === "import" ? "import" : "handmatig"}</p>
+        <label className="block">
+          <span className="alabel">Bord</span>
+          <select name="segment" defaultValue={b.segment ?? "mkb"} className="ainput">
+            {SEGMENTEN.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+        <p className="self-end pb-2 text-[13px] text-black/50 sm:col-span-2">Bron: {b.bron === "sellbird" ? "Sellbird" : b.bron === "import" ? "import" : "handmatig"}</p>
       </div>
       <label className="block"><span className="alabel">Notitie bij het bedrijf</span><textarea name="notitie" rows={2} maxLength={5000} defaultValue={b.notitie ?? ""} className="ainput" /></label>
       <div className="flex items-center gap-3"><button className="abtn" disabled={bezig}>Bewaren</button><Melding m={melding} /></div>

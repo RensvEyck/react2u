@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { LuSearch, LuUserRound, LuCalendar, LuHandHelping } from "react-icons/lu";
+import { LuSearch, LuUserRound, LuCalendar, LuHandHelping, LuMail, LuMapPin } from "react-icons/lu";
 import { FASES, toeTeWijzen, type Fase, type LeadVolledig } from "@/lib/acquisitie";
 import { zetEigenaar, zetFase } from "@/app/admin/acquisitieActions";
 import type { Teamlid } from "@/lib/acquisitieDb";
@@ -184,13 +184,25 @@ export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: {
                         </Link>
                         <EigenaarPil email={l.eigenaar_email} />
                       </div>
-                      {l.contact && (l.contact.naam || l.contact.gewist_at) && (
-                        <p className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-black/55">
-                          <LuUserRound className="shrink-0 text-[12px] text-black/35" />
-                          {l.contact.gewist_at ? <em>gegevens gewist</em> : l.contact.naam}
-                          {l.contact.opt_out && !l.contact.gewist_at && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+                      {(l.bedrijf?.branche || l.bedrijf?.plaats) && (
+                        <p className="mt-1 flex items-center gap-1 truncate text-[12px] text-black/50">
+                          <LuMapPin className="shrink-0 text-[11.5px] text-black/35" />
+                          {[l.bedrijf?.branche, l.bedrijf?.plaats].filter(Boolean).join(" · ")}
                         </p>
                       )}
+                      {l.contact && (l.contact.naam || l.contact.gewist_at) ? (
+                        <p className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-black/55">
+                          <LuUserRound className="shrink-0 text-[12px] text-black/35" />
+                          {l.contact.gewist_at ? <em>gegevens gewist</em> : `${l.contact.naam}${l.contact.functie ? `, ${l.contact.functie}` : ""}`}
+                          {l.contact.opt_out && !l.contact.gewist_at && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+                        </p>
+                      ) : l.contact?.email ? (
+                        <p className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-black/55" title={l.contact.functie ?? undefined}>
+                          <LuMail className="shrink-0 text-[12px] text-black/35" />
+                          {l.contact.email}
+                          {l.contact.opt_out && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+                        </p>
+                      ) : null}
                       {beschermd[l.id] && (
                         <p title={beschermd[l.id]} className="mt-1.5 rounded-[8px] bg-[#eda100]/12 px-2 py-1 text-[11.5px] font-semibold text-[#8a5d00]">
                           Bestaande relatie: zet in Sellbird op de blokkadelijst

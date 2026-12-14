@@ -101,6 +101,36 @@ describe("POST /api/sellbird/webhook", () => {
     expect(nep.huidig!.db.events.size).toBe(0);
   });
 
+  it("lead.created met bedrijfsgegevens: website, plaats, branche, telefoon en het bord", async () => {
+    const { status } = await stuur(event("lead.created", {
+      found_via: "known_company_backfill",
+      person: { id: "p_9", email: "info@primatch.nl", name: "", title: "General inbox", company: "Primatch", stage: "new", source: "cold_email", phone: "", linkedin_url: "", email_status: "verified" },
+      company: { id: "c_9", name: "Primatch", domain: "primatch.nl", website: "https://primatch.nl/", location: "Tilburg, Netherlands", industry: "employment_agency", company_size: "", phone: "+31 13 123 4567", source: "discover:osm", source_url: "https://www.openstreetmap.org/node/1" },
+    }));
+    expect(status).toBe(200);
+    const { db } = nep.huidig!;
+    expect(db.bedrijven[0]).toMatchObject({ naam: "Primatch", website: "https://primatch.nl/", plaats: "Tilburg", branche: "Uitzendbureau", segment: "flex" });
+    // Een algemene postbus is de receptie: het nummer van het bedrijf komt op het contact, in het Nederlands benoemd.
+    expect(db.contacten[0]).toMatchObject({ email: "info@primatch.nl", functie: "Algemene postbus", telefoon: "+31 13 123 4567", email_geverifieerd: true });
+  });
+
+  it("een tweede aankondiging vult aan wat leeg is, zonder tweede tijdlijnregel en zonder het bord te overschrijven", async () => {
+    await stuur(event("lead.created", {}));
+    const { db } = nep.huidig!;
+    expect(db.bedrijven[0]).toMatchObject({ website: null, plaats: null, branche: null, segment: "mkb" });
+    // Het team zet het bedrijf intussen met de hand op het partnerbord.
+    db.bedrijven[0].segment = "partner";
+    db.bedrijven[0].plaats = "Best";
+    await stuur(event("lead.created", {
+      company: { name: "Voorbeeld Zorg B.V.", website: "https://voorbeeldzorg.nl", location: "Boxtel", industry: "nursing_home", phone: "+31 411 000 000" },
+    }, "evt_lead_created_2"));
+    expect(db.leads).toHaveLength(1);
+    expect(db.activiteiten.filter((a) => a.soort === "aangemaakt")).toHaveLength(1);
+    // Wat leeg was is gevuld, wat het team invulde staat nog: en het bord blijft partner, ook al zegt de branche zorg.
+    expect(db.bedrijven[0]).toMatchObject({ website: "https://voorbeeldzorg.nl", plaats: "Best", branche: "Zorginstelling", segment: "partner" });
+    expect(db.contacten[0].telefoon).toBe("+31 411 000 000");
+  });
+
   it("dubbel event: tweede levering doet niets en geeft toch 200", async () => {
     const e = event("reply.received", { intent: "question", text: "Wat kost het?", conversation_id: "c1", needs_you: false });
     expect((await stuur(e)).json.uitkomst).toBe("verwerkt");

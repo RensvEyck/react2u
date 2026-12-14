@@ -17,6 +17,57 @@ over HTTP (webhook in, CSV-bestand uit).
 | `stage.changed` | Fase volgens Sellbird. Een lead gaat alleen vooruit, nooit uit *Klant* of *Afgewezen* terug. |
 | `test.ping` | Antwoordt 200 en slaat niets op |
 
+**Wat een `lead.created` meebrengt** (sinds 14 dec 2026, een aanvulling op
+Sellbird's `docs/events.md`): naast `data.person` (id, email, name, title,
+company, stage, source, en nu ook phone, linkedin_url en email_status) stuurt
+Sellbird `data.company` mee: name, domain, website, location, industry,
+company_size, phone, source en source_url. De webhook zet website, plaats en
+branche op het bedrijf en het telefoonnummer op het contact (het nummer van de
+persoon, anders dat van het bedrijf: een algemene postbus is de receptie).
+Alleen lege velden worden gevuld; wat het team invulde blijft staan. Sellbird's
+"General inbox" heet hier "Algemene postbus". Een OpenStreetMap-categorie
+("car_repair") wordt een Nederlandse branche ("Garagebedrijf", `brancheLabel`).
+
+## Drie borden
+
+Sinds migratie 0072 (Rens, 14 dec 2026) heeft koude acquisitie drie borden, met
+een schakelaar boven de pipeline (`?bord=mkb|flex|partner`):
+
+| Bord | Wie | Komt erop via de branche met |
+|---|---|---|
+| **MKB Nederland** | Werkgevers met personeel in loondienst, door heel Nederland: logistiek, productie, bouw, horeca, zorg, retail | alles wat niet flex of partner is |
+| **Flexbranche** | Payrollbedrijven, backoffice-bureaus, grote uitzendbureaus die eigenrisicodrager zijn | uitzend, detacher, payroll, backoffice, staffing, employment_agency |
+| **Partnerprogramma** | HR-bureaus, accountants, boekhouders en salariskantoren die klanten doorverwijzen | accountant, administratie, boekhoud, salaris, HR-bureau, assurantie |
+
+Het segment staat op het bedrijf (`acquisitie_bedrijven.segment`, `segmentVoor`
+in `src/lib/acquisitie.ts`) en wordt bepaald zodra de branche voor het eerst
+bekend is. Op de leadpagina zet het team een bedrijf naar een ander bord; dat
+overschrijft de webhook daarna niet meer.
+
+## Vier manieren van zoeken
+
+Sellbird vult de borden; hoe het bedrijven vindt, bepaalt wat erop komt.
+
+1. **Kaart** (`sellbird discover`, OpenStreetMap, gratis, geen sleutel): per
+   regio op branchecategorie. Kent geen omvang en geen personen; levert vooral
+   algemene postbussen. Goed voor een eerste vulling van een regio, niet voor
+   het droomklantprofiel.
+2. **Google** (Serper, sleutel `SERPER_API_KEY` in Sellbird's `.env`, 2.500
+   zoekopdrachten gratis): Sellbird zoekt op de profielbeschrijving, laat zijn
+   model per bedrijf beoordelen of het past (omvang 10-250, branche) en zoekt
+   de DGA, HR-manager of hoofd P&O. Dit is de manier voor de droomklant en voor
+   "door heel Nederland". De sleutel maakt Rens zelf aan.
+3. **Vacatures**: werkgevers die nu personeel zoeken in de doelbranches hebben
+   personeel in loondienst. Een lijst uit vacaturesites (bijvoorbeeld via Claude
+   met de Indeed-koppeling) gaat als CSV via Lijsten → Importeren het bord op;
+   de webhook is er niet voor nodig.
+4. **Eigen lijst**: een CSV (bedrijf, website, plaats, branche, naam, functie,
+   e-mail, telefoon) of één bedrijf met de hand, onder Lijsten. Het bord volgt
+   uit de branche, of je kiest het zelf.
+
+Bij elke manier geldt de nooit-benaderen-lijst (hieronder) en keurt Rens elke
+mail goed in Sellbird.
+
 Fases: new → Benaderd, talking → Gereageerd, meeting_booked → Afspraak,
 proposal → Offerte, won → Klant, lost → Afgewezen.
 

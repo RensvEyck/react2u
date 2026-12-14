@@ -52,13 +52,19 @@ export function nepRepo() {
     async zoekBedrijf(sleutel) {
       return db.bedrijven.find((b) => b.sleutel === sleutel) || null;
     },
+    async haalBedrijf(bid) {
+      return db.bedrijven.find((b) => b.id === bid) || null;
+    },
     async maakBedrijf(b) {
-      const r: Bedrijf = { id: id(), naam: b.naam, sleutel: b.sleutel, website: null, kvk: null, plaats: null, branche: null, bron: b.bron, notitie: null, created_at: nu(), updated_at: nu() };
+      const r: Bedrijf = { id: id(), kvk: null, notitie: null, created_at: nu(), updated_at: nu(), ...b };
       db.bedrijven.push(r);
       return r;
     },
+    async werkBedrijfBij(bid, patch) {
+      Object.assign(db.bedrijven.find((b) => b.id === bid)!, patch);
+    },
     async maakContact(c) {
-      const r: Contact = { id: id(), ...c, email_geverifieerd: false, telefoon: null, linkedin_url: null, opt_out: false, opt_out_at: null, gewist_at: null, created_at: nu() };
+      const r: Contact = { id: id(), opt_out: false, opt_out_at: null, gewist_at: null, created_at: nu(), ...c };
       db.contacten.push(r);
       return r;
     },

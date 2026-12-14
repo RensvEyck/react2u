@@ -2989,6 +2989,19 @@ Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
   - Eerst de handtekening, dan `sellbird_events` claimen op event-id (een dubbel event doet niets),
     dan verwerken. Een fout geeft 500, zodat Sellbird het opnieuw probeert.
   - Sellbird zet een lead alleen vooruit (`sellbirdMagNaar`). Wat het team met de hand doet, gaat voor.
+- **Drie borden** ([0072](supabase/migrations/0072_acquisitie_segment.sql), Rens 14 dec
+  2026: "3 verschillende borden waar we tussen kunnen schuiven"): *MKB Nederland*,
+  *Flexbranche* (payroll, backoffice, uitzendbureaus die eigenrisicodrager zijn) en
+  *Partnerprogramma* (HR-bureaus, accountants, boekhouders, salariskantoren). Het
+  segment staat op het bedrijf (`segmentVoor` leidt het af uit de branche, `SEGMENTEN`
+  in [`lib/acquisitie.ts`](src/lib/acquisitie.ts)); de schakelaar (`BordKeuze`) staat
+  boven de pipeline, het gekozen bord in de url (`?bord=flex`). Op de leadpagina kiest
+  het team een ander bord; de webhook overschrijft die keuze niet.
+- **Bedrijfsgegevens uit Sellbird** (14 dec 2026): `lead.created` brengt sinds die dag
+  `data.company` mee (website, plaats, branche, telefoon). De webhook vult daarmee
+  alleen lege velden; de kaart toont branche, plaats en contact (naam en functie, of
+  het adres van de algemene postbus). Zie *Wat een lead.created meebrengt* en *Vier
+  manieren van zoeken* in [`docs/sellbird.md`](docs/sellbird.md).
 - **Schermen**:
   - Bord met slepen; elke verplaatsing komt in de tijdlijn.
   - Leadpagina met tijdlijn, eigenaar en notitie.
