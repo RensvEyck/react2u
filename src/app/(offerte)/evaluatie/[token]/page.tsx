@@ -5,6 +5,7 @@ import EvaluatiePagina from "@/components/evaluatie/EvaluatiePagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { evaluatieAdminUrl, notifyEvaluatie } from "@/lib/mail";
 import { EVALUATIE_EMAIL, type EvaluatiePubliek } from "@/lib/evaluatie";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
@@ -49,6 +50,7 @@ export default async function EvaluatieRoute({ params }: { params: Promise<{ tok
     const { afzender_email, nummer, bedrijf, id } = e;
     after(() => notifyEvaluatie({ to: afzender_email, nummer, bedrijf, adminLink: evaluatieAdminUrl(id), soort: "bekeken" }));
   }
+  await koppelKlantBezoek("evaluatie", token, collega);
 
   const modus = e.status === "concept" ? "voorbeeld" : collega ? "collega" : "klant";
   return <EvaluatiePagina e={e} token={token} basis={`/evaluatie/${token}`} contact={contact} modus={modus} vers={netIngevuld(e.ingevuld_at)} />;

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { LuCalendarClock, LuCheck, LuIdCard, LuMail, LuPhone, LuPlus, LuSend, LuTrash2, LuX } from "react-icons/lu";
+import { LuCalendarClock, LuCheck, LuIdCard, LuMail, LuPhone, LuPlus, LuRoute, LuSend, LuTrash2, LuX } from "react-icons/lu";
 import {
   actieStand, CHECKLIST, GESPREK_SOORTEN, KLANT_STATUS, relatief, relatiefMoment, statusInfo, tijdlijnRegels, type Bezoek, type Gesprek, type GesprekSoort, type Klant,
   type KlantStatus, type Koppeling,
@@ -414,6 +414,10 @@ function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenare
             {/* De stamkaart (0048): bedrijfsgegevens, documenten en tariefafspraken van deze klant. */}
             <Link href={`/admin/klanten/${k.id}`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-[#312e82] hover:bg-[#eef0ff]" title="Stamkaart: bedrijfsgegevens, documenten en tariefafspraken">
               <LuIdCard className="text-[15px]" /> <span className="hidden sm:inline">Stamkaart</span>
+            </Link>
+            {/* Bezoek en route (0071): waar deze klant op de site was en hoe hij bij de offerte kwam. */}
+            <Link href={`/admin/klanten/${k.id}?tab=bezoek`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-[#312e82] hover:bg-[#eef0ff]" title="Bezoek: waar deze klant op de site was en de route naar de offerte">
+              <LuRoute className="text-[15px]" /> <span className="hidden sm:inline">Bezoek</span>
             </Link>
             <button type="button" onClick={onClose} className="rounded-lg p-2 text-black/40 hover:bg-black/[0.05] hover:text-[#1c1a4e]" aria-label="Sluiten"><LuX /></button>
           </span>

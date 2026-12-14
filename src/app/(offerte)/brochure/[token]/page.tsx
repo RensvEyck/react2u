@@ -5,6 +5,7 @@ import BrochurePagina from "@/components/brochure/BrochurePagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { brochureAdminUrl, notifyBrochureBekeken } from "@/lib/mail";
 import { BROCHURE_EMAIL, type BrochurePubliek } from "@/lib/brochures";
 import { brochureDiensten, brochurePrijslijst } from "@/lib/brochureHuisstijl";
@@ -46,6 +47,7 @@ export default async function BrochureRoute({ params }: { params: Promise<{ toke
     const { afzender_email, nummer, bedrijf, id } = brochure;
     after(() => notifyBrochureBekeken({ to: afzender_email, nummer, bedrijf, adminLink: brochureAdminUrl(id) }));
   }
+  await koppelKlantBezoek("brochure", token, collega);
 
   return <BrochurePagina brochure={brochure} diensten={diensten} prijslijst={prijslijst} huis={huis} modus={collega ? "collega" : "klant"} pdfHref={`/brochure/${token}/pdf`} />;
 }

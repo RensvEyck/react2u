@@ -8,7 +8,10 @@ import { getSetting } from "@/lib/content";
 import { isMissingTable } from "@/lib/dbErrors";
 import { herkomstLabel } from "@/lib/herkomst";
 import type { KlantBestand } from "@/lib/klantBestanden";
+import { GIDS_PADEN } from "@/lib/gidsen";
 import { bedrijfSleutel, bezoekPerKlant, statusInfo, tijdlijnRegels, vandaagNL, type Bezoek, type Gesprek, type Klant } from "@/lib/klanten";
+import { kerncijfers, type OfferteKort } from "@/lib/klantBezoek";
+import { laadKlantBezoek } from "@/lib/klantBezoekDb";
 import type { LosseOpdracht } from "@/lib/losseOpdrachten";
 import { datumLang } from "@/lib/offertes";
 import {
@@ -21,6 +24,7 @@ import { haalDekking } from "@/lib/waarnemingDb";
 import { MigratieNodig } from "@/components/admin/Kerncijfer";
 import Tabs from "@/components/admin/Tabs";
 import { Eigenaar, StatusPill } from "@/components/admin/klantenbord/bits";
+import BezoekTab from "@/components/admin/klanten/BezoekTab";
 import DocumentenTab from "@/components/admin/klanten/DocumentenTab";
 import StamkaartTab from "@/components/admin/klanten/StamkaartTab";
 import TarievenTab from "@/components/admin/klanten/TarievenTab";
@@ -28,17 +32,18 @@ import TijdlijnTab from "@/components/admin/klanten/TijdlijnTab";
 import WaarnemingPil from "@/components/admin/waarneming/WaarnemingPil";
 
 /**
- * De stamkaart van één klant (migratie 0048), in vier tabbladen: de
+ * De stamkaart van één klant (migratie 0048), in vijf tabbladen: de
  * bedrijfsgegevens (met wat de modules al weten als voorstel), alle documenten
  * uit alle modules met de eigen bestanden erbij, de tariefafspraken uit de
- * getekende offertes en losse opdrachten plus de afwijkende afspraken, en de
- * tijdlijn van het bord. Alles van dezelfde klant wordt op de bedrijfssleutel
+ * getekende offertes en losse opdrachten plus de afwijkende afspraken, de
+ * tijdlijn van het bord, en het bezoek aan de site met de route naar de
+ * offerte (migratie 0071). Alles van dezelfde klant wordt op de bedrijfssleutel
  * gevonden (bedrijf_sleutel in SQL, bedrijfSleutel in TypeScript), zoals het
  * bord zijn koppelingen vindt.
  */
 
-type Tab = "stamkaart" | "documenten" | "tarieven" | "tijdlijn";
-const TABS: Tab[] = ["stamkaart", "documenten", "tarieven", "tijdlijn"];
+type Tab = "stamkaart" | "documenten" | "tarieven" | "tijdlijn" | "bezoek";
+const TABS: Tab[] = ["stamkaart", "documenten", "tarieven", "tijdlijn", "bezoek"];
 
 type Sb = Awaited<ReturnType<typeof requirePerm>>["sb"];
 
@@ -76,12 +81,12 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
   const metBezoek = admin.permissions.includes("bezoek");
   const sinds = new Date(nu.getTime() - 14 * 86_400_000).toISOString();
 
-  type OfferteRij = StamkaartBronnen["offertes"][number] & DocumentBronnen["offertes"][number] & Parameters<typeof afsprakenUitOffertes>[0][number];
+  type OfferteRij = StamkaartBronnen["offertes"][number] & DocumentBronnen["offertes"][number] & Parameters<typeof afsprakenUitOffertes>[0][number] & Pick<OfferteKort, "keuze_at" | "aantal_bekeken">;
   type ContractRij = StamkaartBronnen["contracten"][number] & DocumentBronnen["contracten"][number];
   type OnboardingRij = StamkaartBronnen["onboardings"][number] & DocumentBronnen["onboardings"][number];
 
   const [offertes, brochures, contracten, onboardings, evaluaties, gRes, lRes, loRes, tRes, fRes, pvRes, prRes, tarieven] = await Promise.all([
-    vanKlant<OfferteRij>(sb, "offertes", sleutel, "id, nummer, status, bedrijf, vorm, contactpersoon, email, telefoon, medewerkers, regels, keuze, factuur, getekend_inhoud, getekend_naam, getekend_functie, getekend_at, afgewezen_at, verstuurd_at, bekeken_at, geldig_tot, created_at"),
+    vanKlant<OfferteRij>(sb, "offertes", sleutel, "id, nummer, status, bedrijf, vorm, contactpersoon, email, telefoon, medewerkers, regels, keuze, factuur, getekend_inhoud, getekend_naam, getekend_functie, getekend_at, afgewezen_at, verstuurd_at, bekeken_at, keuze_at, aantal_bekeken, geldig_tot, created_at"),
     vanKlant<DocumentBronnen["brochures"][number]>(sb, "brochures", sleutel, "id, nummer, token, status, bedrijf, verstuurd_at, bekeken_at, created_at"),
     vanKlant<ContractRij>(sb, "contracten", sleutel, "id, nummer, status, soort, bedrijf, contactpersoon, email, telefoon, opdrachtgever, getekend_naam, getekend_functie, getekend_at, ingangsdatum, verstuurd_at, bekeken_at, created_at"),
     vanKlant<OnboardingRij>(sb, "onboardings", sleutel, "id, nummer, status, bedrijf, contactpersoon, email, telefoon, documenten, invullen, taken, antwoorden, gelezen, casemanager, debiteurnummer, vorige_arbodienst, bekeken_at, verstuurd_at, afgerond_at, created_at"),
@@ -132,6 +137,13 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
   const basis = `/admin/klanten/${k.id}`;
   // Waarneming (0060): is de casemanager van deze klant er nu niet, dan staat erbij wie waarneemt. Vóór de migratie: niets.
   const dekking = await haalDekking(sb, vandaag);
+  // Bezoek en route (0071): de dagen waarop deze klant zich op de site kenbaar maakte, en zijn offertes met tijdlijn.
+  const bezoekData = await laadKlantBezoek(sb, { id: k.id, bedrijf: k.bedrijf, sleutel, email: k.email, website: k.website }, {
+    emails: [...offertes.map((o) => o.email), ...contracten.map((c) => c.email), ...onboardings.map((o) => o.email)],
+    offerteIds: offertes.map((o) => o.id),
+    metBezoek,
+  });
+  const bezoekCijfers = kerncijfers([...bezoekData.views, ...bezoekData.netwerk]);
   const waarnemingPil = dekking ? dekkingPil(wieNeemtWaar(alsWnKlant(k), dekking.waarnemingen, vandaag, dekking.collegas), vandaag) : null;
 
   return (
@@ -187,10 +199,11 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
           { key: "documenten", label: "Documenten", href: `${basis}?tab=documenten`, badge: docs.length || undefined },
           { key: "tarieven", label: "Tariefafspraken", href: `${basis}?tab=tarieven`, badge: offerteAfspraken.length + los.length + tariefrijen.length || undefined },
           { key: "tijdlijn", label: "Tijdlijn", href: `${basis}?tab=tijdlijn` },
+          { key: "bezoek", label: "Bezoek", href: `${basis}?tab=bezoek`, badge: bezoekCijfers.bezoeken || undefined },
         ]}
       />
 
-      {!stamkaartAan && tab !== "tijdlijn" && (
+      {!stamkaartAan && tab !== "tijdlijn" && tab !== "bezoek" && (
         <MigratieNodig bestand="0048_stamkaart.sql" wat="De stamkaart, de eigen bestanden en de afwijkende tariefafspraken hebben nieuwe velden en tabellen nodig." />
       )}
 
@@ -198,6 +211,15 @@ export default async function KlantPagina({ params, searchParams }: { params: Pr
       {tab === "documenten" && <DocumentenTab klantId={k.id} bedrijf={k.bedrijf} docs={docs} bestanden={bestanden} aan={stamkaartAan && !fRes.error} />}
       {tab === "tarieven" && <TarievenTab klantId={k.id} offertes={offerteAfspraken} los={los} tarieven={tariefrijen} vandaag={vandaag} tarievenjaar={tarievenjaar} aan={stamkaartAan && !tRes.error} />}
       {tab === "tijdlijn" && <TijdlijnTab klantId={k.id} regels={regels} vandaag={vandaag} />}
+      {tab === "bezoek" && (
+        <BezoekTab
+          klant={{ id: k.id, bedrijf: k.bedrijf }}
+          data={bezoekData}
+          offertes={offertes.map((o) => ({ id: o.id, nummer: o.nummer, status: o.status, created_at: o.created_at, verstuurd_at: o.verstuurd_at, bekeken_at: o.bekeken_at, keuze_at: o.keuze_at, getekend_at: o.getekend_at, afgewezen_at: o.afgewezen_at, aantal_bekeken: o.aantal_bekeken }))}
+          metBezoek={metBezoek}
+          kennisPaden={new Set(GIDS_PADEN)}
+        />
+      )}
     </div>
   );
 }

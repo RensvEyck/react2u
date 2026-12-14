@@ -99,6 +99,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Berichten", href: "/admin/berichten", icon: LuMessageSquare, badge: "msgs", keywords: "contactformulier", groep: "website" },
   { label: "Bezoek", href: "/admin/bezoek", icon: LuChartNoAxesColumn, keywords: "statistieken analytics bezoekers", groep: "website" },
   { label: "Bedrijven op de site", href: "/admin/bezoek/bedrijven", icon: LuBuilding, keywords: "bezoekers herkend warm leads salesfeed leadinfo", paletteOnly: true },
+  { label: "Klanten op de site", href: "/admin/bezoek/klanten", icon: LuIdCard, keywords: "heatmap route offerte klantbezoek bezoekers per klant stamkaart", paletteOnly: true },
   { label: "Media", href: "/admin/media", icon: LuImage, keywords: "afbeeldingen foto's uploaden pdf documenten", groep: "website" },
   { label: "SEO", href: "/admin/seo", icon: LuSearch, keywords: "google zoekmachine meta titel omschrijving", groep: "website" },
   { label: "Doorverwijzingen", href: "/admin/seo/doorverwijzingen", icon: LuSignpost, keywords: "redirect 404 niet gevonden oude url kapotte link", paletteOnly: true },

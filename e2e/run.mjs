@@ -13,7 +13,7 @@
 //   E2E_ALLEEN=offerte alleen deze test(s), met komma's (offerte, vormen, brochure,
 //                      contract, onboarding, klantenbord, klanten, koppelen, evaluatie, reseller,
 //                      partner, certificaten, dashboard, omzet, weekevaluatie, prognose,
-//                      inwerkreis, overleg, ideeen, waarneming, talentpool of acquisitie)
+//                      inwerkreis, overleg, ideeen, waarneming, talentpool, acquisitie of klantbezoek)
 //   E2E_POORT=3024     de site op een andere poort dan 3014 (en E2E_RESEND_POORT
 //                      voor de nep-Resend), als een vorige run nog draait
 //   E2E_STACK=2        een tweede Supabase-stack naast een lopende (een andere
@@ -212,6 +212,9 @@ values ('Piet Peters', 'piet@peters.test', '0612345678', 'Offerteaanvraag verzui
     SELLBIRD_WEBHOOK_SECRET: "e2e-sellbird-geheim",
     SELLBIRD_SYNC_TOKEN: "e2e-sellbird-sync-token-0123456789",
     NOTIFY_ACQUISITIE_TO: "acquisitie@test.local",
+    // Het zout voor de bezoekershash: zonder registreert /api/track niets. Alleen een test die zelf x-forwarded-for
+    // meestuurt laat zo weergaven achter (klantbezoek); de andere tests hebben geen herkenbaar IP en blijven onzichtbaar.
+    ANALYTICS_SALT: "e2e-analytics-zout",
     NEXT_TELEMETRY_DISABLED: "1",
   };
 
@@ -235,7 +238,7 @@ values ('Piet Peters', 'piet@peters.test', '0612345678', 'Offerteaanvraag verzui
   const testEnv = { ...env, E2E_BASIS: BASIS, E2E_UIT: UIT, E2E_DB_CONTAINER: DB };
   // dashboard en omzet als laatste: die maken de verkooptabellen leeg voor hun eigen vaste set;
   // weekevaluatie daarna, want die hangt aan de medewerkers die omzet leegmaakt.
-  const tests = process.env.E2E_ALLEEN ? process.env.E2E_ALLEEN.split(",") : ["offerte", "vormen", "brochure", "contract", "onboarding", "klantenbord", "klanten", "koppelen", "evaluatie", "reseller", "partner", "certificaten", "dashboard", "omzet", "weekevaluatie", "prognose", "inwerkreis", "overleg", "ideeen", "waarneming", "talentpool", "acquisitie"];
+  const tests = process.env.E2E_ALLEEN ? process.env.E2E_ALLEEN.split(",") : ["offerte", "vormen", "brochure", "contract", "onboarding", "klantenbord", "klanten", "koppelen", "evaluatie", "reseller", "partner", "certificaten", "dashboard", "omzet", "weekevaluatie", "prognose", "inwerkreis", "overleg", "ideeen", "waarneming", "talentpool", "acquisitie", "klantbezoek"];
   const mislukt = [];
   for (const t of tests) {
     stap(`Test: ${t}`);

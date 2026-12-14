@@ -4,6 +4,7 @@ import OffertePagina from "@/components/offerte/OffertePagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { DOCUMENTEN } from "@/lib/documenten";
 import { notifyOfferteBekeken, offerteAdminUrl } from "@/lib/mail";
 import { OFFERTE_EMAIL, type OffertePubliek } from "@/lib/offertes";
@@ -30,6 +31,7 @@ export default async function OfferteRoute({ params }: { params: Promise<{ token
     const { afzender_email, nummer, bedrijf, id } = offerte;
     after(() => notifyOfferteBekeken({ to: afzender_email, nummer, bedrijf, adminLink: offerteAdminUrl(id) }));
   }
+  await koppelKlantBezoek("offerte", token, collega);
 
   const merk = await offerteMerk(offerte.getekend_inhoud?.vorm ?? offerte.vorm);
   return (
