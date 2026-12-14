@@ -1,6 +1,6 @@
 import "server-only";
 import type { supabaseServer } from "./supabase/server";
-import { faseRegel, type Activiteit, type Bedrijf, type Contact, type Fase, type Lead, type LeadVolledig } from "./acquisitie";
+import { faseRegel, sorteerContacten, type Activiteit, type Bedrijf, type Contact, type Fase, type Lead, type LeadVolledig } from "./acquisitie";
 import type { BeschermdRij } from "./beschermd";
 
 /*
@@ -15,11 +15,15 @@ type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 type Een<T> = T | T[] | null;
 const een = <T,>(x: Een<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
 
-const LEAD_SELECT = "*, bedrijf:acquisitie_bedrijven(*), contact:acquisitie_contacten(*)";
+// De lead is het bedrijf (0073): de contacten komen via het bedrijf mee, niet via lead.contact_id.
+const LEAD_SELECT = "*, bedrijf:acquisitie_bedrijven(*, contacten:acquisitie_contacten(*))";
 
 function alsVolledig(r: unknown): LeadVolledig {
-  const x = r as Lead & { bedrijf: Een<Bedrijf>; contact: Een<Contact> };
-  return { ...x, bedrijf: een(x.bedrijf), contact: een(x.contact) };
+  const x = r as Lead & { bedrijf: Een<Bedrijf & { contacten: Contact[] | null }> };
+  const b = een(x.bedrijf);
+  if (!b) return { ...x, bedrijf: null, contacten: [] };
+  const { contacten, ...bedrijf } = b;
+  return { ...x, bedrijf, contacten: sorteerContacten(contacten || []) };
 }
 
 /** Alle leads met bedrijf en contact, nieuwste activiteit eerst. `fout` als de tabel er nog niet is. */
@@ -47,14 +51,14 @@ export type FeedRegel = Activiteit & { bedrijf: string; contact: string | null; 
 export async function haalFeed(sb: Sb, sinds: string): Promise<FeedRegel[]> {
   const { data } = await sb
     .from("acquisitie_activiteiten")
-    .select("*, lead:acquisitie_leads(eigenaar_email, bedrijf:acquisitie_bedrijven(naam), contact:acquisitie_contacten(naam))")
+    .select("*, contact:acquisitie_contacten(naam), lead:acquisitie_leads(eigenaar_email, bedrijf:acquisitie_bedrijven(naam))")
     .gte("op", sinds)
     .order("op", { ascending: false })
     .limit(1000);
   return ((data as unknown[] | null) || []).map((r) => {
-    const x = r as Activiteit & { lead: Een<{ eigenaar_email: string | null; bedrijf: Een<{ naam: string }>; contact: Een<{ naam: string | null }> }> };
+    const x = r as Activiteit & { contact: Een<{ naam: string | null }>; lead: Een<{ eigenaar_email: string | null; bedrijf: Een<{ naam: string }> }> };
     const l = een(x.lead);
-    return { ...x, lead: undefined, bedrijf: een(l?.bedrijf ?? null)?.naam ?? "Onbekend", contact: een(l?.contact ?? null)?.naam ?? null, eigenaar_email: l?.eigenaar_email ?? null } as FeedRegel;
+    return { ...x, lead: undefined, bedrijf: een(l?.bedrijf ?? null)?.naam ?? "Onbekend", contact: een(x.contact)?.naam ?? null, eigenaar_email: l?.eigenaar_email ?? null } as FeedRegel;
   });
 }
 

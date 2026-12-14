@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brancheLabel, segmentVoor, bedrijfsnaamVoor, cijfers, csvVeld, faseRegel, sellbirdCsv, sellbirdMagNaar, splitsNaam, toeTeWijzen, weekVan } from "./acquisitie";
+import { brancheLabel, segmentVoor, bedrijfsnaamVoor, cijfers, contactLabel, csvVeld, eersteNaam, faseRegel, sellbirdCsv, sellbirdMagNaar, sorteerContacten, splitsNaam, toeTeWijzen, weekVan } from "./acquisitie";
 import { handtekeningGeldig, leesEvent, onderteken, planVoor } from "./sellbird";
 
 describe("fases", () => {
@@ -18,6 +18,31 @@ describe("fases", () => {
     expect(toeTeWijzen({ positief_at: "2026-12-01", eigenaar: null, fase: "gereageerd" })).toBe(true);
     expect(toeTeWijzen({ positief_at: "2026-12-01", eigenaar: "u1", fase: "gereageerd" })).toBe(false);
     expect(toeTeWijzen({ positief_at: null, eigenaar: null, fase: "gereageerd" })).toBe(false);
+  });
+});
+
+describe("contactpersonen op één kaart (0073)", () => {
+  const c = (naam: string | null, extra: Partial<{ functie: string | null; email: string | null; gewist_at: string | null; created_at: string }> = {}) => ({
+    naam, functie: null, email: null, gewist_at: null, created_at: "2026-12-01T10:00:00Z", ...extra,
+  });
+  it("sorteert: wie een naam heeft eerst, dan alleen een adres, gewist achteraan; daarbinnen de oudste eerst", () => {
+    const gesorteerd = sorteerContacten([
+      c(null, { email: "info@a.nl", created_at: "2026-12-01T09:00:00Z" }),
+      c("Zoë", { created_at: "2026-12-02T09:00:00Z" }),
+      c(null, { gewist_at: "2026-12-03T09:00:00Z", created_at: "2026-11-01T09:00:00Z" }),
+      c("Anna", { created_at: "2026-12-01T09:00:00Z" }),
+    ]);
+    expect(gesorteerd.map((x) => x.naam ?? x.email ?? "gewist")).toEqual(["Anna", "Zoë", "info@a.nl", "gewist"]);
+  });
+  it("één regel per contact: naam met functie, anders het adres, anders de functie", () => {
+    expect(contactLabel(c("Sam de Vries", { functie: "HR-manager", email: "sam@a.nl" }))).toBe("Sam de Vries, HR-manager");
+    expect(contactLabel(c(null, { functie: "Algemene postbus", email: "info@a.nl" }))).toBe("info@a.nl");
+    expect(contactLabel(c(null, { functie: "Directeur" }))).toBe("Directeur");
+    expect(contactLabel(c("Sam", { gewist_at: "2026-12-03" }))).toBe("gegevens gewist");
+  });
+  it("de naam om te noemen: de eerste met een naam die niet gewist is", () => {
+    expect(eersteNaam([c(null, { email: "info@a.nl" }), c("Kim", { gewist_at: "2026-12-03" }), c("Sam")])).toBe("Sam");
+    expect(eersteNaam([c(null, { email: "info@a.nl" })])).toBeNull();
   });
 });
 

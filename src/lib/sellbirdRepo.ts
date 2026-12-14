@@ -70,13 +70,21 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       const { error } = await sb.from("acquisitie_contacten").update(patch).eq("id", id);
       fout("contact bijwerken", error);
     },
-    async zoekLead(sellbirdPersonId, contactId) {
-      const { data, error } = await sb.from("acquisitie_leads").select("*").eq("sellbird_person_id", sellbirdPersonId).maybeSingle();
+    async zoekLead(bedrijfId) {
+      const { data, error } = await sb.from("acquisitie_leads").select("*").eq("bedrijf_id", bedrijfId).order("created_at").limit(1).maybeSingle();
       fout("lead zoeken", error);
-      if (data || !contactId) return (data as Lead | null) ?? null;
-      const { data: d2, error: e2 } = await sb.from("acquisitie_leads").select("*").eq("contact_id", contactId).maybeSingle();
-      fout("lead zoeken op contact", e2);
-      return (d2 as Lead | null) ?? null;
+      return (data as Lead | null) ?? null;
+    },
+    async andereContacten(bedrijfId, contactId) {
+      const { count, error } = await sb
+        .from("acquisitie_contacten")
+        .select("id", { count: "exact", head: true })
+        .eq("bedrijf_id", bedrijfId)
+        .neq("id", contactId)
+        .eq("opt_out", false)
+        .is("gewist_at", null);
+      fout("contacten tellen", error);
+      return count ?? 0;
     },
     async maakLead(l) {
       const { data, error } = await sb.from("acquisitie_leads").insert(l).select("*").single();

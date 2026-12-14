@@ -2,17 +2,18 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { LuSearch, LuUserRound, LuCalendar, LuHandHelping, LuMail, LuMapPin } from "react-icons/lu";
-import { FASES, toeTeWijzen, type Fase, type LeadVolledig } from "@/lib/acquisitie";
+import { contactLabel, eersteNaam, FASES, toeTeWijzen, type Fase, type LeadVolledig } from "@/lib/acquisitie";
 import { zetEigenaar, zetFase } from "@/app/admin/acquisitieActions";
 import type { Teamlid } from "@/lib/acquisitieDb";
 import { EigenaarPil, wanneer } from "./bits";
 
 /**
  * Het pipelinebord van koude acquisitie: een kolom per fase, een kaart per
- * lead. Slepen naar een andere kolom zet de fase en komt als fasewijziging in
- * de tijdlijn (zetFase). Bovenaan wat positief reageerde en nog geen eigenaar
- * heeft, met een knop om hem op te pakken.
+ * bedrijf met zijn contactpersonen erop (0073). Slepen naar een andere kolom
+ * zet de fase en komt als fasewijziging in de tijdlijn (zetFase). Bovenaan wat
+ * positief reageerde en nog geen eigenaar heeft, met een knop om hem op te pakken.
  */
+const MAX_CONTACTEN_OP_KAART = 3;
 export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: { leads: LeadVolledig[]; team: Teamlid[]; ik: string; ikId: string; /** lead-id → waarom het een bestaande relatie is (0069) */ beschermd?: Record<string, string> }) {
   const [leads, setLeads] = useState(begin);
   const [q, setQ] = useState("");
@@ -30,7 +31,7 @@ export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: {
       if (wie === "geen" ? l.eigenaar : wie && l.eigenaar_email !== wie) return false;
       if (campagne && l.campagne !== campagne) return false;
       if (!woorden.length) return true;
-      const hooi = [l.bedrijf?.naam, l.contact?.naam, l.contact?.email, l.campagne, l.bedrijf?.plaats, l.bedrijf?.branche].join(" ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+      const hooi = [l.bedrijf?.naam, ...l.contacten.flatMap((c) => [c.naam, c.email, c.functie]), l.campagne, l.bedrijf?.plaats, l.bedrijf?.branche].join(" ").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
       return woorden.every((w) => hooi.includes(w));
     });
   }, [leads, q, wie, campagne]);
@@ -80,7 +81,7 @@ export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: {
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-white px-3.5 py-2.5">
                 <Link href={`/admin/acquisitie/${l.id}`} className="min-w-0">
                   <span className="font-semibold text-[#1c1a4e]">{l.bedrijf?.naam ?? "Onbekend"}</span>
-                  {l.contact?.naam && <span className="text-black/50"> · {l.contact.naam}</span>}
+                  {eersteNaam(l.contacten) && <span className="text-black/50"> · {eersteNaam(l.contacten)}</span>}
                   <span className="ml-2 text-[12.5px] text-black/40">{l.positief_at ? wanneer(l.positief_at) : ""}</span>
                 </Link>
                 <span className="flex items-center gap-2">
@@ -190,19 +191,20 @@ export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: {
                           {[l.bedrijf?.branche, l.bedrijf?.plaats].filter(Boolean).join(" · ")}
                         </p>
                       )}
-                      {l.contact && (l.contact.naam || l.contact.gewist_at) ? (
-                        <p className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-black/55">
-                          <LuUserRound className="shrink-0 text-[12px] text-black/35" />
-                          {l.contact.gewist_at ? <em>gegevens gewist</em> : `${l.contact.naam}${l.contact.functie ? `, ${l.contact.functie}` : ""}`}
-                          {l.contact.opt_out && !l.contact.gewist_at && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
-                        </p>
-                      ) : l.contact?.email ? (
-                        <p className="mt-1 flex items-center gap-1 truncate text-[12.5px] text-black/55" title={l.contact.functie ?? undefined}>
-                          <LuMail className="shrink-0 text-[12px] text-black/35" />
-                          {l.contact.email}
-                          {l.contact.opt_out && <span className="ml-1 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
-                        </p>
-                      ) : null}
+                      {l.contacten.length > 0 && (
+                        <ul className="mt-1 space-y-0.5" aria-label={`Contactpersonen van ${l.bedrijf?.naam ?? "dit bedrijf"}`}>
+                          {l.contacten.slice(0, MAX_CONTACTEN_OP_KAART).map((c) => (
+                            <li key={c.id} className="flex items-center gap-1 truncate text-[12.5px] text-black/55" title={!c.gewist_at && c.naam && c.email ? c.email : undefined}>
+                              {c.naam || c.gewist_at ? <LuUserRound className="shrink-0 text-[12px] text-black/35" /> : <LuMail className="shrink-0 text-[12px] text-black/35" />}
+                              <span className="truncate">{c.gewist_at ? <em>gegevens gewist</em> : contactLabel(c)}</span>
+                              {c.opt_out && !c.gewist_at && <span className="shrink-0 rounded-full bg-[#fdeef4] px-1.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+                            </li>
+                          ))}
+                          {l.contacten.length > MAX_CONTACTEN_OP_KAART && (
+                            <li className="pl-4 text-[12px] text-black/45">+ {l.contacten.length - MAX_CONTACTEN_OP_KAART} {l.contacten.length - MAX_CONTACTEN_OP_KAART === 1 ? "contactpersoon" : "contactpersonen"}</li>
+                          )}
+                        </ul>
+                      )}
                       {beschermd[l.id] && (
                         <p title={beschermd[l.id]} className="mt-1.5 rounded-[8px] bg-[#eda100]/12 px-2 py-1 text-[11.5px] font-semibold text-[#8a5d00]">
                           Bestaande relatie: zet in Sellbird op de blokkadelijst

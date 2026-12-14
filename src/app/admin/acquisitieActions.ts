@@ -30,8 +30,8 @@ const tekst = (v: unknown, max = 200) => {
   return s || null;
 };
 
-async function regel(sb: Sb, leadId: string, soort: string, inhoud: string, door: string) {
-  const { error } = await sb.from("acquisitie_activiteiten").insert({ lead_id: leadId, soort, inhoud, door, bron: "admin" });
+async function regel(sb: Sb, leadId: string, soort: string, inhoud: string, door: string, contactId: string | null = null) {
+  const { error } = await sb.from("acquisitie_activiteiten").insert({ lead_id: leadId, contact_id: contactId, soort, inhoud, door, bron: "admin" });
   if (error) console.error("[acquisitie] regel toevoegen mislukt:", error.message);
 }
 
@@ -140,7 +140,30 @@ export async function bewaarContact(contactId: string, leadId: string, fd: FormD
     opt_out: optOut, ...(optOut && !oud.opt_out ? { opt_out_at: new Date().toISOString() } : {}), ...(!optOut ? { opt_out_at: null } : {}),
   }).eq("id", contactId);
   if (error) return { ok: false, fout: error.code === "23505" ? "Dit e-mailadres staat al bij een ander contact." : "Opslaan lukte niet. Probeer het opnieuw." };
-  if (optOut !== oud.opt_out) await regel(sb, leadId, "afmelding", optOut ? "Afgemeld (met de hand gezet). Komt niet meer in een export." : "Afmelding weggehaald.", admin.email);
+  if (optOut !== oud.opt_out) await regel(sb, leadId, "afmelding", optOut ? "Afgemeld (met de hand gezet). Komt niet meer in een export." : "Afmelding weggehaald.", admin.email, contactId);
+  ververs(leadId);
+  return { ok: true };
+}
+
+/**
+ * Een contactpersoon erbij op een bestaande kaart (0073: de lead is het
+ * bedrijf). Het team kent vaak zelf de tweede persoon: de HR-manager naast de
+ * directeur. Komt met naam in de tijdlijn, en in de volgende export naar Sellbird.
+ */
+export async function voegContactToe(bedrijfId: string, leadId: string, fd: FormData): Promise<Resultaat> {
+  const { sb, admin } = await requirePerm("bellijst");
+  if (!UUID.test(bedrijfId) || !UUID.test(leadId)) return { ok: false, fout: "Onbekend bedrijf." };
+  const naam = tekst(fd.get("naam"));
+  const email = tekst(fd.get("email"), 254)?.toLowerCase() ?? null;
+  if (!naam && !email) return { ok: false, fout: "Vul een naam of een e-mailadres in." };
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, fout: "Het e-mailadres klopt niet." };
+  const { data, error } = await sb
+    .from("acquisitie_contacten")
+    .insert({ bedrijf_id: bedrijfId, naam, functie: tekst(fd.get("functie")), email, telefoon: tekst(fd.get("telefoon"), 40), linkedin_url: tekst(fd.get("linkedin_url"), 300) })
+    .select("id")
+    .single();
+  if (error || !data) return { ok: false, fout: error?.code === "23505" ? "Dit e-mailadres staat al bij een ander contact." : "Opslaan lukte niet. Probeer het opnieuw." };
+  await regel(sb, leadId, "aangemaakt", `Contactpersoon toegevoegd: ${naam ?? email}.`, admin.email, (data as { id: string }).id);
   ververs(leadId);
   return { ok: true };
 }
@@ -160,7 +183,7 @@ export async function wisContact(contactId: string, leadId: string): Promise<voi
   redirect(`/admin/acquisitie/${leadId}?opgeslagen=acquisitie-gewist`);
 }
 
-/** Een lead verwijderen, met zijn tijdlijn. Het bedrijf en het contact blijven (voor lijsten); wis het contact apart. */
+/** Een lead verwijderen, met zijn tijdlijn. Het bedrijf en zijn contacten blijven (voor lijsten); wis een contact apart. */
 export async function verwijderLead(leadId: string): Promise<void> {
   const { sb } = await requirePerm("persoonsgegevens_wissen");
   if (!UUID.test(leadId)) redirect("/admin/acquisitie");

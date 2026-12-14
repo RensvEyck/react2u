@@ -29,8 +29,12 @@ export default async function AcquisitiePagina({ searchParams }: { searchParams:
     const b = maakBescherming(rijenBeschermd);
     for (const l of leads) {
       if (l.offerte_id || l.fase === "klant") continue;
-      const t = beschermdDoor(b, { email: l.contact?.email, bedrijf: l.bedrijf?.naam, website: l.bedrijf?.website });
-      if (t) beschermd[l.id] = trefferTekst(t);
+      // Eén kaart per bedrijf (0073): elk adres op de kaart telt.
+      const adressen = l.contacten.map((c) => c.email).filter(Boolean);
+      for (const email of adressen.length ? adressen : [null]) {
+        const t = beschermdDoor(b, { email, bedrijf: l.bedrijf?.naam, website: l.bedrijf?.website });
+        if (t) { beschermd[l.id] = trefferTekst(t); break; }
+      }
     }
   }
   const gekozen = SEGMENTEN.find((s) => s.key === segment)!;
@@ -40,7 +44,7 @@ export default async function AcquisitiePagina({ searchParams }: { searchParams:
       <AcquisitieKop
         actief="bord"
         titel="Pipeline"
-        uitleg="Leads uit Sellbird per fase. Sleep een kaart naar een andere kolom om de fase te wijzigen; dat komt in de tijdlijn van de lead. Concepten keur je goed in Sellbird zelf."
+        uitleg="Eén kaart per bedrijf, met de contactpersonen erop, per fase. Sleep een kaart naar een andere kolom om de fase te wijzigen; dat komt in de tijdlijn. Concepten keur je goed in Sellbird zelf."
       />
       {fout && isMissingTable(fout) ? (
         <NogNietAan />

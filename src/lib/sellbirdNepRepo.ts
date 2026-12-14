@@ -16,7 +16,7 @@ export function nepRepo() {
     bedrijven: [] as Bedrijf[],
     contacten: [] as Contact[],
     leads: [] as Lead[],
-    activiteiten: [] as { lead_id: string; soort: string; inhoud: string; op: string; sellbird_event_id: string }[],
+    activiteiten: [] as { lead_id: string; contact_id: string | null; soort: string; inhoud: string; op: string; sellbird_event_id: string }[],
     blokkades: new Set<string>(),
     beschermd: [] as BeschermdRij[],
     gezien: new Map<string, { bron: string; aantal: number }>(),
@@ -71,8 +71,11 @@ export function nepRepo() {
     async werkContactBij(cid, patch) {
       Object.assign(db.contacten.find((c) => c.id === cid)!, patch);
     },
-    async zoekLead(sid, cid) {
-      return db.leads.find((l) => l.sellbird_person_id === sid) || (cid ? db.leads.find((l) => l.contact_id === cid) : undefined) || null;
+    async zoekLead(bid) {
+      return db.leads.find((l) => l.bedrijf_id === bid) || null;
+    },
+    async andereContacten(bid, cid) {
+      return db.contacten.filter((c) => c.bedrijf_id === bid && c.id !== cid && !c.opt_out && !c.gewist_at).length;
     },
     async maakLead(l) {
       const r: Lead = {

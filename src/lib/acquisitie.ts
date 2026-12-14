@@ -173,9 +173,41 @@ export type Lead = {
 export type Activiteit = {
   id: string; lead_id: string; soort: ActiviteitSoort; inhoud: string; op: string; bron: "sellbird" | "admin";
   door: string | null; sellbird_event_id: string | null; created_at: string;
+  /** Over wie de regel gaat (0073): een antwoord, afmelding of toevoeging van één persoon. Leeg bij een notitie of fasewijziging. */
+  contact_id: string | null;
 };
 
-export type LeadVolledig = Lead & { bedrijf: Bedrijf | null; contact: Contact | null };
+/**
+ * Een lead is het bedrijf (0073, Rens 14 dec 2026: "samenvoegen"): één kaart
+ * met alle contactpersonen erop. `lead.contact_id` is alleen nog het eerste
+ * contact; de schermen lezen `contacten`.
+ */
+export type LeadVolledig = Lead & { bedrijf: Bedrijf | null; contacten: Contact[] };
+
+/* ---------- contacten op de kaart ---------- */
+
+/**
+ * De volgorde van contactpersonen op een kaart: wie een naam heeft eerst, dan
+ * wie alleen een adres heeft, gewiste contacten achteraan; binnen een groep de
+ * oudste eerst (die stond er het eerst).
+ */
+export function sorteerContacten<C extends Pick<Contact, "naam" | "email" | "gewist_at" | "created_at">>(contacten: C[]): C[] {
+  const groep = (c: C) => (c.gewist_at ? 2 : c.naam ? 0 : 1);
+  return [...contacten].sort((a, b) => groep(a) - groep(b) || a.created_at.localeCompare(b.created_at));
+}
+
+/** Eén regel voor een contact: "Sam de Vries, HR-manager", anders het adres, anders de functie. */
+export function contactLabel(c: Pick<Contact, "naam" | "functie" | "email" | "gewist_at">): string {
+  if (c.gewist_at) return "gegevens gewist";
+  if (c.naam) return `${c.naam}${c.functie ? `, ${c.functie}` : ""}`;
+  if (c.email) return c.email;
+  return c.functie || "contact zonder naam";
+}
+
+/** De naam om in een zin te noemen: de eerste contactpersoon met een naam, anders niets. */
+export function eersteNaam(contacten: Pick<Contact, "naam" | "email" | "gewist_at" | "created_at">[]): string | null {
+  return sorteerContacten(contacten).find((c) => c.naam && !c.gewist_at)?.naam ?? null;
+}
 
 /** Klaar om toe te wijzen: positief gereageerd en nog niemand die hem oppakt. */
 export function toeTeWijzen(l: Pick<Lead, "positief_at" | "eigenaar" | "fase">): boolean {
@@ -197,12 +229,15 @@ export function naamUitEmail(email: string | null | undefined): string {
  */
 const PROVIDERS = new Set(["gmail.com", "hotmail.com", "outlook.com", "live.nl", "live.com", "yahoo.com", "icloud.com", "ziggo.nl", "kpnmail.nl", "hotmail.nl", "outlook.nl"]);
 
+/** De naam voor een persoon zonder bedrijf én zonder bedrijfsdomein. Nooit één bedrijf: elke zo'n persoon krijgt zijn eigen kaart. */
+export const ONBEKEND_BEDRIJF = "Onbekend bedrijf";
+
 export function bedrijfsnaamVoor(company: string | null | undefined, email: string | null | undefined): string {
   const naam = (company || "").trim();
   if (naam) return naam.slice(0, 200);
   const domein = (email || "").split("@")[1]?.toLowerCase().trim();
   if (domein && !PROVIDERS.has(domein)) return domein.slice(0, 200);
-  return "Onbekend bedrijf";
+  return ONBEKEND_BEDRIJF;
 }
 
 export { bedrijfSleutel };

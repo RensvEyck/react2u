@@ -11,7 +11,7 @@ over HTTP (webhook in, CSV-bestand uit).
 
 | Sellbird-event | In de admin |
 |---|---|
-| `lead.created` | Bedrijf, contact en lead (fase *Benaderd*) |
+| `lead.created` | Bedrijf, contact en lead (fase *Benaderd*). Bestaat het bedrijf al, dan komt de persoon als contact op dezelfde kaart. |
 | `reply.received` | Antwoord in de tijdlijn. Bij *interested* of *accepted_offer*: de lead gaat naar *Gereageerd* en het team krijgt een mail. Staat er nog geen eigenaar op de lead, dan komt hij in de strook "Klaar om toe te wijzen". Bij *unsubscribe*: het contact wordt afgemeld. |
 | `meeting.booked` | De afspraak in de tijdlijn, fase *Afspraak* |
 | `stage.changed` | Fase volgens Sellbird. Een lead gaat alleen vooruit, nooit uit *Klant* of *Afgewezen* terug. |
@@ -27,6 +27,28 @@ persoon, anders dat van het bedrijf: een algemene postbus is de receptie).
 Alleen lege velden worden gevuld; wat het team invulde blijft staan. Sellbird's
 "General inbox" heet hier "Algemene postbus". Een OpenStreetMap-categorie
 ("car_repair") wordt een Nederlandse branche ("Garagebedrijf", `brancheLabel`).
+
+## Eén kaart per bedrijf
+
+Sinds migratie 0073 (Rens, 14 dec 2026) is een lead het **bedrijf**, niet de
+persoon: een bedrijf met drie contactpersonen staat één keer op het bord, met
+de drie namen op de kaart. Wat dat betekent:
+
+- **Webhook**: een tweede persoon bij een bekend bedrijf (zelfde naam, zie
+  `bedrijfSleutel`) wordt een contact op de bestaande kaart; de tijdlijn krijgt
+  "Toegevoegd" met zijn naam. Elke regel in de tijdlijn zegt over wie hij gaat
+  (`acquisitie_activiteiten.contact_id`). Een afmelding of *lost* van één
+  persoon zet het bedrijf pas op *Afgewezen* als er geen andere, niet-afgemelde
+  contactpersoon meer is. Personen zonder bedrijf en zonder bedrijfsdomein
+  ("Onbekend bedrijf") krijgen ieder een eigen kaart.
+- **Leadpagina**: alle contactpersonen onder de kop, elk open te klappen om te
+  bewerken, en *Contactpersoon toevoegen* voor wie het team zelf kent. Wissen
+  (AVG) is per persoon: alleen zijn gegevens en zijn antwoorden gaan weg, de
+  kaart blijft.
+- **Offerte maken** neemt de eerste contactpersoon met een naam die niet
+  afgemeld of gewist is.
+- **Bestaande kaarten** zijn bij de migratie samengevoegd: per bedrijf bleef de
+  verste lead (fase, dan eigenaar, dan de oudste), de tijdlijnen gingen samen.
 
 ## Drie borden
 

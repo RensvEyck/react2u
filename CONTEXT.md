@@ -28,7 +28,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Certificaat** (`certificates`) | Keurmerk op de site, vrije lijst van `{image, alt, href}`. De lijst bepaalt welke keurmerken er staan (voet, dienstpagina's, Over React2u, Certificeringen, offerte, brochure, onboarding, pdf's, de voet van de klantmails); SBCA, ISO 9001, ISO 27001, ISO 27701 en OVAL krijgen het logo van de site ([`lib/keurmerken.ts`](src/lib/keurmerken.ts)). `href` mag leeg — dan geen doorklik. |
 | **Lead** (`leads`) | Iemand die gebeld moet worden, met belstatus, notities en een terugbeldatum. Staat op `/admin/bellijst`. Handmatig toe te voegen of vanuit het Postvak IN — zie *Van Postvak IN naar bellijst*. Interne data, zie de RLS-uitzondering hieronder. |
 | **Te bellen** | Wat vandaag op de bellijst staat: status `te_bellen` of `terugbellen` waarvan de datum is bereikt of ontbreekt, en `niet_bereikt` met een bereikte datum. Bepaald door `needsCall()` in [`src/lib/leads.ts`](src/lib/leads.ts). De werkrij op *Vandaag* deelt dit op in beloften en voorraad — zie *De bellijst in de werkrij* onder Klantenbord. |
-| **Koude acquisitie** (`acquisitie_*`) | Bedrijven, contacten, leads en tijdlijn uit de koude outreach van Sellbird, los van de bellijst en het klantenbord. Fases *Benaderd*, *Gereageerd*, *Afspraak*, *Offerte*, *Klant*, *Afgewezen*. Op `/admin/acquisitie`, zie *Koude acquisitie (Sellbird)*. |
+| **Koude acquisitie** (`acquisitie_*`) | Bedrijven, contacten, leads en tijdlijn uit de koude outreach van Sellbird, los van de bellijst en het klantenbord. Een lead is één bedrijf (0073) met al zijn contactpersonen. Fases *Benaderd*, *Gereageerd*, *Afspraak*, *Offerte*, *Klant*, *Afgewezen*. Op `/admin/acquisitie`, zie *Koude acquisitie (Sellbird)*. |
 | **Bezoek** (`page_views`) | Eén paginaweergave. Bevat géén IP-adres: alleen de afgeleide organisatie en een bezoekershash die dagelijks roteert. Zie `/admin/bezoek`. |
 | **Bedrijfsbezoek** | Een bezoek waarvan het IP naar een organisatie herleidt (`is_company`), via de netwerkeigenaar of reverse DNS. Providers en datacenters vallen af — zie [`src/lib/companies.ts`](src/lib/companies.ts). Zie *Bedrijfsbezoek*. |
 | **Bezoek per klant** (`klant_bezoekers`, migratie 0071) | Het sitebezoek dat bij één klant van het klantenbord hoort: de dagen waarop iemand van dat bedrijf zich kenbaar maakte door een formulier te versturen (`contact_messages.visitor_hash`) of een persoonlijke link te openen (offerte, brochure, contract, onboarding, machtiging, evaluatie). Gekoppeld op de bezoekershash van die dag, zonder IP-adres. Tabblad *Bezoek* op de stamkaart en *Bezoek → Klanten*. Zie *Klantenlijst en stamkaart*, "Bezoek en route naar de offerte". |
@@ -2997,6 +2997,14 @@ Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
   in [`lib/acquisitie.ts`](src/lib/acquisitie.ts)); de schakelaar (`BordKeuze`) staat
   boven de pipeline, het gekozen bord in de url (`?bord=flex`). Op de leadpagina kiest
   het team een ander bord; de webhook overschrijft die keuze niet.
+- **Eén kaart per bedrijf** ([0073](supabase/migrations/0073_acquisitie_kaart_per_bedrijf.sql),
+  Rens 14 dec 2026: "samenvoegen"): de lead is het bedrijf, niet de persoon. Alle
+  contactpersonen staan op de kaart (`LeadVolledig.contacten`, via het bedrijf), elke
+  tijdlijnregel draagt `contact_id` (over wie hij gaat), en `acquisitie_contact_wissen`
+  wist alleen de regels van die persoon. De webhook zoekt de lead op bedrijf
+  (`zoekLead(bedrijfId)`); een afmelding van één persoon wijst het bedrijf pas af als
+  niemand anders meer meedoet (`andereContacten`). Op de leadpagina: contacten
+  bewerken en toevoegen (`ContactenBeheer`, `voegContactToe`), wissen per persoon.
 - **Bedrijfsgegevens uit Sellbird** (14 dec 2026): `lead.created` brengt sinds die dag
   `data.company` mee (website, plaats, branche, telefoon). De webhook vult daarmee
   alleen lege velden; de kaart toont branche, plaats en contact (naam en functie, of
