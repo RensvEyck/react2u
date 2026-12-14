@@ -41,10 +41,12 @@ de drie namen op de kaart. Wat dat betekent:
   persoon zet het bedrijf pas op *Afgewezen* als er geen andere, niet-afgemelde
   contactpersoon meer is. Personen zonder bedrijf en zonder bedrijfsdomein
   ("Onbekend bedrijf") krijgen ieder een eigen kaart.
-- **Leadpagina**: alle contactpersonen onder de kop, elk open te klappen om te
-  bewerken, en *Contactpersoon toevoegen* voor wie het team zelf kent. Wissen
-  (AVG) is per persoon: alleen zijn gegevens en zijn antwoorden gaan weg, de
-  kaart blijft.
+- **Leadpagina**: elke contactpersoon staat er één keer, met alles bij elkaar
+  (naam, functie, e-mail, telefoon, LinkedIn, afgemeld, geverifieerd); achter
+  *Bewerken* het formulier en het wissen (AVG), dat per persoon is: alleen zijn
+  gegevens en zijn antwoorden gaan weg, de kaart blijft. *Contactpersoon
+  toevoegen* voor wie het team zelf kent. De tijdlijn noemt de persoon alleen
+  als het bedrijf meer contactpersonen heeft.
 - **Offerte maken** neemt de eerste contactpersoon met een naam die niet
   afgemeld of gewist is.
 - **Bestaande kaarten** zijn bij de migratie samengevoegd: per bedrijf bleef de

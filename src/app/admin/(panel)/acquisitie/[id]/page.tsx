@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowLeft, LuFilePenLine, LuMail, LuPhone, LuTrash2, LuEraser, LuGlobe, LuMapPin, LuUserRound } from "react-icons/lu";
+import { LuArrowLeft, LuFilePenLine, LuTrash2, LuGlobe, LuMapPin, LuUsersRound } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
-import { ACTIVITEIT_SOORTEN, contactLabel, segmentLabel, toeTeWijzen } from "@/lib/acquisitie";
+import { ACTIVITEIT_SOORTEN, segmentLabel, toeTeWijzen } from "@/lib/acquisitie";
 import { haalLead, haalTeam } from "@/lib/acquisitieDb";
 import { verwijderLead, wisContact } from "@/app/admin/acquisitieActions";
 import ConfirmButton from "@/components/admin/ConfirmButton";
@@ -11,9 +11,11 @@ import { FasePil, tijdstip } from "@/components/admin/acquisitie/bits";
 
 /**
  * Eén lead uit koude acquisitie: het bedrijf met al zijn contactpersonen
- * (0073), de tijdlijn met alle mails, antwoorden en notities (met per regel
- * over wie hij gaat), eigenaar en fase, de gegevens van bedrijf en contacten,
- * en de knop die de bestaande offerteflow opent. Verwijderen en wissen alleen
+ * (0073), de tijdlijn met alle mails, antwoorden en notities, eigenaar en
+ * fase, de gegevens van het bedrijf, en de knop die de bestaande offerteflow
+ * opent. Elke contactpersoon staat één keer op de pagina, met alles wat we
+ * van hem weten (ContactenBeheer); de tijdlijn noemt hem alleen als er meer
+ * contactpersonen zijn, anders zegt dat niets. Verwijderen en wissen alleen
  * met het recht persoonsgegevens_wissen.
  */
 export default async function LeadPagina({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +28,9 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
   const magWissen = admin.permissions.includes("persoonsgegevens_wissen");
   const b = lead.bedrijf;
   const contacten = lead.contacten;
-  const naamVan = new Map(contacten.map((c) => [c.id, c.gewist_at ? "gewiste contactpersoon" : c.naam || c.email || "contactpersoon"]));
+  // Over wie een tijdlijnregel gaat, alleen zinvol als er iets te onderscheiden valt.
+  const naamVan = new Map(contacten.length > 1 ? contacten.map((c) => [c.id, c.gewist_at ? "gewiste contactpersoon" : c.naam || c.email || "contactpersoon"]) : []);
+  const wis = magWissen ? Object.fromEntries(contacten.filter((c) => !c.gewist_at).map((c) => [c.id, wisContact.bind(null, c.id, lead.id)])) : undefined;
   const site = b?.website ? (() => { try { return new URL(b.website).hostname.replace(/^www\./, ""); } catch { return b.website; } })() : null;
 
   return (
@@ -49,23 +53,13 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-black/55">
             <FasePil fase={lead.fase} />
+            {contacten.length > 0 && (
+              <a href="#contacten-kop" className="inline-flex items-center gap-1 hover:text-[#312e82]">
+                <LuUsersRound className="text-black/35" />{contacten.length === 1 ? "1 contactpersoon" : `${contacten.length} contactpersonen`}
+              </a>
+            )}
             {toeTeWijzen(lead) && <span className="rounded-full bg-[#f0edff] px-2 py-0.5 text-[11.5px] font-bold uppercase text-[#6250d6]">klaar om toe te wijzen</span>}
           </div>
-          {contacten.length > 0 && (
-            <ul className="mt-2 space-y-1 text-[14px] text-black/60" aria-label="Contactpersonen">
-              {contacten.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <span className="inline-flex items-center gap-1.5 text-[#1c1a4e]">
-                    <LuUserRound className="text-black/35" />
-                    {c.gewist_at ? <em className="text-black/50">gegevens gewist</em> : contactLabel(c)}
-                  </span>
-                  {!c.gewist_at && c.naam && c.email && <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuMail />{c.email}</a>}
-                  {!c.gewist_at && c.telefoon && <a href={`tel:${c.telefoon.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuPhone />{c.telefoon}</a>}
-                  {c.opt_out && !c.gewist_at && <span className="rounded-full bg-[#fdeef4] px-2 py-0.5 text-[11.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
         {offerte ? (
           <Link href={`/admin/offertes/${offerte.id}`} className="abtn"><LuFilePenLine /> Offerte {offerte.nummer ?? ""} ({offerte.status})</Link>
@@ -109,23 +103,18 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
 
         <aside className="space-y-6">
           <BedrijfForm lead={lead} />
-          <ContactenBeheer lead={lead} />
+          <ContactenBeheer lead={lead} wis={wis} />
           <section className="acard space-y-2 p-5 text-[13px] text-black/55">
             <p>Bron in Sellbird: {lead.bron ?? "onbekend"}{lead.campagne ? ` · campagne ${lead.campagne}` : ""}</p>
             <p>Aangemaakt {tijdstip(lead.created_at)} · laatst actief {tijdstip(lead.laatst_actief)}</p>
           </section>
           {magWissen && (
             <section className="acard space-y-3 border-[#e75387]/20 p-5" aria-labelledby="wissen-kop">
-              <h2 id="wissen-kop" className="text-[15px] font-bold text-[#b0204f]">Verwijderen en wissen</h2>
+              <h2 id="wissen-kop" className="text-[15px] font-bold text-[#b0204f]">Verwijderen</h2>
               <p className="text-[13px] text-black/55">
-                Op verzoek van de persoon (AVG). Wissen haalt naam, e-mail, functie en telefoon van die persoon weg, en de inhoud van zijn antwoorden; de rest van de kaart blijft. In Sellbird zelf staat de persoon dan nog: zet hem daar op de never-email-lijst.
+                De kaart verwijderen haalt de lead met zijn hele tijdlijn weg; het bedrijf en de contactpersonen blijven in de lijsten staan. De persoonsgegevens van één persoon wissen (AVG) doe je bij die persoon, onder Bewerken.
               </p>
               <div className="flex flex-wrap gap-2">
-                {contacten.filter((c) => !c.gewist_at).map((c) => (
-                  <ConfirmButton key={c.id} action={wisContact.bind(null, c.id, lead.id)} message={`De persoonsgegevens van ${c.naam || c.email || "deze contactpersoon"} wissen? Dit kan niet ongedaan worden gemaakt.`} className="abtn-ghost !text-[#b0204f]">
-                    <LuEraser /> Contactgegevens wissen{contacten.length > 1 ? `: ${c.naam || c.email}` : ""}
-                  </ConfirmButton>
-                ))}
                 <ConfirmButton action={verwijderLead.bind(null, lead.id)} message="Deze kaart met zijn hele tijdlijn verwijderen? Het bedrijf en de contactpersonen blijven in de lijsten staan." className="abtn-ghost !text-[#b0204f]">
                   <LuTrash2 /> Kaart verwijderen
                 </ConfirmButton>

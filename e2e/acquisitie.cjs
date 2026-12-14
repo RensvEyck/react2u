@@ -175,7 +175,15 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   await page.waitForSelector("text=Hoveniers Smit (e2e)");
   check(await page.locator("text=Klinkt goed, bel me maar.").count(), "antwoord in de tijdlijn");
   check(await page.locator("h2:has-text('Contactpersonen (2)')").count(), "leadpagina toont twee contactpersonen");
-  check(await page.locator("li:has-text('Fatima Smit, HR-manager')").count(), "Fatima met functie onder de kop");
+  check(await page.locator("article[aria-label='Fatima Smit']:has-text('HR-manager'):has-text('fatima@smit-e2e.test')").count(), "Fatima met functie en adres bij elkaar");
+  // Rens, 14 dec 2026: "niet 5 keer dezelfde naam, max 1 keer met alle info". Buiten de tijdlijn staat een naam dus één keer.
+  const keerBuitenTijdlijn = (naam) => page.evaluate((n) => {
+    const alles = document.body.innerText.split(n).length - 1;
+    const tijdlijn = (document.querySelector('section[aria-labelledby="tijdlijn-kop"]')?.innerText || "").split(n).length - 1;
+    return alles - tijdlijn;
+  }, naam);
+  check((await keerBuitenTijdlijn("Fatima Smit")) === 1, `Fatima staat buiten de tijdlijn precies één keer op de pagina (${await keerBuitenTijdlijn("Fatima Smit")})`);
+  check((await keerBuitenTijdlijn("Ruben Smit")) === 1, `Ruben staat buiten de tijdlijn precies één keer op de pagina (${await keerBuitenTijdlijn("Ruben Smit")})`);
   check(await page.locator("li:has-text('Sellbird · Ruben Smit'):has-text('Klinkt goed')").count(), "tijdlijnregel zegt dat het antwoord van Ruben kwam");
   await page.click("summary:has-text('Contactpersoon toevoegen')");
   await page.fill('form[aria-label="Nieuwe contactpersoon"] input[name="naam"]', "Joris Smit");
@@ -244,7 +252,8 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
 
   stap("Persoonsgegevens wissen (alleen van die persoon)");
   await page.goto(`${BASIS}/admin/acquisitie/${leadId}`);
-  await page.click("button:has-text('Contactgegevens wissen: Ruben Smit')");
+  await page.click("article[aria-label='Ruben Smit'] button:has-text('Bewerken')");
+  await page.click("article[aria-label='Ruben Smit'] button:has-text('Gegevens wissen')");
   await page.waitForURL(/opgeslagen=acquisitie-gewist/, { timeout: 15000 });
   check(sql("select coalesce(naam, '') || coalesce(email, '') || ':' || (gewist_at is not null) from public.acquisitie_contacten where sellbird_id = 'p_e2e_1'") === ":true", "naam en e-mail van Ruben gewist");
   check(sql("select naam from public.acquisitie_contacten where email = 'fatima@smit-e2e.test'") === "Fatima Smit", "Fatima staat er nog gewoon");
