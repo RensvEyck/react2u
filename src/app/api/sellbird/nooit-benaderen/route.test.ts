@@ -15,7 +15,7 @@ const vraag = (auth?: string) => GET(new NextRequest("http://localhost/api/sellb
 beforeEach(() => {
   nep.rijen = [
     { bron: "klantenbord", sleutel: "korenaar", email: "fatima@korenaar.nl", domein: "korenaar.nl" },
-    { bron: "bellijst", sleutel: null, email: "piet@gmail.com", domein: null },
+    { bron: "brochure", sleutel: null, email: "piet@gmail.com", domein: null },
   ];
   nep.fout = null;
   vi.stubEnv("SELLBIRD_SYNC_TOKEN", TOKEN);

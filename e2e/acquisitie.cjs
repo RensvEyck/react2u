@@ -103,9 +103,14 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   await stuur(event("evt_e2e_klant2", "reply.received", { person: persoon("p_e2e_k", "bas@groen-e2e.test", { company: "Hoveniers Groen (e2e)" }), intent: "interested", text: "Ja" }));
   await wacht(500);
   check(mails().filter((m) => /bestaande relatie/i.test(m.subject || "")).length === 1, "geen tweede waarschuwing");
+  // 0070: wie alleen op de bellijst staat, mag Sellbird wel mailen (Rens, 14 dec 2026).
+  sql("delete from public.leads where email = 'kim@bellen-e2e.test'; insert into public.leads (name, company, email) values ('Kim Bel (e2e)', 'Bellers BV (e2e)', 'kim@bellen-e2e.test')");
   const sync = await fetch(`${BASIS}/api/sellbird/nooit-benaderen`, { headers: { authorization: `Bearer ${process.env.SELLBIRD_SYNC_TOKEN}` } });
   const syncTekst = await sync.text();
   check(sync.status === 200 && syncTekst.split("\n").includes("groen-e2e.test"), "nooit-benaderen-lijst bevat het domein van de klant");
+  check(!syncTekst.split("\n").includes("bellen-e2e.test"), "nooit-benaderen-lijst bevat het domein van een bellijst-lead niet (0070)");
+  const belEvent = await stuur(event("evt_e2e_bel", "lead.created", { person: persoon("p_e2e_b", "kim@bellen-e2e.test", { name: "Kim Bel", company: "Bellers BV (e2e)", stage: "new" }) }));
+  check(belEvent.status === 200 && belEvent.json.uitkomst === "verwerkt", `event over een bellijst-lead: gewoon verwerkt (${JSON.stringify(belEvent.json)})`);
   check((await fetch(`${BASIS}/api/sellbird/nooit-benaderen`)).status === 401, "nooit-benaderen-lijst zonder token: 401");
 
   const browser = await chromium.launch();

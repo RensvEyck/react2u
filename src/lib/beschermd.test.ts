@@ -4,14 +4,14 @@ import { beschermdDoor, hostVan, maakBescherming, nooitBenaderenLijst, normaalAd
 const rijen: BeschermdRij[] = [
   { bron: "klantenbord", sleutel: "bakkerij de korenaar", email: "fatima@korenaar.nl", domein: "korenaar.nl" },
   { bron: "klantenbord", sleutel: null, email: null, domein: "korenaar-bakkers.nl" },
-  { bron: "bellijst", sleutel: "fietsenmaker peters", email: "Piet+werk@Gmail.com", domein: null },
+  { bron: "brochure", sleutel: "fietsenmaker peters", email: "Piet+werk@Gmail.com", domein: null },
   { bron: "offerte", sleutel: "bv", email: "jan@acme.nl", domein: "acme.nl" },
 ];
 const b = maakBescherming(rijen);
 
 describe("bestaande relaties herkennen", () => {
   it("op e-mailadres, ook met hoofdletters en plus-tag", () => {
-    expect(beschermdDoor(b, { email: "PIET@gmail.com" })).toMatchObject({ bron: "bellijst", waarop: "e-mailadres" });
+    expect(beschermdDoor(b, { email: "PIET@gmail.com" })).toMatchObject({ bron: "brochure", waarop: "e-mailadres" });
     expect(beschermdDoor(b, { email: "piet+nieuws@gmail.com" })).toMatchObject({ waarop: "e-mailadres" });
   });
 
@@ -28,7 +28,7 @@ describe("bestaande relaties herkennen", () => {
 
   it("op bedrijfsnaam, met rechtsvorm en accenten zoals het klantenbord", () => {
     expect(beschermdDoor(b, { bedrijf: "Bakkerij de Korenaar B.V." })).toMatchObject({ bron: "klantenbord", waarop: "bedrijfsnaam" });
-    expect(beschermdDoor(b, { bedrijf: "Fietsenmaker Péters" })).toMatchObject({ bron: "bellijst" });
+    expect(beschermdDoor(b, { bedrijf: "Fietsenmaker Péters" })).toMatchObject({ bron: "brochure" });
     expect(beschermdDoor(b, { bedrijf: "Bakkerij Anders" })).toBeNull();
   });
 

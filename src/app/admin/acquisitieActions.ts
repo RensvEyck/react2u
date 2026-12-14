@@ -8,7 +8,7 @@ import {
 import { haalBeschermdeRijen, haalTeam } from "@/lib/acquisitieDb";
 import { beschermdDoor, maakBescherming, nooitBenaderenLijst, trefferTekst } from "@/lib/beschermd";
 
-const GEEN_LIJST = "De lijst met bestaande relaties (klantenbord, bellijst, offertes) kon niet worden geladen. Uit voorzorg is er niets gedaan; probeer het opnieuw.";
+const GEEN_LIJST = "De lijst met bestaande relaties (klantenbord, offertes, contracten) kon niet worden geladen. Uit voorzorg is er niets gedaan; probeer het opnieuw.";
 
 /*
  * Koude acquisitie (0068): wat het team in het beheer doet. Lezen en bewerken

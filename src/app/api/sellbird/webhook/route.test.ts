@@ -215,11 +215,11 @@ describe("POST /api/sellbird/webhook", () => {
       expect(db.gezien.get("sam@voorbeeld.nl")?.aantal).toBe(2);
     });
 
-    it("herkent ook een bellijst-lead op bedrijfsnaam, zonder domein (gratis mail)", async () => {
-      nep.huidig!.db.beschermd.push({ bron: "bellijst", sleutel: "voorbeeld zorg", email: "sam@gmail.com", domein: null });
+    it("herkent ook een brochure-aanvrager op bedrijfsnaam, zonder domein (gratis mail)", async () => {
+      nep.huidig!.db.beschermd.push({ bron: "brochure", sleutel: "voorbeeld zorg", email: "sam@gmail.com", domein: null });
       const r = await stuur(event("lead.created", {}));
       expect(r.json.uitkomst).toBe("beschermd");
-      expect(nep.waarschuwingen[0]).toMatchObject({ bron: "bellijst", waarop: "bedrijfsnaam" });
+      expect(nep.waarschuwingen[0]).toMatchObject({ bron: "brochure", waarop: "bedrijfsnaam" });
     });
 
     it("een onbekend bedrijf gaat gewoon door", async () => {
