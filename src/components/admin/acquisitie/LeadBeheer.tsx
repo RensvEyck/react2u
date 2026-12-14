@@ -1,15 +1,18 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { SEGMENTEN, FASES, type Fase, type LeadVolledig } from "@/lib/acquisitie";
-import { bewaarBedrijf, bewaarContact, bewaarLead, voegNotitieToe, zetEigenaar, zetFase, type Resultaat } from "@/app/admin/acquisitieActions";
+import { LuBadgeCheck, LuEraser, LuLinkedin, LuMail, LuPhone, LuPlus, LuUserRound } from "react-icons/lu";
+import { SEGMENTEN, FASES, type Contact, type Fase, type LeadVolledig } from "@/lib/acquisitie";
+import { bewaarBedrijf, bewaarContact, bewaarLead, voegContactToe, voegNotitieToe, zetEigenaar, zetFase, type Resultaat } from "@/app/admin/acquisitieActions";
 import type { Teamlid } from "@/lib/acquisitieDb";
+import ConfirmButton from "@/components/admin/ConfirmButton";
 
 /**
  * De bewerkbare delen van een leadpagina: fase, eigenaar, opvolging en
- * campagne, een notitie in de tijdlijn, en de gegevens van bedrijf en contact.
- * Elke wijziging gaat meteen naar de server en ververst de pagina, zodat de
- * tijdlijn eronder klopt.
+ * campagne, een notitie in de tijdlijn, de gegevens van het bedrijf en van elke
+ * contactpersoon (0073: één kaart per bedrijf, dus meerdere contacten). Elke
+ * wijziging gaat meteen naar de server en ververst de pagina, zodat de tijdlijn
+ * eronder klopt.
  */
 
 function useActie() {
@@ -171,28 +174,106 @@ export function BedrijfForm({ lead }: { lead: LeadVolledig }) {
   );
 }
 
-export function ContactForm({ lead }: { lead: LeadVolledig }) {
-  const { bezig, melding, doe } = useActie();
-  const c = lead.contact;
-  if (!c) return <section className="acard p-5 text-[14px] text-black/50">Geen contactpersoon bij deze lead.</section>;
+/**
+ * Alle contactpersonen van het bedrijf, elk precies één keer, met alles wat we
+ * van ze weten bij elkaar (Rens, 14 dec 2026: "niet 5 keer dezelfde naam,
+ * max 1 keer met alle info"): naam, functie, e-mail, telefoon, LinkedIn,
+ * afgemeld of geverifieerd. Bewerken en wissen (AVG) zitten achter de knop
+ * Bewerken bij die persoon; onderaan een regel om er een bij te zetten.
+ */
+export function ContactenBeheer({ lead, wis }: { lead: LeadVolledig; /** per contact-id de actie om zijn gegevens te wissen; alleen met het recht persoonsgegevens_wissen */ wis?: Record<string, () => Promise<void>> }) {
+  const b = lead.bedrijf;
+  const contacten = lead.contacten;
+  return (
+    <section className="acard space-y-2.5 p-5" aria-labelledby="contacten-kop">
+      <h2 id="contacten-kop" className="text-[15px] font-bold text-[#1c1a4e]">
+        {contacten.length === 1 ? "Contactpersoon" : `Contactpersonen (${contacten.length})`}
+      </h2>
+      {contacten.length === 0 && <p className="text-[14px] text-black/50">Nog geen contactpersoon bij dit bedrijf.</p>}
+      {contacten.map((c) => <ContactKaart key={c.id} contact={c} leadId={lead.id} wis={wis?.[c.id]} />)}
+      {b && (
+        <details className="group rounded-[12px] border border-dashed border-black/[0.12]">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[13.5px] font-semibold text-[#312e82] [&::-webkit-details-marker]:hidden">
+            <LuPlus /> Contactpersoon toevoegen
+          </summary>
+          <div className="border-t border-black/[0.06] px-3.5 pb-3.5 pt-3">
+            <NieuwContactForm bedrijfId={b.id} leadId={lead.id} />
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** Eén contactpersoon: alles bij elkaar, en achter Bewerken het formulier en het wissen. */
+function ContactKaart({ contact: c, leadId, wis }: { contact: Contact; leadId: string; wis?: () => Promise<void> }) {
+  const [bewerken, setBewerken] = useState(false);
+  const naam = c.naam || c.email || "Contact zonder naam";
   if (c.gewist_at) {
     return (
-      <section className="acard p-5">
-        <h2 className="text-[15px] font-bold text-[#1c1a4e]">Contactpersoon</h2>
-        <p className="mt-2 text-[14px] text-black/55">De persoonsgegevens zijn gewist op {new Date(c.gewist_at).toLocaleDateString("nl-NL")}. Het adres staat op de blokkadelijst, zodat Sellbird deze persoon hier niet opnieuw aanmaakt.</p>
-      </section>
+      <article className="rounded-[12px] border border-black/[0.07] bg-black/[0.02] px-3.5 py-3 text-[13.5px] text-black/55" aria-label="Gewiste contactpersoon">
+        <p className="flex items-center gap-2 font-semibold text-black/60"><LuUserRound className="text-black/35" /> Gegevens gewist</p>
+        <p className="mt-1">Gewist op {new Date(c.gewist_at).toLocaleDateString("nl-NL")} op verzoek van de persoon. Het adres staat op de blokkadelijst, zodat Sellbird deze persoon hier niet opnieuw aanmaakt.</p>
+      </article>
     );
   }
   return (
+    <article className={`rounded-[12px] border bg-white px-3.5 py-3 ${bewerken ? "border-[#312e82]/30" : "border-black/[0.07]"}`} aria-label={naam}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#312e82]/8 text-[#312e82]"><LuUserRound /></span>
+          <div className="min-w-0">
+            <p className="truncate text-[14.5px] font-semibold text-[#1c1a4e]">{naam}</p>
+            {c.functie && <p className="text-[13px] text-black/55">{c.functie}</p>}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {c.opt_out && <span className="rounded-full bg-[#fdeef4] px-2 py-0.5 text-[10.5px] font-bold uppercase text-[#b0204f]">afgemeld</span>}
+          <button type="button" aria-expanded={bewerken} onClick={() => setBewerken((v) => !v)} className="rounded-[8px] px-2.5 py-1 text-[12.5px] font-semibold text-[#312e82] hover:bg-[#312e82]/8">
+            {bewerken ? "Sluiten" : "Bewerken"}
+          </button>
+        </div>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-[42px] text-[13.5px]">
+        {c.email && (
+          <li className="inline-flex items-center gap-1">
+            <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuMail />{c.email}</a>
+            {c.email_geverifieerd && <LuBadgeCheck className="text-[#0a7a4b]" title="E-mailadres geverifieerd" aria-label="geverifieerd" />}
+          </li>
+        )}
+        {c.telefoon && <li><a href={`tel:${c.telefoon.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuPhone />{c.telefoon}</a></li>}
+        {c.linkedin_url && <li><a href={c.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuLinkedin />LinkedIn</a></li>}
+        {!c.email && !c.telefoon && !c.linkedin_url && <li className="text-black/45">Nog geen e-mail of telefoon.</li>}
+      </ul>
+      {bewerken && (
+        <div className="mt-3 space-y-3 border-t border-black/[0.06] pt-3">
+          <ContactForm contact={c} leadId={leadId} />
+          {wis && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-dashed border-black/[0.08] pt-3">
+              <ConfirmButton action={wis} message={`De persoonsgegevens van ${naam} wissen? Naam, e-mail, functie en telefoon gaan weg, en de inhoud van zijn antwoorden. Dit kan niet ongedaan worden gemaakt.`} className="abtn-ghost !py-1.5 !text-[#b0204f] text-[13px]">
+                <LuEraser /> Gegevens wissen (AVG)
+              </ConfirmButton>
+              <span className="text-[12.5px] text-black/45">Op verzoek van de persoon. In Sellbird zelf staat hij dan nog: zet hem daar op de never-email-lijst.</span>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function ContactForm({ contact: c, leadId }: { contact: Contact; leadId: string }) {
+  const { bezig, melding, doe } = useActie();
+  return (
     <form
-      className="acard space-y-3 p-5"
+      className="space-y-3"
+      aria-label={`Gegevens van ${c.naam || c.email || "contactpersoon"} bewerken`}
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
-        doe(() => bewaarContact(c.id, lead.id, fd), "Contact bewaard.");
+        doe(() => bewaarContact(c.id, leadId, fd), "Contact bewaard.");
       }}
     >
-      <h2 className="text-[15px] font-bold text-[#1c1a4e]">Contactpersoon</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="alabel">Naam</span><input name="naam" maxLength={200} defaultValue={c.naam ?? ""} className="ainput" /></label>
         <label className="block"><span className="alabel">Functie</span><input name="functie" maxLength={200} defaultValue={c.functie ?? ""} className="ainput" /></label>
@@ -205,6 +286,36 @@ export function ContactForm({ lead }: { lead: LeadVolledig }) {
         <label className="inline-flex items-center gap-2"><input type="checkbox" name="opt_out" defaultChecked={c.opt_out} /> Afgemeld (opt-out): nooit meer in een export</label>
       </div>
       <div className="flex items-center gap-3"><button className="abtn" disabled={bezig}>Bewaren</button><Melding m={melding} /></div>
+    </form>
+  );
+}
+
+function NieuwContactForm({ bedrijfId, leadId }: { bedrijfId: string; leadId: string }) {
+  const { bezig, melding, doe } = useActie();
+  const ref = useRef<HTMLFormElement>(null);
+  return (
+    <form
+      ref={ref}
+      className="space-y-3"
+      aria-label="Nieuwe contactpersoon"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        doe(async () => {
+          const r = await voegContactToe(bedrijfId, leadId, fd);
+          if (r.ok) ref.current?.reset();
+          return r;
+        }, "Contactpersoon toegevoegd.");
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block"><span className="alabel">Naam</span><input name="naam" maxLength={200} className="ainput" placeholder="Voor- en achternaam" /></label>
+        <label className="block"><span className="alabel">Functie</span><input name="functie" maxLength={200} className="ainput" placeholder="HR-manager, directeur…" /></label>
+        <label className="block"><span className="alabel">E-mail</span><input name="email" type="email" maxLength={254} className="ainput" /></label>
+        <label className="block"><span className="alabel">Telefoon</span><input name="telefoon" maxLength={40} className="ainput" /></label>
+      </div>
+      <p className="text-[12.5px] text-black/45">Een nieuw contact gaat mee in de volgende export naar Sellbird; wat Sellbird daarna over deze persoon meldt, komt op deze kaart.</p>
+      <div className="flex items-center gap-3"><button className="abtn" disabled={bezig}>Toevoegen</button><Melding m={melding} /></div>
     </form>
   );
 }

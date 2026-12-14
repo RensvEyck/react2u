@@ -72,9 +72,60 @@ describe("POST /api/sellbird/webhook", () => {
     expect(db.bedrijven).toHaveLength(1);
     expect(db.bedrijven[0]).toMatchObject({ naam: "Voorbeeld Zorg B.V.", bron: "sellbird" });
     expect(db.contacten[0]).toMatchObject({ naam: "Sam de Vries", email: "sam@voorbeeld.nl", functie: "HR-manager", sellbird_id: "p_1" });
-    expect(db.leads[0]).toMatchObject({ fase: "benaderd", sellbird_person_id: "p_1", bron: "cold_email" });
-    expect(db.activiteiten.map((a) => a.soort)).toEqual(["aangemaakt"]);
+    expect(db.leads[0]).toMatchObject({ fase: "benaderd", sellbird_person_id: "p_1", bron: "cold_email", bedrijf_id: db.bedrijven[0].id, contact_id: db.contacten[0].id });
+    expect(db.activiteiten.map((a) => [a.soort, a.contact_id])).toEqual([["aangemaakt", db.contacten[0].id]]);
     expect(db.events.get("evt_lead_created_1")?.verwerkt_at).toBeTruthy();
+  });
+
+  describe("één kaart per bedrijf (0073)", () => {
+    const tweede = { id: "p_2", email: "kim@voorbeeld.nl", name: "Kim Jansen", title: "Directeur", company: "Voorbeeld Zorg B.V.", stage: "new", source: "cold_email" };
+
+    it("een tweede persoon bij hetzelfde bedrijf: één lead, twee contacten, en de tijdlijn zegt wie erbij kwam", async () => {
+      await stuur(event("lead.created", {}));
+      await stuur(event("lead.created", { person: tweede }, "evt_2"));
+      const { db } = nep.huidig!;
+      expect(db.bedrijven).toHaveLength(1);
+      expect(db.contacten.map((c) => c.naam)).toEqual(["Sam de Vries", "Kim Jansen"]);
+      expect(db.leads).toHaveLength(1);
+      expect(db.leads[0].bedrijf_id).toBe(db.bedrijven[0].id);
+      expect(db.activiteiten.map((a) => [a.soort, a.contact_id])).toEqual([["aangemaakt", db.contacten[0].id], ["aangemaakt", db.contacten[1].id]]);
+      // Dezelfde persoon nog eens: geen derde regel.
+      await stuur(event("lead.created", { person: tweede }, "evt_3"));
+      expect(db.activiteiten).toHaveLength(2);
+    });
+
+    it("een antwoord van de tweede persoon komt op dezelfde kaart, met zijn naam in de melding", async () => {
+      await stuur(event("lead.created", {}));
+      await stuur(event("reply.received", { person: tweede, intent: "interested", text: "Bel mij maar." }, "evt_reply_2"));
+      const { db } = nep.huidig!;
+      expect(db.leads).toHaveLength(1);
+      expect(db.leads[0].fase).toBe("gereageerd");
+      const antwoord = db.activiteiten.find((a) => a.soort === "antwoord");
+      expect(antwoord?.contact_id).toBe(db.contacten[1].id);
+      expect(nep.mails[0]).toMatchObject({ bedrijf: "Voorbeeld Zorg B.V.", contact: "Kim Jansen" });
+    });
+
+    it("een afmelding van één persoon wijst het bedrijf niet af zolang een ander nog meedoet; van de laatste wel", async () => {
+      await stuur(event("lead.created", {}));
+      await stuur(event("lead.created", { person: tweede }, "evt_2"));
+      await stuur(event("reply.received", { person: tweede, intent: "unsubscribe", text: "Geen interesse." }, "evt_af_2"));
+      const { db } = nep.huidig!;
+      expect(db.contacten[1].opt_out).toBe(true);
+      expect(db.leads[0].fase).toBe("benaderd");
+      expect(db.activiteiten.filter((a) => a.soort === "fasewijziging")).toHaveLength(0);
+      // Sam, de laatste die nog meedeed, meldt zich ook af: nu is het bedrijf afgewezen.
+      await stuur(event("reply.received", { intent: "unsubscribe", text: "Stop maar." }, "evt_af_1"));
+      expect(db.contacten[0].opt_out).toBe(true);
+      expect(db.leads[0].fase).toBe("afgewezen");
+    });
+
+    it("personen zonder bedrijf en zonder bedrijfsdomein komen niet samen op één kaart", async () => {
+      await stuur(event("lead.created", { person: { id: "p_g1", email: "anna@gmail.com", name: "Anna", title: "", company: "", stage: "new", source: "import" } }, "evt_g1"));
+      await stuur(event("lead.created", { person: { id: "p_g2", email: "bram@hotmail.com", name: "Bram", title: "", company: "", stage: "new", source: "import" } }, "evt_g2"));
+      const { db } = nep.huidig!;
+      expect(db.bedrijven.map((b) => b.naam)).toEqual(["Onbekend bedrijf", "Onbekend bedrijf"]);
+      expect(db.leads).toHaveLength(2);
+    });
   });
 
   it("ongeldige handtekening: 401 en er wordt niets opgeslagen", async () => {
@@ -151,6 +202,8 @@ describe("POST /api/sellbird/webhook", () => {
     expect(db.contacten[0].opt_out_at).toBeTruthy();
     expect(db.leads[0].fase).toBe("afgewezen");
     expect(db.activiteiten.map((a) => a.soort)).toEqual(["aangemaakt", "antwoord", "afmelding", "fasewijziging"]);
+    // De regels over de persoon dragen zijn contact; de fasewijziging gaat over het bedrijf.
+    expect(db.activiteiten.map((a) => a.contact_id)).toEqual([db.contacten[0].id, db.contacten[0].id, db.contacten[0].id, null]);
     expect(nep.mails).toHaveLength(0);
   });
 

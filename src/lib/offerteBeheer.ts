@@ -4,6 +4,7 @@ import { catalogusStandaard, catalogusUit, type CatalogusGroep, type TarievenDat
 import { normaliseerRegels, normaliseerVervolg, OFFERTE_EMAIL, type Offerte } from "./offertes";
 import { alleSjablonen, type Sjabloon, type SjabloonRij } from "./offerteSjablonen";
 import { isHerkomst } from "./herkomst";
+import { sorteerContacten } from "./acquisitie";
 import type { Brochure } from "./brochures";
 
 /*
@@ -137,23 +138,25 @@ export async function uitBrochure(sb: Sb, id: string) {
  * offerte aan de lead koppelt en de lead op fase offerte zet.
  */
 export async function uitAcquisitie(sb: Sb, id: string) {
+  // De lead is het bedrijf (0073): de contactpersoon op de offerte is de eerste met een naam die niet afgemeld of gewist is.
   const { data } = await sb
     .from("acquisitie_leads")
-    .select("id, bedrijf:acquisitie_bedrijven(naam), contact:acquisitie_contacten(naam, email, telefoon, gewist_at)")
+    .select("id, bedrijf:acquisitie_bedrijven(naam, contacten:acquisitie_contacten(naam, email, telefoon, gewist_at, opt_out, created_at))")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
   type Een<T> = T | T[] | null;
   const een = <T,>(x: Een<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
-  const r = data as unknown as { id: string; bedrijf: Een<{ naam: string }>; contact: Een<{ naam: string | null; email: string | null; telefoon: string | null; gewist_at: string | null }> };
+  type C = { naam: string | null; email: string | null; telefoon: string | null; gewist_at: string | null; opt_out: boolean; created_at: string };
+  const r = data as unknown as { id: string; bedrijf: Een<{ naam: string; contacten: C[] | null }> };
   const b = een(r.bedrijf);
-  const c = een(r.contact);
-  const gewist = Boolean(c?.gewist_at);
+  const bruikbaar = sorteerContacten(b?.contacten || []).filter((c) => !c.gewist_at);
+  const c = bruikbaar.find((x) => !x.opt_out) ?? bruikbaar[0] ?? null;
   return {
     bedrijf: b?.naam ?? "",
-    contactpersoon: gewist ? null : c?.naam ?? null,
-    email: gewist ? null : c?.email ?? null,
-    telefoon: gewist ? null : c?.telefoon ?? null,
+    contactpersoon: c?.naam ?? null,
+    email: c?.email ?? null,
+    telefoon: c?.telefoon ?? null,
     herkomst: "anders" as const,
     herkomst_toelichting: "Koude acquisitie (Sellbird)",
     acquisitie_lead_id: r.id,

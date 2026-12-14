@@ -6,6 +6,7 @@
 --
 -- Zes bedrijven in verschillende fases, een paar met tijdlijn, één afgemeld
 -- contact en één bedrijf dat alleen op een lijst staat (nog niet in Sellbird).
+-- Eén lead per bedrijf (0073); de tijdlijnregels over een persoon dragen zijn contact_id.
 
 begin;
 
@@ -49,9 +50,9 @@ l as (
   ) as x(sid, fase, campagne, positief, opvolging, leeftijd) on x.sid = c.sellbird_id
   returning id, sellbird_person_id, created_at
 )
-insert into public.acquisitie_activiteiten (lead_id, soort, inhoud, op, bron, door)
-select l.id, x.soort, x.inhoud, l.created_at + x.na, x.bron, x.door
-from l join (values
+insert into public.acquisitie_activiteiten (lead_id, contact_id, soort, inhoud, op, bron, door)
+select l.id, case when x.soort in ('aangemaakt', 'antwoord', 'afspraak', 'afmelding') then c.id end, x.soort, x.inhoud, l.created_at + x.na, x.bron, x.door
+from l join c on c.sellbird_id = l.sellbird_person_id join (values
   ('test-p1', 'aangemaakt',    'Toegevoegd door Sellbird (gevonden via KvK-zoekopdracht).', interval '0',       'sellbird', 'Sellbird'),
   ('test-p2', 'aangemaakt',    'Toegevoegd door Sellbird.',                                interval '0',       'sellbird', 'Sellbird'),
   ('test-p2', 'antwoord',      'Geïnteresseerd: "Klinkt interessant, kunt u volgende week bellen?"', interval '8 days', 'sellbird', 'Sellbird'),

@@ -221,7 +221,7 @@ const ARTS = `{"id":"c","sectie":"Tarieven","label":"React2u Recover","kleur":"#
   await page.click("button:has-text('Afspraak vastleggen')");
   await page.waitForSelector("[data-tarief]", { timeout: 20000 });
   const tarief = sql(`select id || '|' || label || '|' || bedrag || '|' || eenheid || '|' || coalesce(ingangsdatum::text, '') from public.klant_tarieven where klant_id = '${klant}'`).trim().split("|");
-  check(tarief[1] === "recover" && tarief[2] === "95.00" && tarief[3] === "uur" && tarief[4] === sql("select current_date"), `in de database: ${tarief.slice(1).join(" | ")}`);
+  check(tarief[1] === "recover" && tarief[2] === "95.00" && tarief[3] === "uur" && tarief[4] === sql("select (now() at time zone 'Europe/Amsterdam')::date"), `in de database: ${tarief.slice(1).join(" | ")}`);
   check(await page.locator("[data-tarief] >> text=€95 per uur").count(), "op de stamkaart: €95 per uur");
   check(sql(`select tekst from public.klant_gesprekken where klant_id = '${klant}' and soort = 'stamkaart' order by created_at desc limit 1`) === "Tariefafspraak vastgelegd: Uurtarief bedrijfsarts op locatie", "in de tijdlijn");
   await shot(page, "07-tarieven");
