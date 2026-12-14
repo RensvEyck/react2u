@@ -34,7 +34,7 @@ export default async function LijstenPagina() {
       bruikbaar: cs.filter((c) => c.email && !c.opt_out && !c.gewist_at).length,
       afgemeld: cs.filter((c) => c.opt_out).length,
       fase: (b.leads || [])[0]?.fase ?? null,
-      // Op het klantenbord, de bellijst, in een offerte, ...: nooit exporteren (0069).
+      // Op het klantenbord, in een offerte, contract, ...: nooit exporteren (0069; de bellijst mag wel, 0070).
       beschermd: (() => {
         if (!bescherming) return null;
         const t = beschermdDoor(bescherming, { bedrijf: b.naam, website: b.website })
@@ -46,7 +46,7 @@ export default async function LijstenPagina() {
 
   return (
     <>
-      <AcquisitieKop actief="lijsten" titel="Lijsten" uitleg="Zet bedrijven klaar, kies een selectie en exporteer die voor sellbird import. Bestaande relaties (klantenbord, bellijst, offertes en meer) en afgemelde of gewiste contacten gaan nooit mee." />
+      <AcquisitieKop actief="lijsten" titel="Lijsten" uitleg="Zet bedrijven klaar, kies een selectie en exporteer die voor sellbird import. Bestaande relaties (klantenbord, offertes, contracten en meer; de bellijst mag wel) en afgemelde of gewiste contacten gaan nooit mee." />
       {!bescherming && (
         <p role="alert" className="acard mb-4 border-l-4 border-[#b0204f] p-4 text-[13.5px] text-[#b0204f]">
           De lijst met bestaande relaties kon niet worden geladen. Exporteren en importeren zijn uit voorzorg geblokkeerd tot dat weer lukt.

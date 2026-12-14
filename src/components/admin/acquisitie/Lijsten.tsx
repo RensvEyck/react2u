@@ -70,7 +70,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
       const r = await importeerLijst(await f.text(), importBranche || null);
       if (!r.ok) { setMelding({ ok: false, tekst: [r.fout, ...(r.problemen || []).slice(1, 6)].join("\n") }); return; }
       const extra = r.problemen.length ? `\nLet op:\n${r.problemen.slice(0, 6).join("\n")}` : "";
-      const besch = r.beschermd ? ` ${r.beschermd} overgeslagen omdat ze al bij React2u staan (klantenbord, bellijst, offerte, ...).` : "";
+      const besch = r.beschermd ? ` ${r.beschermd} overgeslagen omdat ze al bij React2u staan (klantenbord, offerte, contract, ...).` : "";
       setMelding({ ok: true, tekst: `${r.bedrijven} nieuwe bedrijven, ${r.contacten} contacten. ${r.bestaand} bedrijven stonden er al.${besch}${extra}` });
       if (bestand.current) bestand.current.value = "";
       router.refresh();
@@ -98,7 +98,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
       URL.revokeObjectURL(url);
       const delen = [`${r.aantal} contacten geëxporteerd.`];
       if (r.overgeslagen) delen.push(`${r.overgeslagen} overgeslagen (afgemeld, gewist, dubbel of zonder geldig adres).`);
-      if (r.beschermd) delen.push(`${r.beschermd} niet meegenomen: bestaande relatie (klantenbord, bellijst, offerte, ...).`);
+      if (r.beschermd) delen.push(`${r.beschermd} niet meegenomen: bestaande relatie (klantenbord, offerte, contract, ...).`);
       if (r.zonderContact) delen.push(`${r.zonderContact} bedrijven hebben nog geen contactpersoon.`);
       setMelding({ ok: true, tekst: `${delen.join(" ")}\nImporteer het bestand met: sellbird import <bestand>.csv` });
     });
@@ -122,7 +122,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
         <div className="mr-auto max-w-[640px]">
           <h2 id="kop-nooit" className="text-[15px] font-bold text-[#1c1a4e]">Nooit benaderen</h2>
           <p className="text-[13px] text-black/55">
-            Klanten, leads en alles van het klantenbord, de bellijst, offertes, contracten, onboarding en partners. De admin exporteert ze nooit; Sellbird moet ze ook op de blokkadelijst hebben. Dat gaat automatisch als het script uit docs/sellbird.md draait, of met dit bestand.
+            Alles van het klantenbord, offertes, brochures, contracten, onboardings en partners. Niet de bellijst: die mag Sellbird wel mailen. De admin exporteert ze nooit; Sellbird moet ze ook op de blokkadelijst hebben. Dat gaat automatisch als het script uit docs/sellbird.md draait, of met dit bestand.
           </p>
         </div>
         <button type="button" className="abtn-ghost" onClick={downloadNooit} disabled={bezig}>Lijst downloaden</button>

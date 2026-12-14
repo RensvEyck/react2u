@@ -2,9 +2,10 @@ import { bedrijfSleutel } from "./klanten";
 
 /**
  * Wie koude acquisitie nooit benadert: iedereen die React2u al kent, van het
- * klantenbord (alle statussen), de bellijst, offertes, brochures, contracten,
- * onboardings, evaluaties, losse opdrachten en partners. De database levert de
- * lijst (`acquisitie_beschermd()`, migratie 0069); hier staat het herkennen,
+ * klantenbord (alle statussen), offertes, brochures, contracten, onboardings,
+ * evaluaties, losse opdrachten en partners. Niet de bellijst: bellen en mailen
+ * zijn allebei koude acquisitie (Rens, 14 dec 2026, migratie 0070). De database
+ * levert de lijst (`acquisitie_beschermd()`, migratie 0069); hier staat het herkennen,
  * puur en getest, zodat export, import, de webhook en de lijst voor Sellbird
  * precies hetzelfde beslissen.
  *
@@ -28,7 +29,6 @@ export type Treffer = { bron: string; waarop: "e-mailadres" | "domein" | "bedrij
 
 export const BRON_LABEL: Record<string, string> = {
   klantenbord: "klantenbord",
-  bellijst: "bellijst",
   offerte: "offerte",
   brochure: "brochure",
   contract: "contract",

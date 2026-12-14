@@ -27,12 +27,17 @@ lokaal met een gebruikerstoken, dus de admin kan dat niet overnemen.
 
 ## Bestaande relaties worden nooit benaderd
 
-Klanten, leads en iedereen die al bij React2u bekend is, worden nooit koud
-benaderd. Dat geldt voor alles op het klantenbord (elke status, ook Inactief),
-de bellijst, offertes, brochures, contracten, onboardings, evaluaties, losse
-opdrachten en partners (migratie 0069). Ze worden herkend op e-mailadres, op
-domein van een e-mailadres of website (behalve gmail en andere gratis
-maildiensten) en op bedrijfsnaam.
+Klanten en iedereen die al bij React2u bekend is, worden nooit koud benaderd.
+Dat geldt voor alles op het klantenbord (elke status, ook Inactief), offertes,
+brochures, contracten, onboardings, evaluaties, losse opdrachten en partners
+(migratie 0069). Ze worden herkend op e-mailadres, op domein van een
+e-mailadres of website (behalve gmail en andere gratis maildiensten) en op
+bedrijfsnaam.
+
+**De bellijst hoort er niet bij.** Wie alleen op de bellijst (`/admin/bellijst`)
+staat, mag Sellbird wél mailen (Rens, 14 dec 2026, migratie 0070): bellen en
+mailen zijn allebei koude acquisitie. Komt zo'n bedrijf op het klantenbord of
+krijgt het een offerte, dan is het alsnog beschermd.
 
 De admin bewaakt dat op vier plekken:
 
@@ -146,7 +151,10 @@ Twee kanttekeningen:
   met dat adres. Een collega met een ander adres bij datzelfde bedrijf houdt
   alleen de admin tegen, bij import, export en in de webhook. Vul op het
   klantenbord dus de website van een klant in.
-- De lijst haalt nooit iets weg: wie ooit relatie was, blijft geblokkeerd.
+- De lijst haalt nooit iets weg: wie ooit relatie was, blijft geblokkeerd. Moet er
+  toch iets van de blokkadelijst af (zoals de bellijst vóór migratie 0070), zoek dan
+  het id met `sellbird suppressions list` en haal het weg met
+  `sellbird suppressions remove <id>`; het script zet het niet terug.
 
 
 1. **Migraties** `0068_koude_acquisitie.sql` en `0069_acquisitie_beschermd.sql` draaien in Supabase.

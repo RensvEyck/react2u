@@ -15,7 +15,7 @@ import { emailHash, handtekeningGeldig, leesEvent, planVoor, sellbirdToelichting
  *    is dit een herhaalde levering: 200 zonder iets te doen. Bestaat het maar
  *    liep de verwerking mis, dan gewoon opnieuw (een tijdlijnregel komt er
  *    per event en soort maar één keer in: unieke index in 0068).
- * 4. Beschermd (0069: staat op het klantenbord, de bellijst, in een offerte,
+ * 4. Beschermd (0069, bellijst eruit in 0070: staat op het klantenbord, in een offerte,
  *    enz.): geen bedrijf, contact of lead aanmaken, de inhoud niet bewaren, en
  *    het team één keer per adres waarschuwen. Uitzondering: een lead die via
  *    koude acquisitie zelf een offerte kreeg, loopt gewoon door.

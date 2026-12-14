@@ -3003,10 +3003,15 @@ Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
   - Het e-mailadres gaat als sha-256 op `acquisitie_blokkades`, zodat een nieuw event het niet terugzet.
 - **Bestaande relaties nooit benaderen** ([0069](supabase/migrations/0069_acquisitie_beschermd.sql),
   Rens: "zorg dat klanten, leads en alle andere opties van het klantenbord nooit
-  benaderd worden"):
+  benaderd worden"; de bellijst eruit in
+  [0070](supabase/migrations/0070_acquisitie_bellijst_mailen.sql), Rens 14 dec 2026:
+  "Bellijst mag wel gemaild worden, enkel deze niet: klantenbord, offertes,
+  contracten, onboardings, partners, brochures"):
   - `acquisitie_beschermd()` geeft iedereen die React2u al kent: klantenbord
-    (alle statussen), bellijst, offertes, brochures, contracten, onboardings,
-    evaluaties, losse opdrachten en partners.
+    (alle statussen), offertes, brochures, contracten, onboardings, evaluaties,
+    losse opdrachten en partners. Niet de bellijst: bellen en mailen zijn allebei
+    koude acquisitie. Wat al in Sellbird's blokkadelijst stond, moet daar met
+    `sellbird suppressions remove` uit.
   - [`lib/beschermd.ts`](src/lib/beschermd.ts) herkent een relatie op adres, domein
     (met subdomeinen; geen gratis maildiensten) en `bedrijf_sleutel`.
   - Export en import slaan bestaande relaties over. De webhook maakt er niets van aan
