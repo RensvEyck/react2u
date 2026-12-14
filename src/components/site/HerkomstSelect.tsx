@@ -13,12 +13,12 @@ import { useTaal } from "./Taal";
  * alleen de lijst met het pijltje (appearance-none haalt het standaardpijltje
  * weg, net als bij "Aantal medewerkers" op kennismaken).
  */
-export default function HerkomstSelect({ className, kleur = "#322E83" }: { className: string; kleur?: string }) {
+export default function HerkomstSelect({ className, kleur = "#322E83", id }: { className: string; kleur?: string; id?: string }) {
   const { t } = useTaal();
   const h = t.formulier.herkomst;
   return (
     <span className="relative block">
-      <select className={`${className} appearance-none pr-11`} name="herkomst" required defaultValue="">
+      <select id={id} className={`${className} appearance-none pr-11`} name="herkomst" required defaultValue="">
         <option value="" disabled>{h.kies}</option>
         {HERKOMSTEN.map((k) => <option key={k} value={k}>{h.opties[k]}</option>)}
       </select>

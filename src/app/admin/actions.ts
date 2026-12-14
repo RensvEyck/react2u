@@ -13,6 +13,7 @@ import { metNieuweMeting, normalizeBelofte } from "@/lib/collectief";
 import { alineasUitTekst, groetVoor, isSjabloon, openPlek, sjabloonDef, stelOp, voornaamUitEmail, type KandidaatMailLog } from "@/lib/kandidaatMail";
 import { einddatumBijOpslaan, publicatieDatum, teMailen } from "@/lib/talentpool";
 import type { Verzonden } from "@/lib/mail";
+import { controleerLosseSites, type SiteControle } from "@/lib/losseSitesControle";
 import type { Application } from "@/lib/types";
 
 type Sb = Awaited<ReturnType<typeof requirePerm>>["sb"];
@@ -598,6 +599,25 @@ function mailFout(r: Exclude<Verzonden, { ok: true }>): string {
   if (r.reden === "uit") return "Mailen staat uit: RESEND_API_KEY of NOTIFY_FROM ontbreekt in Vercel.";
   if (r.reden === "onbereikbaar") return "Resend was niet bereikbaar. Probeer het zo opnieuw.";
   return `Resend weigerde de mail: ${r.melding || "geen reden opgegeven"}`;
+}
+
+export type LosseSitesState =
+  | { status: "idle" }
+  | { status: "klaar"; uitslag: Record<string, SiteControle>; op: string }
+  | { status: "fout"; melding: string };
+
+/**
+ * Controleert de vijf losse sites live, met en zonder www: tien HEAD-verzoeken
+ * vanaf de server, tegelijk (ADR 0009). Zo ziet wie SEO mag zien of Vercel en
+ * Theiner klaar zijn.
+ */
+export async function controleerLosseSitesAction(): Promise<LosseSitesState> {
+  await requirePerm("seo");
+  try {
+    return { status: "klaar", uitslag: await controleerLosseSites(), op: new Date().toISOString() };
+  } catch (e) {
+    return { status: "fout", melding: e instanceof Error ? e.message : "De controle mislukte." };
+  }
 }
 
 export type KandidaatMailState =

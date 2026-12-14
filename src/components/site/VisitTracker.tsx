@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { metVoorvoegsel } from "@/lib/losseSites";
 import { consentFor, STATISTIEK } from "./CookieBanner";
 
 /**
@@ -17,8 +18,13 @@ import { consentFor, STATISTIEK } from "./CookieBanner";
  * Staat er een 404-pagina (`data-niet-gevonden`), dan gaat er `missing` mee:
  * zo'n weergave is geen bezoek aan een pagina, en zou anders als "populaire
  * pagina" in de statistieken belanden. De route legt hem vast als 404.
+ *
+ * Op een losse site (lib/losseSites.ts) zet de site er zijn interne pad voor
+ * (`voorvoegsel` = /sites/<slug>), zodat Bezoek per site telt in plaats van
+ * alles op "/" te stapelen. Daar gaat `consent: false` mee: de losse sites
+ * hebben geen cookiemelding, dus ook geen bedrijfsherkenning.
  */
-export default function VisitTracker() {
+export default function VisitTracker({ voorvoegsel = "", consent }: { voorvoegsel?: string; consent?: boolean | null } = {}) {
   const pathname = usePathname();
 
   useEffect(() => {
@@ -28,7 +34,12 @@ export default function VisitTracker() {
     fetch("/api/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: pathname, referrer: document.referrer || null, missing, consent: consentFor(STATISTIEK) }),
+      body: JSON.stringify({
+        path: metVoorvoegsel(voorvoegsel, pathname),
+        referrer: document.referrer || null,
+        missing,
+        consent: consent === undefined ? consentFor(STATISTIEK) : consent,
+      }),
       signal: controller.signal,
       keepalive: true,
     }).catch(() => {
@@ -36,7 +47,7 @@ export default function VisitTracker() {
       // in de console van een bezoeker opleveren.
     });
     return () => controller.abort();
-  }, [pathname]);
+  }, [pathname, voorvoegsel, consent]);
 
   return null;
 }

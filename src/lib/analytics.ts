@@ -148,6 +148,9 @@ export function isTrackablePath(path: string): boolean {
   if (path.startsWith("/api")) return false;
   if (path.startsWith("/_next")) return false;
   if (/\.[a-z0-9]{2,5}$/i.test(path)) return false;
+  // De pagina achter een link uit een herinneringsmail (losse sites, 0074):
+  // het token is een sleutel en hoort niet in de bezoekcijfers.
+  if (/\/herinnering\/[a-f0-9]{16,}/.test(path)) return false;
   return true;
 }
 

@@ -24,7 +24,8 @@ import type { Certificate } from "./nav";
 import type { Vorm } from "./offertes";
 import type { Notulen } from "./overleg";
 import { merkVoorVorm } from "./offerteMerk";
-import { FONT, FONT_KOP, KLEUR, offerteCodeHtml, offerteGetekendHtml, offerteMailHtml, omhulsel, p, vak, type MailAfzender, type OfferteMail, eyebrow, knop, linkAlsTekst } from "./offerteMail";
+import { FONT, FONT_KOP, KLEUR, offerteCodeHtml, offerteGetekendHtml, offerteMailHtml, omhulsel, p, scheiding, vak, type MailAfzender, type OfferteMail, eyebrow, knop, linkAlsTekst } from "./offerteMail";
+import type { MailTekst } from "./siteHerinnering";
 import { brochureMailHtml, type MailDienst } from "./brochureMail";
 import { doorgestuurdHtml, machtigingGetekendHtml, machtigingMailHtml, onboardingKlantHtml, onboardingMailHtml, overdrachtMailHtml, type MachtigingMail, type MailDocument, type OnboardingKlantMail } from "./onboardingMail";
 import { evaluatieIngevuldHtml, evaluatieMailHtml, type EvaluatieIngevuldMail, type EvaluatieMail } from "./evaluatieMail";
@@ -385,6 +386,36 @@ ${knop("Naar het CM-overleg", h.link)}
 ${linkAlsTekst(h.link)}`);
   const html = omhulsel({ basis: siteBasis(), titel: h.onderwerp, preheader: h.intro, kaart, contact: h.contact, certificaten: h.certificaten });
   return verstuur([h.to], h.onderwerp, html, adressen(process.env.NOTIFY_TO)[0]);
+}
+
+/**
+ * Een mail van poortwachterwijzer.nl of arbodienstoverstappen.nl (migratie
+ * 0074, teksten uit lib/siteHerinnering.ts): de bevestiging van een
+ * herinnering, of de herinnering zelf een week voor een termijn. In het
+ * omhulsel van de klantmails, met de kleur van de site op de bovenregel en de
+ * knop. Onder de knop staat hoe React2u bij de stap helpt; de voetnoot zegt
+ * waarom de ontvanger de mail krijgt en hoe hij stopt. Antwoorden komt uit bij
+ * het meldingenadres, zodat een antwoord gewoon in het Postvak IN belandt.
+ */
+export async function sendSiteHerinnering(m: {
+  to: string; tekst: MailTekst; link: string; stopLink: string | null; kleur: string; contact?: ContactInfo; certificaten: Certificate[];
+}): Promise<Verzonden> {
+  const t = m.tekst;
+  const kaart = vak(`${eyebrow(esc(t.boven), m.kleur)}
+<p class="kop-groot" style="margin:0 0 18px;font-family:${FONT_KOP};font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-0.01em;color:${KLEUR.indigo}">${esc(t.kop)}</p>
+${t.alineas.map((a) => p(esc(a))).join("\n")}
+<div style="height:6px"></div>
+${knop(t.knop.tekst, m.link, m.kleur)}
+<div style="height:22px"></div>
+${linkAlsTekst(m.link)}
+${t.hulp.kop ? `<div style="height:28px"></div>
+${scheiding}
+<div style="height:24px"></div>
+<p style="margin:0 0 6px;font-family:${FONT_KOP};font-size:18px;line-height:1.3;font-weight:700;color:${KLEUR.indigo}">${esc(t.hulp.kop)}</p>
+${p(esc(t.hulp.tekst), "margin-bottom:0;font-size:15px")}` : ""}`);
+  const voetnoot = `${esc(t.waarom)}${m.stopLink ? ` <a href="${esc(m.stopLink)}" style="color:${KLEUR.indigo};text-decoration:underline">Stop de herinneringen</a>.` : ""}`;
+  const html = omhulsel({ basis: siteBasis(), titel: t.onderwerp, preheader: t.alineas[0] || t.onderwerp, kaart, voetnoot, contact: m.contact, certificaten: m.certificaten });
+  return verstuur([m.to], t.onderwerp, html, adressen(process.env.NOTIFY_TO)[0]);
 }
 
 /**

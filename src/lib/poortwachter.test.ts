@@ -59,4 +59,27 @@ describe("Poortwachter-planner", () => {
     for (const regel of ics.split("\r\n")) expect(regel.length).toBeLessThanOrEqual(75);
     expect(ics).not.toMatch(/[^\r]\n/);
   });
+
+  it("zet op verzoek een hulpregel onder elke afspraak, en standaard niet", () => {
+    const hulp = "Hulp bij deze stap? React2u, 085 620 58 00.";
+    const ontvouwd = (ics: string) => ics.replace(/\r\n[ \t]/g, "");
+    const zonder = ontvouwd(naarIcs(parseDatum("2026-01-05")!, "https://react2u.nl"));
+    expect(zonder).not.toContain("Hulp bij deze stap");
+    const met = naarIcs(parseDatum("2026-01-05")!, "https://react2u.nl", hulp);
+    // In elke afspraak, als eigen alinea na de link naar de gids.
+    expect(ontvouwd(met).split("Hulp bij deze stap? React2u\\, 085 620 58 00.").length - 1).toBe(MIJLPALEN.length);
+    expect(ontvouwd(met)).toMatch(/wet-verbetering-poortwachter[^\r]*\\n\\nHulp bij deze stap/);
+    for (const regel of met.split("\r\n")) expect(regel.length).toBeLessThanOrEqual(75);
+  });
 });
+
+describe("isoWeek", () => {
+  it("geeft het weeknummer zoals in de agenda, ook rond de jaarwisseling", async () => {
+    const { isoWeek, parseDatum } = await import("./poortwachter");
+    expect(isoWeek(parseDatum("2026-12-12")!)).toEqual({ week: 50, jaar: 2026 });
+    expect(isoWeek(parseDatum("2027-01-01")!)).toEqual({ week: 53, jaar: 2026 });
+    expect(isoWeek(parseDatum("2027-01-04")!)).toEqual({ week: 1, jaar: 2027 });
+    expect(isoWeek(parseDatum("2025-12-29")!)).toEqual({ week: 1, jaar: 2026 });
+  });
+});
+

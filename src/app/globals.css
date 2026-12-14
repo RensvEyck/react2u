@@ -844,3 +844,177 @@ p {
   }
 }
 @keyframes strook-loper { to { transform: translateX(calc((var(--n) - 1) * 16px)); } }
+
+/* ---------- De vijf losse sites (lib/losseSites.ts, app/(sites)) ----------
+   Familie van react2u.nl (Rens, 14 december 2026: "ga door op deze stijl").
+   Dezelfde letters (Outfit voor koppen en grote getallen, DM Sans voor tekst),
+   hetzelfde indigo, het gekleurde vlak met de grote ronde hoek naast een
+   foto. Wat een site eigen maakt: zijn woordmerk en teken, en zijn kleur uit
+   het labelpalet van React2u (het vlak in de kop, de accenten in het
+   instrument).
+   Rust (Rens, 15 december 2026: "veel te druk", "header heel rommelig"): de
+   kop is één witte regel, elk scherm heeft één ding, niets overlapt. Het
+   instrument is wit met een licht zijvlak (.ls-zij). Er is één donker vlak op
+   de pagina, het contactblok, met daarin de enige roze knop.
+   Elke site zet --ls-kleur, --ls-diep, --ls-tint en --ls-licht op .ls. */
+.ls {
+  --ls-inkt: #322E83; --ls-tekst: #5A5870; --ls-grijs: #6D6A92; --ls-lijn: #E6E5EF; --ls-vlak: #F3F1FA; --ls-papier: #F8F5F1;
+  --ls-donker: #322E83; --ls-roze: #D4136A; --ls-roze-diep: #B50F59;
+  --ls-letter-tekst: var(--font-dm-sans);
+  --ls-zacht: color-mix(in oklab, var(--ls-kleur) 12%, #ffffff);
+  --ls-half: color-mix(in oklab, var(--ls-kleur) 28%, #ffffff);
+  --ls-ok: #A6E8C9; --ls-mis: #FFA493; --ls-twijfel: #F6CF78;
+  --ls-wit-70: rgba(255,255,255,.74); --ls-wit-50: rgba(255,255,255,.55); --ls-wit-15: rgba(255,255,255,.15); --ls-wit-08: rgba(255,255,255,.08);
+  font-family: var(--ls-letter-tekst), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.ls-kop, .ls .hv-kop { font-family: var(--ls-letter-kop), var(--ls-letter-tekst), sans-serif; font-weight: 600; letter-spacing: -0.012em; }
+.ls-cijfer { font-family: var(--ls-letter-kop), sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+/* De grote getallen: Outfit, zoals de prijzen op react2u.nl, met cijfers van gelijke breedte. */
+.ls-getal { font-family: var(--ls-letter-kop), sans-serif; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; line-height: .9; }
+.ls-tab { font-variant-numeric: tabular-nums; }
+.ls-papier { background: var(--ls-papier); }
+.ls-lila { background: var(--ls-vlak); }
+.ls-donker { background: var(--ls-donker); color: #ffffff; }
+/* Het zijvlak van een hulpmiddel (het dossier, de kalender, het antwoord, het
+   scorebord): licht lila met inkt, zodat het hulpmiddel één rustig voorwerp
+   is. Wat op het donkere vlak wit was, is hier inkt; het accent is de kleur
+   van de site. */
+.ls-zij {
+  background: var(--ls-vlak); color: var(--ls-inkt);
+  --ls-wit-70: var(--ls-tekst); --ls-wit-50: var(--ls-grijs); --ls-wit-15: rgba(50,46,131,.16); --ls-wit-08: rgba(50,46,131,.07);
+  --ls-licht: var(--ls-kleur);
+  --ls-ok: #86DDB6; --ls-mis: #FF9C8A; --ls-twijfel: #F2C766;
+}
+/* Het label boven een blok, zoals op react2u.nl: een stip en kleine kapitalen in de kleur van de site. */
+.ls-label { display: inline-flex; align-items: center; gap: .55rem; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ls-kleur); }
+.ls-label::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+/* Velden hebben hun eigen focusring (ls-veld, ls-datum); de rest krijgt een rand in de kleur van de site. */
+.ls :is(a, button, summary, [tabindex]):focus-visible { outline: 3px solid var(--ls-kleur); outline-offset: 3px; border-radius: 8px; }
+.ls :is(.ls-donker, .ls-vlak-kleur) :is(a, button, summary, [tabindex]):focus-visible { outline-color: #ffffff; }
+.ls input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.ls ::selection { background: var(--ls-half); color: var(--ls-inkt); }
+
+/* Onderdelen in een laag, zodat de Tailwind-klassen (hidden, md:…) ze kunnen overschrijven. */
+@layer components {
+/* Het instrument: één voorwerp, wit met een licht zijvlak. */
+.ls-werkblad {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; border-radius: 26px; background: #ffffff;
+  box-shadow: 0 0 0 1px var(--ls-lijn), 0 30px 60px -44px rgba(50,46,131,.32);
+}
+.ls-kaart { background: #ffffff; border-radius: 22px; box-shadow: 0 0 0 1px rgba(50,46,131,.07), 0 30px 60px -40px rgba(50,46,131,.35); }
+
+/* Knoppen. Hoofdactie in de kleur van de site; op het donkere vlak wit. */
+.ls-knop, .ls-knop-rand, .ls-knop-wit, .ls-knop-glas {
+  display: inline-flex; align-items: center; justify-content: center; gap: .55rem; height: 52px; padding: 0 1.5rem;
+  border-radius: 999px; font-size: 15.5px; font-weight: 700; line-height: 1; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.ls-knop { background: var(--ls-kleur); color: #ffffff; }
+.ls-knop:hover { background: var(--ls-diep); }
+/* De hoofdactie naar een mens van React2u: de roze pil van react2u.nl. */
+.ls-knop.ls-knop-roze { background: var(--ls-roze); }
+.ls-knop.ls-knop-roze:hover { background: var(--ls-roze-diep); }
+.ls-knop-rand { background: #ffffff; color: var(--ls-inkt); box-shadow: inset 0 0 0 1.5px #D9D7E8; }
+.ls-knop-rand:hover { box-shadow: inset 0 0 0 1.5px var(--ls-inkt); }
+.ls-knop-wit { background: #ffffff; color: var(--ls-inkt); }
+.ls-knop-wit:hover { background: var(--ls-vlak); }
+.ls-knop-glas { background: transparent; color: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
+.ls-knop-glas:hover { background: var(--ls-wit-15); box-shadow: inset 0 0 0 1.5px #ffffff; }
+/* De gedeelde hulpmiddelen van react2u.nl gebruiken hv-btn; op de losse sites in dezelfde vorm. */
+.ls .hv-btn { font-family: inherit; }
+.ls .hv-btn.hv-btn-roze { background: var(--ls-kleur); border-color: var(--ls-kleur); color: #ffffff; }
+.ls .hv-btn.hv-btn-roze:hover { background: var(--ls-diep); border-color: var(--ls-diep); }
+.ls .hv-btn.hv-btn-rand { color: var(--ls-inkt); border-color: var(--ls-lijn); background: #ffffff; }
+.ls .hv-btn.hv-btn-rand:hover { border-color: var(--ls-inkt); }
+
+/* Het vinkje "Stuur mijn uitkomst mee" in het formulier (SiteVraag): het echte
+   vakje ligt er onzichtbaar bovenop, zodat toetsenbord en schermlezer het vinden. */
+.ls-vink { background: #ffffff; color: transparent; box-shadow: inset 0 0 0 1.5px #C4C0DF; transition: background .15s ease, box-shadow .15s ease; }
+.ls-vink-veld:focus-visible + .ls-vink { outline: 2px solid var(--ls-inkt); outline-offset: 2px; }
+@media (hover: hover) { label:hover > .ls-vink { box-shadow: inset 0 0 0 1.5px var(--ls-inkt); } }
+
+
+/* Antwoordtoetsen: een rij van drie, het antwoord links, de sneltoets rechts. */
+.ls-toets {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 60px; padding: 0 12px 0 14px; border-radius: 16px; background: #ffffff; color: var(--ls-inkt);
+  box-shadow: inset 0 0 0 1.5px var(--ls-lijn); font-size: 17px; font-weight: 650; line-height: 1.15; text-align: left; white-space: nowrap;
+  transition: box-shadow .15s ease, background-color .15s ease, color .15s ease, transform .15s ease;
+}
+@media (min-width: 768px) { .ls-toets { min-height: 72px; padding: 0 16px 0 22px; font-size: 19.5px; } }
+@media (min-width: 1024px) { .ls-toets { min-height: 76px; font-size: 20px; } }
+@media (hover: hover) { .ls-toets:hover { box-shadow: inset 0 0 0 1.5px var(--ls-inkt), 0 12px 22px -16px rgba(50,46,131,.5); transform: translateY(-1px); } }
+.ls-toets:active { transform: translateY(0); }
+.ls-toets[aria-pressed="true"] { background: var(--ls-donker); color: #ffffff; box-shadow: none; }
+.ls-kbd {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 7px;
+  font-size: 12px; font-weight: 700; color: var(--ls-grijs); background: var(--ls-vlak); box-shadow: inset 0 -1px 0 rgba(50,46,131,.1);
+}
+.ls-toets[aria-pressed="true"] .ls-kbd { background: var(--ls-wit-15); color: #ffffff; box-shadow: none; }
+
+/* Een keuze uit een paar: het geselecteerde deel licht op. */
+.ls-segment { display: inline-flex; gap: 3px; padding: 4px; border-radius: 999px; background: var(--ls-vlak); box-shadow: inset 0 0 0 1px rgba(50,46,131,.04); }
+.ls-segment > button {
+  min-height: 46px; padding: 0 16px; border-radius: 999px; font-size: 15.5px; font-weight: 600; color: var(--ls-tekst);
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.ls-segment > button:hover { color: var(--ls-inkt); }
+.ls-segment > button[aria-pressed="true"] { background: #ffffff; color: var(--ls-inkt); box-shadow: 0 1px 2px rgba(50,46,131,.12), 0 0 0 1px rgba(50,46,131,.05); }
+
+/* Velden. */
+.ls-veld {
+  width: 100%; height: 52px; padding: 0 16px; border-radius: 14px; background: #ffffff; color: var(--ls-inkt); font-size: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--ls-lijn); outline: none; transition: box-shadow .15s ease;
+}
+.ls-veld::placeholder { color: #9A98B4; }
+.ls-veld:hover { box-shadow: inset 0 0 0 1.5px #C9C6E0; }
+.ls-veld:focus { box-shadow: inset 0 0 0 2px var(--ls-kleur), 0 0 0 4px var(--ls-zacht); }
+.ls textarea.ls-veld { height: auto; padding-top: 14px; padding-bottom: 14px; line-height: 1.55; }
+
+/* De datum in drie vakken: dag, maand, jaar. */
+.ls-datum {
+  display: flex; align-items: center; gap: 2px; height: 76px; padding: 0 14px; border-radius: 18px; background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--ls-lijn); transition: box-shadow .15s ease;
+}
+.ls-datum:hover { box-shadow: inset 0 0 0 1.5px #C9C6E0; }
+.ls-datum:focus-within { box-shadow: inset 0 0 0 2px var(--ls-kleur), 0 0 0 5px var(--ls-zacht); }
+.ls-datum input {
+  height: 56px; border: 0; outline: 0; background: transparent; text-align: center; color: var(--ls-inkt); border-radius: 10px;
+  font-family: var(--ls-letter-kop), sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.ls-datum input:focus { background: var(--ls-zacht); }
+.ls-datum input:focus-visible { outline: none; }
+.ls-datum input::placeholder { color: #CFCDE0; font-weight: 500; }
+.ls-datum .ls-datum-streep { font-size: 30px; font-weight: 400; color: #C9C6E0; }
+
+/* De opzegbrief: een vel papier op het bureau. */
+.ls-brief {
+  position: relative; background: #ffffff; color: #2A2A3A; font-family: var(--ls-letter-tekst), sans-serif; font-weight: 400;
+  border-radius: 6px; box-shadow: 0 0 0 1px rgba(50,46,131,.06), 0 1px 1px rgba(50,46,131,.05), 0 12px 24px -12px rgba(50,46,131,.18), 0 40px 60px -40px rgba(50,46,131,.3);
+}
+.ls-brief::after { content: ""; position: absolute; left: 0; right: 0; top: 33.3%; height: 1px; background: linear-gradient(90deg, transparent, rgba(50,46,131,.06) 12%, rgba(50,46,131,.06) 88%, transparent); }
+.ls-gat { background: var(--ls-zacht); color: var(--ls-diep); border-radius: 4px; padding: 0 4px; box-shadow: inset 0 -1.5px 0 var(--ls-half); font-family: var(--ls-letter-tekst), sans-serif; font-size: .92em; font-weight: 600; }
+
+.ls-faq summary { list-style: none; }
+.ls-faq summary::-webkit-details-marker { display: none; }
+.ls-faq[open] .ls-faq-plus { transform: rotate(45deg); }
+.ls-faq-plus { transition: transform .2s ease, background-color .2s ease, color .2s ease; }
+
+}
+
+/* Beweging die antwoordt op wat de bezoeker doet: een status die verschijnt, een getal dat verspringt. */
+@keyframes ls-op { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: none; } }
+@keyframes ls-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ls-vul { from { transform: scaleX(0); } to { transform: none; } }
+.ls-op { animation: ls-op .4s cubic-bezier(.2,.9,.25,1.2) both; animation-delay: calc(var(--i, 0) * 9ms); }
+.ls-in { animation: ls-in .34s cubic-bezier(.2,.8,.2,1) both; }
+.ls-vul { transform-origin: left; animation: ls-vul .5s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ls-faq-plus, .ls-toets, .ls-knop, .ls-segment > button { transition: none; }
+  .ls-op, .ls-in, .ls-vul { animation: none; }
+}
+@media print {
+  .ls-niet-printen { display: none !important; }
+  .ls, .ls-papier { background: #ffffff !important; }
+}

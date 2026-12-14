@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { consentFor, STATISTIEK } from "./CookieBanner";
 import { leesBron, leesLanding } from "./BronOnthouden";
+import { metVoorvoegsel } from "@/lib/losseSites";
 
 /**
  * Telt een klik op een telefoonnummer (`tel:`) of een mailadres (`mailto:`)
@@ -27,14 +28,15 @@ function soortVan(a: HTMLAnchorElement): "bel" | "mail" | null {
   return null;
 }
 
-export default function KlikTracker() {
+export default function KlikTracker({ voorvoegsel = "", consent }: { voorvoegsel?: string; consent?: boolean | null } = {}) {
   useEffect(() => {
     const op = (e: MouseEvent) => {
       const doel = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!(doel instanceof HTMLAnchorElement)) return;
       const soort = soortVan(doel);
       if (!soort) return;
-      const path = window.location.pathname || "/";
+      // Op een losse site het interne pad, zoals VisitTracker (lib/losseSites.ts).
+      const path = metVoorvoegsel(voorvoegsel, window.location.pathname || "/");
       const sleutel = `${SLEUTEL}_${soort}_${path}`;
       try {
         if (sessionStorage.getItem(sleutel)) return;
@@ -46,8 +48,8 @@ export default function KlikTracker() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          klik: soort, path, bron: leesBron(), landing: leesLanding(),
-          referrer: document.referrer || null, consent: consentFor(STATISTIEK),
+          klik: soort, path, bron: leesBron(), landing: voorvoegsel ? metVoorvoegsel(voorvoegsel, leesLanding() || "/") : leesLanding(),
+          referrer: document.referrer || null, consent: consent === undefined ? consentFor(STATISTIEK) : consent,
         }),
         keepalive: true,
       }).catch(() => {
@@ -56,6 +58,6 @@ export default function KlikTracker() {
     };
     document.addEventListener("click", op, true);
     return () => document.removeEventListener("click", op, true);
-  }, []);
+  }, [voorvoegsel, consent]);
   return null;
 }

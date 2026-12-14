@@ -55,7 +55,7 @@ export function isoDatum(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-function plusDagen(d: Date, n: number): Date {
+export function plusDagen(d: Date, n: number): Date {
   return new Date(d.getTime() + n * 86400000);
 }
 
@@ -87,23 +87,37 @@ export function nogTeDoen(lijst: Termijn[], vandaag: Date): { komend: Termijn[];
   return { komend: lijst.filter((t) => t.iso >= v), verstreken: lijst.filter((t) => t.iso < v) };
 }
 
+/** Het weeknummer (ISO 8601, zoals in een Nederlandse agenda) en het jaar waar die week bij hoort. */
+export function isoWeek(d: Date): { week: number; jaar: number } {
+  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dag = x.getUTCDay() || 7;
+  x.setUTCDate(x.getUTCDate() + 4 - dag);
+  const begin = new Date(Date.UTC(x.getUTCFullYear(), 0, 1));
+  return { week: Math.ceil(((x.getTime() - begin.getTime()) / 86400000 + 1) / 7), jaar: x.getUTCFullYear() };
+}
+
+/** "14 feb 2027" */
+export function datumKortNl(d: Date): string {
+  return d.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "");
+}
+
 export function datumLangNl(d: Date): string {
   return d.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /* ---------- het agenda-bestand ---------- */
 
-function icsDatum(d: Date): string {
+export function icsDatum(d: Date): string {
   return isoDatum(d).replace(/-/g, "");
 }
 
 /** Tekst in een ics-regel: komma's, puntkomma's en regeleinden ontsnapt. */
-function icsTekst(s: string): string {
+export function icsTekst(s: string): string {
   return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
 
 /** Regels langer dan 75 bytes vouwen, zoals RFC 5545 vraagt (de vervolgregel begint met een spatie). */
-function vouw(regel: string): string {
+export function vouw(regel: string): string {
   const delen: string[] = [];
   let rest = regel;
   while (rest.length > 73) {
@@ -119,8 +133,11 @@ function vouw(regel: string): string {
  * als een herhalende afspraak elke zes weken tot de eindevaluatie. Elke
  * afspraak linkt naar de gids; de uid is vast per ziektedag en termijn, zodat
  * opnieuw importeren dezelfde afspraken bijwerkt in plaats van dubbel zet.
+ * `hulp` is een slotzin in elke afspraak; poortwachterwijzer.nl geeft daar de
+ * regel met het nummer van React2u mee (agendaHulp in lib/losseSites.ts), de
+ * planner op react2u.nl laat hem leeg.
  */
-export function naarIcs(eersteZiektedag: Date, site: string): string {
+export function naarIcs(eersteZiektedag: Date, site: string, hulp = ""): string {
   const lijst = termijnen(eersteZiektedag);
   const stempel = `${icsDatum(new Date())}T000000Z`;
   const gids = `${site}/wet-verbetering-poortwachter`;
@@ -142,7 +159,7 @@ export function naarIcs(eersteZiektedag: Date, site: string): string {
       `DTSTART;VALUE=DATE:${icsDatum(t.datum)}`,
       `DTEND;VALUE=DATE:${icsDatum(einde)}`,
       `SUMMARY:${icsTekst(`Poortwachter: ${t.titel}${kop ? ` (${kop})` : ""}`)}`,
-      `DESCRIPTION:${icsTekst(`${t.aard === "uiterlijk" ? "Uiterlijk op deze dag. " : t.aard === "rond" ? "Rond deze dag. " : ""}${t.tekst} Wie: ${t.wie}. Meer: ${gids}`)}`,
+      `DESCRIPTION:${icsTekst(`${t.aard === "uiterlijk" ? "Uiterlijk op deze dag. " : t.aard === "rond" ? "Rond deze dag. " : ""}${t.tekst} Wie: ${t.wie}. Meer: ${gids}${hulp ? `\n\n${hulp}` : ""}`)}`,
       `URL:${gids}`,
       "CATEGORIES:Verzuim",
     );

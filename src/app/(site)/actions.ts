@@ -19,6 +19,8 @@ import { HERKOMST_LABEL, isHerkomst, type Herkomst } from "@/lib/herkomst";
 import { geldigEmail, TERUGBEL_MOMENTEN } from "@/lib/formulier";
 import { isTaal, type Taal } from "@/lib/taal";
 import { woordenboek, type Woordenboek } from "@/lib/woordenboek";
+import { intern, metVoorvoegsel, siteVoorSlug } from "@/lib/losseSites";
+import { schoonUitkomst } from "@/lib/siteUitkomst";
 
 export type FormState = { ok: boolean; error?: string } | null;
 
@@ -494,4 +496,61 @@ export async function leesCv(formData: FormData): Promise<CvLezenState> {
   if (!(await withinLimit("cvlezen", { limit: 6, windowSeconds: 60 * 60 }))) return { ok: false };
   const gegevens = await leesCvUit(cv);
   return gegevens ? { ok: true, gegevens } : { ok: false };
+}
+
+/* ---------- de vijf losse sites (lib/losseSites.ts) ---------- */
+
+/**
+ * Het formulier onderaan een losse site: "Vraag een casemanager" (meekijken)
+ * of, op verzuimvragen.nl, "Stel je verzuimvraag". Komt als gewoon bericht in
+ * het Postvak IN, met het domein in het onderwerp en als bron, zodat Bezoek
+ * en het klantenbord laten zien welke naam iets oplevert.
+ *
+ * Geen Turnstile: de widget is gebonden aan de domeinen die in Cloudflare
+ * staan, en een site die daar (nog) niet in staat, zou elk bericht weigeren.
+ * De honeypot en de limiet per IP blijven.
+ */
+export async function submitSiteVraag(_prev: FormState, formData: FormData): Promise<FormState> {
+  const fout = woordenboek("nl").formulier.fouten;
+  if (String(formData.get("website") || "")) return { ok: true };
+  if (!(await withinLimit("contact"))) return { ok: false, error: fout.limiet };
+
+  const site = siteVoorSlug(veld(formData, "site"));
+  if (!site) return { ok: false, error: fout.algemeen };
+  const isVraag = site.slug === "verzuimvragen";
+  const name = veld(formData, "name").slice(0, 120);
+  const email = veld(formData, "email").slice(0, 200);
+  const phone = veld(formData, "phone").slice(0, 40);
+  const bedrijf = veld(formData, "company").slice(0, 120);
+  const vraag = veld(formData, "message").slice(0, 4000);
+  if (!name || !email || (isVraag && !vraag)) return { ok: false, error: isVraag ? "Vul je naam, je e-mailadres en je vraag in." : "Vul je naam en je e-mailadres in." };
+  if (!geldigEmail(email)) return { ok: false, error: fout.emailOngeldig };
+
+  // Bron en landingspagina: het domein vooraan, het interne pad ervoor.
+  const clientBron = veld(formData, "bron");
+  formData.set("bron", `${site.host}${clientBron ? ` · ${clientBron}` : ""}`.slice(0, 120));
+  formData.set("landing", metVoorvoegsel(intern(site.slug), veld(formData, "landing") || "/"));
+  const h = await herkomstVoor(formData);
+  if (formData.has("herkomst") && !h.conversie.herkomst) return { ok: false, error: fout.herkomstVerplicht };
+
+  const subject = `${isVraag ? "Verzuimvraag" : site.meekijken.knop} via ${site.host}`;
+  // Wat de bezoeker in het hulpmiddel invulde, alleen als het vinkje "Stuur
+  // mijn uitkomst mee" aan stond (SiteVraag). Het is invoer uit de browser:
+  // gewone tekst, ingekort, en in het bericht duidelijk als zodanig gemerkt.
+  const uitkomst = schoonUitkomst(veld(formData, "uitkomst"));
+  const message = [
+    vraag || "(geen vraag ingevuld)",
+    "",
+    bedrijf ? `Bedrijf: ${bedrijf}` : null,
+    `Via: ${site.host}`,
+    ...(uitkomst ? ["", "Door de bezoeker meegestuurd uit het hulpmiddel op de site:", uitkomst] : []),
+  ].filter((r): r is string => r !== null).join("\n");
+
+  const error = await insertMetExtra("contact_messages", { name, email, phone: phone || null, subject, message }, { lang: "nl", ...h.bericht });
+  if (error) return { ok: false, error: fout.algemeen };
+  await Promise.all([
+    recordConversion("contact", intern(site.slug), h.conversie),
+    notifyContactMessage({ name, email, phone, subject, message, taal: "nl", herkomst: h.label, landingspagina: h.landingspagina }),
+  ]);
+  return { ok: true };
 }

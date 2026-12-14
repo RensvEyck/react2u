@@ -3,6 +3,8 @@ import type { ContactInfo } from "@/lib/contact";
 import { maintenancePage, normalizeMaintenance, type Maintenance } from "@/lib/maintenance";
 import { matchRedirect, targetUrl, type RedirectRule } from "@/lib/redirects";
 import { ADMIN_PAD_HEADER } from "@/lib/terug";
+import { intern, siteVoorHost, type LosseSite } from "@/lib/losseSites";
+import { SITE_KOP } from "@/lib/losseSitesControle";
 
 /* ---------- Supabase zonder supabase-js ---------- */
 
@@ -168,6 +170,44 @@ async function publicGate(request: NextRequest, event: NextFetchEvent) {
   });
 }
 
+/* ---------- de vijf losse sites ---------- */
+
+/**
+ * Een verzoek op een van de vijf losse sites (lib/losseSites.ts,
+ * docs/adr/0009): www. gaat naar het kale domein, en elk pad wordt intern
+ * /sites/<slug>/<pad> (app/(sites)). De bezoeker ziet alleen zijn eigen
+ * adres. Geen onderhoudspagina en geen doorverwijzingen uit de tabel: die
+ * gaan over react2u.nl.
+ */
+/**
+ * De bestanden van een losse site. Intern staan ze onder /sites/<slug>/bestanden/
+ * met een neutrale naam: een map die icon.svg of sitemap.xml heet, ziet Next
+ * aan voor zijn eigen metadata-bestanden.
+ */
+const SITE_BESTANDEN: Record<string, string> = {
+  "/robots.txt": "/bestanden/zoekregels",
+  "/sitemap.xml": "/bestanden/kaart",
+  "/llms.txt": "/bestanden/llms",
+  "/icon.svg": "/bestanden/teken",
+  "/favicon.ico": "/bestanden/teken-48",
+  "/apple-icon.png": "/bestanden/teken-180",
+  "/og.png": "/bestanden/deelbeeld",
+  "/agenda.ics": "/bestanden/agenda",
+};
+
+function losseSite(request: NextRequest, site: LosseSite, www: boolean): NextResponse {
+  const { pathname, search } = request.nextUrl;
+  // De kop zegt welke site antwoordde: zo ziet de controle in het beheer
+  // (lib/losseSitesControle.ts) het verschil met de parkeerpagina van Hostnet.
+  const metKop = (res: NextResponse) => (res.headers.set(SITE_KOP, site.slug), res);
+  if (www) return metKop(NextResponse.redirect(`https://${site.host}${pathname}${search}`, 308));
+  // Het interne pad is geen adres op de site zelf: wie het typt, komt op de voorpagina.
+  if (pathname === "/sites" || pathname.startsWith("/sites/")) {
+    return metKop(NextResponse.redirect(new URL("/", request.url), 308));
+  }
+  return metKop(NextResponse.rewrite(new URL(`${intern(site.slug, SITE_BESTANDEN[pathname] ?? pathname)}${search}`, request.url)));
+}
+
 /* ---------- ingang ---------- */
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -185,6 +225,17 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     const doel = new URL(request.url);
     doel.pathname = pathname.replace(/\/+$/, "") || "/";
     return NextResponse.redirect(doel, 308);
+  }
+
+  // Een van de vijf losse sites: eigen domein, eigen pagina's.
+  const losse = siteVoorHost(request.headers.get("host"));
+  if (losse) return losseSite(request, losse.site, losse.www);
+
+  // Op react2u.nl bestaat /sites/ niet: anders stond elke losse site ook hier,
+  // op een tweede adres. Op een preview (staging) en lokaal mag het wel, om
+  // een site te bekijken voordat zijn domein werkt.
+  if ((pathname === "/sites" || pathname.startsWith("/sites/")) && process.env.VERCEL_ENV === "production") {
+    return NextResponse.rewrite(new URL("/niet-gevonden", request.url));
   }
 
   // Adminpaneel: alleen de sessie verversen. Dit is géén autorisatiepoort; die
@@ -208,5 +259,17 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
 // Alles behalve Next's eigen bestanden, Vercel's eigen paden (analytics), de
 // API (bezoekregistratie) en losse bestanden met een extensie (robots.txt,
-// sitemap.xml, favicon, afbeeldingen).
-export const config = { matcher: ["/((?!_next/|_vercel/|api/|.*\\.\\w+$).*)"] };
+// sitemap.xml, favicon, afbeeldingen). Op de vijf losse sites wél de bestanden
+// met een extensie: hun robots.txt, sitemap.xml en icon.svg zijn eigen routes
+// onder /sites/<slug>/bestanden (SITE_BESTANDEN). Het hostpatroon moet hier letterlijk staan (een matcher
+// is statisch); lib/losseSites.test.ts bewaakt dat het gelijk is aan
+// LOSSE_SITE_HOSTS_PATROON.
+export const config = {
+  matcher: [
+    "/((?!_next/|_vercel/|api/|.*\\.\\w+$).*)",
+    {
+      source: "/((?!_next/|_vercel/|api/|beeld/|fonts/).*\\.\\w+)",
+      has: [{ type: "host", value: "(?:www\\.)?(?:loonsanctiecheck|poortwachterwijzer|verzuimvragen|arbodienstvergelijken|arbodienstoverstappen)\\.(?:nl|localhost)" }],
+    },
+  ],
+};
