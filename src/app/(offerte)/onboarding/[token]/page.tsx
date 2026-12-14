@@ -5,6 +5,7 @@ import OnboardingPagina from "@/components/onboarding/OnboardingPagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { notifyOnboarding, onboardingAdminUrl } from "@/lib/mail";
 import { ONBOARDING_EMAIL, type OnboardingPubliek } from "@/lib/onboarding";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
@@ -55,6 +56,7 @@ export default async function OnboardingRoute({ params }: { params: Promise<{ to
     const { afzender_email, nummer, bedrijf, id } = o;
     after(() => notifyOnboarding({ to: afzender_email, nummer, bedrijf, adminLink: onboardingAdminUrl(id), soort: "bekeken" }));
   }
+  await koppelKlantBezoek("onboarding", token, collega);
 
   const modus = o.status === "concept" ? "voorbeeld" : collega ? "collega" : "klant";
   return <OnboardingPagina o={o} basis={`/onboarding/${token}`} contact={contact} certificaten={certificaten} modus={modus} vers={netAfgerond(o.afgerond_at)} />;

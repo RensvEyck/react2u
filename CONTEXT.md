@@ -31,6 +31,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Koude acquisitie** (`acquisitie_*`) | Bedrijven, contacten, leads en tijdlijn uit de koude outreach van Sellbird, los van de bellijst en het klantenbord. Fases *Benaderd*, *Gereageerd*, *Afspraak*, *Offerte*, *Klant*, *Afgewezen*. Op `/admin/acquisitie`, zie *Koude acquisitie (Sellbird)*. |
 | **Bezoek** (`page_views`) | Eén paginaweergave. Bevat géén IP-adres: alleen de afgeleide organisatie en een bezoekershash die dagelijks roteert. Zie `/admin/bezoek`. |
 | **Bedrijfsbezoek** | Een bezoek waarvan het IP naar een organisatie herleidt (`is_company`), via de netwerkeigenaar of reverse DNS. Providers en datacenters vallen af — zie [`src/lib/companies.ts`](src/lib/companies.ts). Zie *Bedrijfsbezoek*. |
+| **Bezoek per klant** (`klant_bezoekers`, migratie 0071) | Het sitebezoek dat bij één klant van het klantenbord hoort: de dagen waarop iemand van dat bedrijf zich kenbaar maakte door een formulier te versturen (`contact_messages.visitor_hash`) of een persoonlijke link te openen (offerte, brochure, contract, onboarding, machtiging, evaluatie). Gekoppeld op de bezoekershash van die dag, zonder IP-adres. Tabblad *Bezoek* op de stamkaart en *Bezoek → Klanten*. Zie *Klantenlijst en stamkaart*, "Bezoek en route naar de offerte". |
 | **Warm / lauw / koud** | Interesse-score van een herkend bedrijf, uit bezoeken, terugkomen en welke pagina's (contact en diensten zwaar, vacatures niet). Zie `score()` in `companies.ts`. |
 | **Niet volgen** | Een bedrijf dat verborgen is en waarvan nieuwe bezoeken zonder bedrijfsnaam worden opgeslagen (`company_profiles.ignored`). *Vergeten* haalt daarnaast de naam uit eerdere bezoeken. |
 | **Beheerder** (`admins`) | Rij die een Supabase-auth-gebruiker toegang tot `/admin` geeft. Een auth-account zonder rij hier heeft géén toegang. Elke rij heeft precies één rol. |
@@ -3322,6 +3323,80 @@ vacatures ziet iemand geen concepten, dus gebruik daarin telt dan niet mee —
 dat staat er dan bij. Het logo en de favicon staan in de code en tellen apart
 mee. Afbeeldingen boven 600 KB krijgen het label *Zwaar*.
 
+### Bezoek en route naar de offerte
+
+Sinds migratie [0071](supabase/migrations/0071_klant_bezoek.sql) (Rens, 14 dec
+2026: "maak heatmap bij de klanten zodat we weten waar ze geweest zijn en hun
+route naar een offerte") heeft de stamkaart een vijfde tabblad **Bezoek**
+(`?tab=bezoek`, [`BezoekTab.tsx`](src/components/admin/klanten/BezoekTab.tsx)),
+en heeft *Bezoek* een derde tab **Klanten**
+([`/admin/bezoek/klanten`](src/app/admin/(panel)/bezoek/klanten/page.tsx),
+recht `bezoek`) met hetzelfde over alle klanten heen. Het zijpaneel op het
+bord heeft naast *Stamkaart* een knop *Bezoek*. Besluit: ADR
+[0010](docs/adr/0010-bezoek-per-klant.md).
+
+- **Hoe een klant aan zijn bezoek gekoppeld wordt.** De bezoekregistratie kent
+  geen personen: elke weergave heeft een `visitor_hash` die elke nacht wisselt
+  (zie *Bezoek* en *Bewaartermijnen en privacy*). Een klant komt alleen aan
+  zijn bezoek vast op de dagen waarop hij zichzelf kenbaar maakte, op drie
+  manieren, allemaal zonder IP-adres:
+  1. **Een formulier versturen.** Elk contactbericht krijgt sinds 0071 de hash
+     van de inzender mee (`contact_messages.visitor_hash`, in
+     [`actions.ts`](src/app/(site)/actions.ts) als laatste kolom, zodat het
+     formulier ook zonder de migratie blijft werken). Oudere berichten zijn
+     eenmalig gekoppeld aan de conversie van hetzelfde moment (±20 s). Het
+     bericht hoort bij de klant via het e-mailadres: dat van de kaart en dat
+     van zijn offertes, contracten en onboardings. De functie
+     `klant_berichten(p_emails)` leest die berichten voor wie het recht
+     `bellijst` heeft, ook zonder `postvak`.
+  2. **Een persoonlijke link openen.** De zes tokenpagina's (offerte, brochure,
+     contract, onboarding, machtiging, evaluatie) roepen na het laden
+     [`koppelKlantBezoek`](src/lib/klantBezoekServer.ts) aan: de hash van dit
+     bezoek wordt berekend zoals de meting dat doet en met het token naar
+     `klant_bezoeker_koppelen(p_soort, p_token, p_hash)` gestuurd. Het token
+     is het bewijs; de functie zoekt het document, daarmee de kaart
+     (`bedrijf_sleutel`) en schrijft `klant_bezoekers` (klant, hash, bron,
+     eerste en laatste keer, aantal). Collega's die ingelogd zijn tellen niet
+     mee, bots en bezoek zonder `ANALYTICS_SALT` evenmin.
+  3. **Het bedrijfsnetwerk.** Wie het recht `bezoek` heeft ziet er ook het
+     bedrijfsbezoek bij dat op naam of domein van de klant herkend is (zie
+     *Bedrijfsbezoek*); de stamkaart noemt per weg hoeveel dagen eraan hangen.
+- **Wat het tabblad laat zien** ([`lib/klantBezoek.ts`](src/lib/klantBezoek.ts),
+  zuiver en getest; de database in
+  [`klantBezoekDb.ts`](src/lib/klantBezoekDb.ts)): hoe we de klant herkennen,
+  de kerncijfers (bezoeken, pagina's, eerste en laatste keer), de **heatmap**
+  per sectie van de site (start, diensten, tarieven, kennis, plaatsen, contact,
+  werknemers, vacatures, documenten; één kleur van licht naar donker, vijf
+  stappen op wortelschaal, de vaste pagina's van een sectie altijd zichtbaar
+  zodat een nooit-bezochte pagina als stippellijn opvalt), **wanneer** de klant
+  op de site is (weekdag × uur, met het *beste belmoment*: het blok van twee
+  uur op werkdagen tussen 8 en 17 uur met de meeste weergaven, pas bij drie
+  weergaven of meer), de **route naar de offerte** en alle bezoeken op volgorde
+  met hoe lang de klant per pagina bleef.
+- **De route** (`routes`): per offerte (behalve ingetrokken) één verticale lijn
+  in drie fasen. *Op de site*: de binnenkomst (met herkomst) en de pagina's van
+  de sessie vóór de aanvraag, elk met de verblijfsduur, plus een klik op bellen
+  of mailen. *De aanvraag*: het contactbericht dat bij de offerte hoort (het
+  laatste bericht hooguit zestig dagen vóór het aanmaken; eerst een met
+  "offerte" in het onderwerp, dan een terugbel- of contactaanvraag). *De
+  offerte*: aangemaakt, verstuurd, herinnering, bekeken, gekozen, getekend of
+  afgewezen uit `offerte_gebeurtenissen`, met tussendoor de sessies waarin de
+  klant nog op de site keek ("Keek ook naar…"). Tussen twee stappen staat hoe
+  lang het duurde ("meteen", "3 uur later", "2 dagen later"). Een bericht
+  zonder offerte wordt een route *Aanvraag zonder offerte*, zodat een lead die
+  nog geen offerte heeft ook een route heeft.
+- **Over alle klanten** (`routeStatistiek`): hoeveel routes een aanvraag via de
+  site hebben en hoeveel daarvan getekend zijn, de mediaan van het aantal
+  pagina's en de tijd vóór de aanvraag, de mediaan van aanvraag tot
+  handtekening, en drie ranglijsten: waar routes beginnen, de laatste pagina
+  vóór de aanvraag, en wat in de meeste routes voorkomt. Het bedrijfsnetwerk
+  blijft daar buiten: het overzicht gaat om wat klanten zelf deden.
+- **Bewaren.** `klant_bezoekers` gaat na 365 dagen weg (job
+  `opruimen-klant-bezoekers`, 03:35), in de pas met de bezoekgegevens zelf;
+  `contact_messages.visitor_hash` gaat met het bericht mee (12 maanden). De
+  privacyverklaring moet noemen dat een formulier en een persoonlijke link het
+  sitebezoek van die dag aan het bedrijf koppelen.
+
 ## Bedrijfsbezoek
 
 Onder **Bezoek → Bedrijven**: welke organisaties de site bekeken, wat ze lazen,
@@ -3722,6 +3797,10 @@ en pagina.
 `pg_cron` draait dagelijks om 03:30 de functie
 `public.opruimen_verlopen_gegevens()`. Die verwijdert contactberichten na 12
 maanden, leads na 24 maanden en bezoekgegevens na 12 maanden.
+Sinds migratie 0071 ruimt `opruimen-klant-bezoekers` (03:35) de koppelingen
+tussen klant en bezoekershash (`klant_bezoekers`) na 365 dagen op, en de hash
+op een contactbericht gaat met het bericht mee. Zie *Klantenlijst en
+stamkaart*, "Bezoek en route naar de offerte".
 
 **Offertes** (migratie 0028, job `opruimen-offertes` om 03:25): een offerte die
 niet is ondertekend gaat een jaar na de laatste activiteit (`updated_at`) weg, met

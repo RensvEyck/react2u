@@ -1,0 +1,215 @@
+// Bezoek en route naar de offerte op de stamkaart (0071) van begin tot eind: een klant met een aanvraag via de
+// site (het contactbericht draagt de bezoekershash van die dag), de offerte met haar tijdlijn en een dag waarop de
+// klant zijn offertelink opende; het tabblad Bezoek met de herkenning, de kerncijfers, de heatmap, het weekdag-uurraster
+// met het beste belmoment, de route in drie fasen en alle bezoeken; dan een echte anonieme bezoeker die eerst twee
+// pagina's leest en daarna de offertelink opent, waarna zijn dag aan de klant hangt en de pagina's op de stamkaart
+// staan; het overzicht Bezoek → Klanten; de knop Bezoek in het zijpaneel van het bord; en alles op een telefoon.
+// Draaien via e2e/run.mjs (E2E_ALLEEN=klantbezoek).
+const { chromium } = require("playwright");
+const fs = require("fs");
+const path = require("path");
+const { BASIS, UIT, BEHEERDER, totp, geheim, sql } = require("./hulp.cjs");
+
+const SHOTS = path.join(UIT, "klantbezoek");
+fs.mkdirSync(SHOTS, { recursive: true });
+const GEHEIM = geheim();
+const stap = (s) => console.log(`\n▶ ${s}`);
+const fout = [];
+const check = (cond, s) => (cond ? console.log(`  ✓ ${s}`) : (fout.push(s), console.log(`  ✗ ${s}`)));
+const shot = (page, naam, opts = {}) => page.screenshot({ path: path.join(SHOTS, `${naam}.png`), fullPage: true, ...opts });
+const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+async function tot(q, verwacht, ms = 10000) {
+  const eind = Date.now() + ms;
+  let w = sql(q);
+  while (w !== verwacht && Date.now() < eind) {
+    await wacht(250);
+    w = sql(q);
+  }
+  return w;
+}
+const teBreed = (p) => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+
+// Vaste dagen in het verleden, zodat weekdag en uur niet van de testdag afhangen: dinsdag 1 december 2026 om
+// 10:12 Nederlandse tijd (09:12Z) komt de aanvrager binnen via Google, woensdag opent hij de offertelink, donderdag tekent hij.
+const H1 = "a1b2c3d4e5f60718a1b2c3d4e5f60718";
+const H2 = "b2c3d4e5f60718a1b2c3d4e5f60718a1";
+const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kleur":"#E61674","naam":"Verzuimbegeleiding compleet","prijs":38.5,"eenheid":"medewerker_jaar","soort":"vast"}`;
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "nl-NL", reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  const paginafouten = [];
+  page.on("pageerror", (e) => paginafouten.push(String(e)));
+
+  stap("Een klant met een aanvraag via de site, een getekende offerte en een dag met de offertelink");
+  sql("delete from public.offertes where bedrijf = 'Bakkerij Van Dijk' and status <> 'getekend'");
+  sql("delete from public.klanten where sleutel = 'bakkerij van dijk'");
+  sql(`delete from public.page_views where visitor_hash in ('${H1}', '${H2}')`);
+  sql("delete from public.contact_messages where email = 'anne@vandijk.test'");
+  sql(`delete from public.conversions where visitor_hash = '${H1}'`);
+  const [offerteId, nummer, token] = sql(`insert into public.offertes (vorm, bedrijf, contactpersoon, email, telefoon, medewerkers, regels, keuze, status, created_at, verstuurd_at, bekeken_at, aantal_bekeken, keuze_at, getekend_at, getekend_naam, getekend_functie, getekend_email, afzender_naam, afzender_email)
+    values ('verzuimbegeleiding', 'Bakkerij Van Dijk', 'Anne van Dijk', 'anne@vandijk.test', '040 765 43 21', 9, '[${RECOVER}]', '["a"]', 'getekend', '2026-12-01T13:02:00Z', '2026-12-01T13:05:00Z', '2026-12-01T15:40:00Z', 2, '2026-12-03T09:14:00Z', '2026-12-03T09:15:00Z', 'Anne van Dijk', 'Eigenaar', 'anne@vandijk.test', 'Rens van Eyck', 'sales@react2u.nl')
+    returning id || ' ' || nummer || ' ' || token`).split("\n")[0].split(" ");
+  check(/^[a-f0-9]{48,}$/.test(token || ""), `offerte ${nummer} met een token`);
+  sql(`delete from public.offerte_gebeurtenissen where offerte_id = '${offerteId}'`);
+  sql(`insert into public.offerte_gebeurtenissen (offerte_id, soort, door, at) values
+    ('${offerteId}', 'aangemaakt', 'rens@react2u.nl', '2026-12-01T13:02:00Z'),
+    ('${offerteId}', 'verstuurd', 'rens@react2u.nl', '2026-12-01T13:05:00Z'),
+    ('${offerteId}', 'bekeken', null, '2026-12-01T15:40:00Z'),
+    ('${offerteId}', 'bekeken', null, '2026-12-02T09:10:00Z'),
+    ('${offerteId}', 'getekend', 'Anne van Dijk', '2026-12-03T09:15:00Z')`);
+  // De kaart op het bord: de offerte maakt hem meestal zelf; anders hier.
+  let klant = sql("select id from public.klanten where sleutel = 'bakkerij van dijk'").trim();
+  if (klant.length !== 36) {
+    sql("insert into public.klanten (bedrijf, status, contactpersoon, eigenaar) values ('Bakkerij Van Dijk', 'klant', 'Anne van Dijk', 'Cindy')");
+    klant = sql("select id from public.klanten where sleutel = 'bakkerij van dijk'").trim();
+  }
+  check(klant.length === 36, "één kaart voor Bakkerij Van Dijk");
+  sql(`update public.klanten set status = 'klant', email = 'anne@vandijk.test', contactpersoon = 'Anne van Dijk', eigenaar = 'Cindy' where id = '${klant}'`);
+  // Dinsdag: via Google op de plaatspagina, dan Recover, de tarieven, bellen geklikt, contact en de aanvraag.
+  sql(`insert into public.page_views (path, referrer_host, visitor_hash, created_at) values
+    ('/arbodienst-eindhoven', 'www.google.com', '${H1}', '2026-12-01T09:12:00Z'),
+    ('/recover', null, '${H1}', '2026-12-01T09:14:00Z'),
+    ('/verzuimabonnementen', null, '${H1}', '2026-12-01T09:17:00Z'),
+    ('/contact', null, '${H1}', '2026-12-01T09:20:00Z'),
+    ('/verzuimabonnementen', null, '${H2}', '2026-12-02T09:05:00Z'),
+    ('/recover', null, '${H2}', '2026-12-02T09:08:00Z')`);
+  sql(`insert into public.conversions (kind, path, visitor_hash, created_at) values ('bel', '/verzuimabonnementen', '${H1}', '2026-12-01T09:19:00Z')`);
+  sql(`insert into public.contact_messages (name, email, subject, message, visitor_hash, created_at) values ('Anne van Dijk', 'anne@vandijk.test', 'Offerteaanvraag: React2u Recover', 'Graag een offerte voor 9 medewerkers.', '${H1}', '2026-12-01T09:21:00Z')`);
+  check(sql("select count(*) from public.contact_messages where email = 'anne@vandijk.test' and visitor_hash is not null") === "1", "het contactbericht draagt de bezoekershash (0071)");
+  // Woensdag opende iemand van de bakkerij de offertelink: dat legde de dag vast.
+  sql(`insert into public.klant_bezoekers (klant_id, visitor_hash, bron, bron_id, eerste_at, laatste_at, aantal) values ('${klant}', '${H2}', 'offerte', '${offerteId}', '2026-12-02T09:10:00Z', '2026-12-02T09:10:00Z', 1)`);
+
+  stap("Inloggen met tweestaps");
+  await page.goto(`${BASIS}/admin/login`);
+  await page.fill("#login-email", BEHEERDER.email);
+  await page.fill("#login-wachtwoord", BEHEERDER.wachtwoord);
+  await page.click("button.abtn");
+  await page.waitForSelector('input[autocomplete="one-time-code"]', { timeout: 30000 });
+  await page.fill('input[autocomplete="one-time-code"]', totp(GEHEIM));
+  await page.click("button.abtn:not([disabled])");
+  await page.waitForURL((u) => !u.pathname.startsWith("/admin/login"), { timeout: 30000 });
+
+  stap("Het tabblad Bezoek op de stamkaart");
+  await page.goto(`${BASIS}/admin/klanten/${klant}?tab=bezoek`);
+  await page.waitForSelector("[data-bezoektab]");
+  check(await page.locator("h1:has-text('Bakkerij Van Dijk')").count(), "de stamkaart van de bakkerij");
+  const badge = (await page.locator('a[href$="?tab=bezoek"]').innerText()).replace(/\s+/g, " ").trim();
+  check(badge === "Bezoek 2", `tab Bezoek met het aantal bezoeken als badge (${badge})`);
+  check(await page.locator("text=opende de offertelink").count() && (await page.locator("text=stuurde een aanvraag").count()), "herkenning: opende de offertelink, stuurde een aanvraag");
+  const cellen = await page.locator("[data-heat]").count();
+  const warm = await page.locator("[data-heat]:not([data-heat='0'])").count();
+  check(cellen >= 12 && warm >= 4, `heatmap: ${cellen} cellen, ${warm} bezocht`);
+  const recover = await page.locator("[data-heat][data-path='/recover']").getAttribute("data-heat");
+  const tarieven = await page.locator("[data-heat][data-path='/verzuimabonnementen']").getAttribute("data-heat");
+  check(Number(recover) >= 1 && Number(tarieven) >= Number(recover), `Recover en de tarieven zijn de warmste cellen (${recover}, ${tarieven})`);
+  check((await page.locator("[data-heat='0'][data-path='/']").count()) === 1, "de startpagina staat er als nooit bezocht (stippellijn)");
+  const belmoment = (await page.locator("[data-belmoment]").innerText()).replace(/\s+/g, " ");
+  check(/dinsdag tussen 10 en 12 uur/.test(belmoment), `beste belmoment: ${belmoment.slice(0, 70)}…`);
+  const stappen = await page.locator(`[data-route="${offerteId}"] [data-stap]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-stap")));
+  check(stappen.join(",") === "binnenkomst,pagina,pagina,klik,pagina,aanvraag,aangemaakt,verstuurd,bekeken,sessie,gekozen,getekend", `de route in volgorde: ${stappen.join(" → ")}`);
+  const route = await page.locator(`[data-route="${offerteId}"]`).innerText();
+  check(/via Google/i.test(route) || /google/i.test(route), "de binnenkomst noemt Google");
+  check(/bleef 2 min/.test(route) && /bleef 3 min/.test(route), "verblijfsduur per pagina");
+  check(/Keek ook naar/.test(route), "de sessie tussen verstuurd en getekend: keek ook naar…");
+  check(/getekend/.test(route) && /Anne van Dijk/.test(route), "getekend door Anne van Dijk");
+  check(/doorlooptijd/.test(route) && /2 dagen/.test(route), "doorlooptijd van aanvraag tot handtekening: 2 dagen");
+  check(await page.locator("details summary:has-text('pagina')").count() >= 2, "alle bezoeken, open te klappen");
+  await shot(page, "01-bezoek-tab");
+  await page.locator(`[data-route="${offerteId}"]`).screenshot({ path: path.join(SHOTS, "02-route.png") });
+
+  stap("Een echte bezoeker: leest twee pagina's en opent dan de offertelink");
+  // Een ander IP (via x-forwarded-for, zoals Vercel het meestuurt) en een gewone browser: géén collega, géén bot.
+  const bezoeker = await browser.newContext({
+    viewport: { width: 1280, height: 800 }, locale: "nl-NL",
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    extraHTTPHeaders: { "x-forwarded-for": "203.0.113.45" },
+  });
+  const bp = await bezoeker.newPage();
+  const vooraf = Number(sql("select count(*) from public.page_views where created_at > now() - interval '5 minutes'"));
+  await bp.goto(`${BASIS}/recover`);
+  await bp.waitForLoadState("networkidle");
+  await bp.goto(`${BASIS}/verzuimabonnementen`);
+  await bp.waitForLoadState("networkidle");
+  // De VisitTracker meldt elke pagina met een keepalive-fetch; in headless Chromium komt die niet altijd met de
+  // nagemaakte user-agent aan (en een "headless" user-agent is voor /api/track een bot). Daarom melden we de twee
+  // weergaven hier ook zelf, precies zoals de tracker dat doet, met dezelfde headers als de browser van deze bezoeker.
+  for (const p of ["/recover", "/verzuimabonnementen"]) {
+    const antw = await bezoeker.request.post(`${BASIS}/api/track`, { data: { path: p, referrer: null, missing: false, consent: null } });
+    check(antw.status() === 204, `/api/track ${p}: ${antw.status()}`);
+  }
+  const na = Number(await tot("select count(*) from public.page_views where created_at > now() - interval '5 minutes'", String(vooraf + 2)).then((w) => (Number(w) >= vooraf + 2 ? w : sql("select count(*) from public.page_views where created_at > now() - interval '5 minutes'"))));
+  check(na >= vooraf + 2, `weergaven geregistreerd met de daghash (${na - vooraf})`);
+  await bp.goto(`${BASIS}/offerte/${token}`);
+  await bp.waitForSelector(`text=${nummer}`, { timeout: 30000 });
+  check((await tot(`select count(*) from public.klant_bezoekers where klant_id = '${klant}' and bron = 'offerte'`, "2")) === "2", "de offertelink koppelde de dag van de bezoeker aan de klant");
+  const echteHash = sql(`select visitor_hash from public.klant_bezoekers where klant_id = '${klant}' and visitor_hash <> '${H2}'`).trim();
+  const metHash = Number(sql(`select count(*) from public.page_views where visitor_hash = '${echteHash}'`));
+  check(/^[a-f0-9]{32}$/.test(echteHash) && metHash >= 2, `dezelfde hash als de weergaven (${metHash}): de pagina's van vandaag horen nu bij de klant`);
+  check(sql(`select count(*) from public.page_views where visitor_hash = '${echteHash}' and company is not null`) === "0" && sql(`select count(*) from public.klant_bezoekers where visitor_hash like '%203.0.113%'`) === "0", "nergens een IP-adres opgeslagen");
+  // Nog een keer openen: hetzelfde record, de teller loopt op.
+  await bp.reload();
+  await bp.waitForSelector(`text=${nummer}`);
+  check((await tot(`select aantal from public.klant_bezoekers where visitor_hash = '${echteHash}'`, "2")) === "2", "een tweede keer openen telt op in hetzelfde record");
+  await bezoeker.close();
+
+  stap("De stamkaart toont nu ook het bezoek van vandaag");
+  await page.reload();
+  await page.waitForSelector("[data-bezoektab]");
+  const badge2 = (await page.locator('a[href$="?tab=bezoek"]').innerText()).replace(/\s+/g, " ").trim();
+  check(badge2 === "Bezoek 3", `drie bezoeken (${badge2})`);
+  check((await page.locator("[data-bezoektab] details").count()) === 3, "drie bezoeken in de lijst, het bezoek van vandaag erbij");
+  const recover2 = await page.locator("[data-heat][data-path='/recover']").getAttribute("data-heat");
+  check(Number(recover2) >= Number(recover), `Recover is warmer geworden (${recover} → ${recover2})`);
+  await shot(page, "03-bezoek-tab-na-link");
+
+  stap("Een collega die zijn eigen link opent telt niet mee");
+  const voorCollega = sql(`select count(*) from public.klant_bezoekers where klant_id = '${klant}'`);
+  await page.goto(`${BASIS}/offerte/${token}`, { referer: undefined });
+  await page.waitForSelector(`text=${nummer}`);
+  await wacht(1500);
+  check(sql(`select count(*) from public.klant_bezoekers where klant_id = '${klant}'`) === voorCollega, "geen koppeling voor de ingelogde collega");
+
+  stap("Bezoek → Klanten");
+  await page.goto(`${BASIS}/admin/bezoek/klanten`);
+  await page.waitForSelector("h1:has-text('Bezoek')");
+  check(await page.locator(`tr[data-klant-bezoek="${klant}"]`).count(), "de bakkerij staat in de lijst per klant");
+  check(await page.locator(`tr[data-klant-bezoek="${klant}"] a[href="/admin/klanten/${klant}?tab=bezoek"]`).count(), "met een link naar het tabblad Bezoek");
+  check((await page.locator("[data-heat]:not([data-heat='0'])").count()) >= 3, "heatmap over alle klanten");
+  check(await page.locator("text=Routes met aanvraag").count() && (await page.locator("text=1 getekend").count()), "routes met aanvraag: 1, getekend 1");
+  check(await page.locator("text=Waar routes beginnen").count() && (await page.locator("text=Laatste pagina vóór de aanvraag").count()), "ranglijsten: waar routes beginnen en de laatste pagina vóór de aanvraag");
+  await shot(page, "04-bezoek-klanten");
+
+  stap("De knop Bezoek in het zijpaneel van het bord");
+  await page.goto(`${BASIS}/admin/klantenbord`);
+  await page.waitForSelector(`#klant-${klant}`);
+  await page.click(`#klant-${klant}[role="button"], #klant-${klant}`);
+  await page.waitForSelector("aside[role=dialog] h2:has-text('Bakkerij Van Dijk')", { timeout: 15000 });
+  const knop = await page.waitForSelector(`aside[role=dialog] a[href="/admin/klanten/${klant}?tab=bezoek"]`, { timeout: 10000 }).catch(() => null);
+  check(Boolean(knop), "het zijpaneel heeft naast Stamkaart een knop Bezoek");
+
+  stap("Op een telefoon");
+  const tel = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "nl-NL", reducedMotion: "reduce", storageState: await ctx.storageState() });
+  const tp = await tel.newPage();
+  await tp.goto(`${BASIS}/admin/klanten/${klant}?tab=bezoek`);
+  await tp.waitForSelector("[data-bezoektab]");
+  check(!(await teBreed(tp)), "het tabblad Bezoek scrolt niet opzij op een telefoon");
+  await shot(tp, "05-telefoon");
+  await tp.goto(`${BASIS}/admin/bezoek/klanten`);
+  await tp.waitForSelector("h1:has-text('Bezoek')");
+  check(!(await teBreed(tp)), "Bezoek → Klanten scrolt niet opzij op een telefoon");
+  await tel.close();
+
+  check(paginafouten.length === 0, paginafouten.length ? `paginafouten: ${paginafouten.join(" | ")}` : "geen fouten in de browserconsole");
+
+  await browser.close();
+  if (fout.length) {
+    console.log(`\n${fout.length} controle(s) mislukt:\n - ${fout.join("\n - ")}`);
+    process.exit(1);
+  }
+  console.log("\nAlles goed.");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

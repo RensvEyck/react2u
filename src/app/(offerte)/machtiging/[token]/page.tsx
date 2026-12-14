@@ -4,6 +4,7 @@ import MachtigingPagina from "@/components/onboarding/MachtigingPagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { ONBOARDING_EMAIL, type MachtigingPubliek } from "@/lib/onboarding";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 
@@ -34,5 +35,6 @@ export default async function MachtigingRoute({ params }: { params: Promise<{ to
       </OfferteMelding>
     );
   }
+  await koppelKlantBezoek("machtiging", token, collega);
   return <MachtigingPagina m={m} token={token} contact={contact} collega={collega} />;
 }

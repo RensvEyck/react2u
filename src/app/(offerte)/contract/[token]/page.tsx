@@ -5,6 +5,7 @@ import ContractPagina from "@/components/contract/ContractPagina";
 import OfferteMelding from "@/components/offerte/OfferteMelding";
 import { supabasePublic } from "@/lib/supabase/public";
 import { isCollega } from "@/lib/isCollega";
+import { koppelKlantBezoek } from "@/lib/klantBezoekServer";
 import { contractAdminUrl, notifyContractBekeken } from "@/lib/mail";
 import { CONTRACT_EMAIL, CONTRACT_SOORT, soortVan, type ContractPubliek } from "@/lib/contracten";
 import type { ChecklistStand } from "@/lib/contractChecklist";
@@ -51,6 +52,7 @@ export default async function ContractRoute({ params }: { params: Promise<{ toke
     const { afzender_email, nummer, bedrijf, id } = contract;
     after(() => notifyContractBekeken({ to: afzender_email, soort: soortVan(contract), nummer, bedrijf, adminLink: contractAdminUrl(id) }));
   }
+  await koppelKlantBezoek("contract", token, collega);
 
   return (
     <ContractPagina

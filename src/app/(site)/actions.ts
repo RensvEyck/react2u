@@ -62,6 +62,7 @@ async function herkomstVoor(fd: FormData): Promise<{ conversie: ConversionExtra;
   if (herkomst) bericht.herkomst = herkomst;
   if (bron) bericht.bron = bron;
   if (landingspagina) bericht.landingspagina = landingspagina;
+  if (visitor_hash) bericht.visitor_hash = visitor_hash;
   return {
     conversie: { herkomst, bron, landingspagina, visitor_hash },
     bericht,
@@ -149,7 +150,7 @@ export async function submitContact(_prev: FormState, formData: FormData): Promi
   const h = await herkomstVoor(formData);
   if (formData.has("herkomst") && !h.conversie.herkomst) return { ok: false, error: fout.herkomstVerplicht };
 
-  const error = await insertMetExtra("contact_messages", { name, email, phone, subject, message }, { lang: taal, ...h.bericht });
+  const error = await insertMetExtra("contact_messages", { name, email, phone, subject, message }, { lang: taal, ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.algemeen };
   await Promise.all([
     recordConversion("contact", await paginaPad(), h.conversie),
@@ -294,7 +295,7 @@ export async function submitOfferte(_prev: FormState, formData: FormData): Promi
 
   const error = await insertMetExtra("contact_messages", {
     name, email, phone, subject: `Offerteaanvraag: ${pakket}`, message,
-  }, { lang: taal, ...(partner ? { partner_code: partner } : {}), ...h.bericht });
+  }, { lang: taal, ...(partner ? { partner_code: partner } : {}), ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.algemeen };
   await Promise.all([
     recordConversion("offerte", await paginaPad(), h.conversie),
@@ -337,7 +338,7 @@ export async function submitTerugbel(_prev: FormState, formData: FormData): Prom
 
   const error = await insertMetExtra("contact_messages", {
     name, email, phone, subject: "Terugbelverzoek", message,
-  }, { lang: taal, ...h.bericht });
+  }, { lang: taal, ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.terugbelAlgemeen };
   await Promise.all([
     recordConversion("terugbel", path, h.conversie),
@@ -366,7 +367,7 @@ export async function submitChecklist(_prev: FormState, formData: FormData): Pro
   const path = await paginaPad();
   const h = await herkomstVoor(formData);
   const message = ["Vraagt de checklist poortwachterdossier aan (pdf per mail).", company ? `Bedrijf: ${company}` : "", `Pagina: ${path}`].filter(Boolean).join("\n");
-  const error = await insertMetExtra("contact_messages", { name, email, subject: "Checklist poortwachterdossier", message }, { lang: "nl", ...h.bericht });
+  const error = await insertMetExtra("contact_messages", { name, email, subject: "Checklist poortwachterdossier", message }, { lang: "nl", ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.algemeen };
 
   // De pdf mailen als dat kan; lukt het niet, dan blijft de download op de pagina.
@@ -419,7 +420,7 @@ export async function submitPartner(_prev: FormState, formData: FormData): Promi
 
   const error = await insertMetExtra("contact_messages", {
     name, email, phone, subject: `Partneraanmelding: ${company}`, message,
-  }, { lang: taal, ...h.bericht });
+  }, { lang: taal, ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.terugbelAlgemeen };
   await Promise.all([
     recordConversion("terugbel", path, h.conversie),
@@ -470,7 +471,7 @@ export async function submitBedrijfsarts(_prev: FormState, formData: FormData): 
 
   const error = await insertMetExtra("contact_messages", {
     name, email, phone, subject: `Bedrijfsarts wil kennismaken: ${name}`, message,
-  }, { lang: taal, ...h.bericht });
+  }, { lang: taal, ...h.bericht }, ["visitor_hash"]);
   if (error) return { ok: false, error: fout.terugbelAlgemeen };
   await Promise.all([
     recordConversion("terugbel", path, h.conversie),
