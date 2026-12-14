@@ -3,6 +3,8 @@ import { isMissingTable } from "@/lib/dbErrors";
 import { bedrijfSleutel, bezoekPerKlant, koppelIndex, vandaagNL, type Bezoek, type Bronnen, type Gesprek, type Klant, type Koppeling } from "@/lib/klanten";
 import { onboardingWeergave, type Onboarding } from "@/lib/onboarding";
 import { fetchPageViews } from "@/lib/analyticsDb";
+import { netwerkWeergaven, type InteresseSignaal } from "@/lib/interesse";
+import { interessePerId } from "@/lib/interesseDb";
 import { summarize, type CompanyProfile } from "@/lib/companies";
 import type { PageView } from "@/lib/types";
 import Klantenbord from "@/components/admin/klantenbord/Klantenbord";
@@ -79,6 +81,8 @@ export default async function KlantenbordPagina({ searchParams }: { searchParams
     ? summarize((pvRes as PageView[]).filter((v) => v.is_company), ((prRes as { data: CompanyProfile[] | null }).data) || [], [], nu).filter((c) => !c.ignored)
     : [];
   const bezoek: Record<string, Bezoek> = bezoekPerKlant(klanten, bedrijvenOpSite);
+  // Interesse (lib/interesse.ts): bekeek deze lead het contactformulier, de prijzen, overstappen? Uit de eigen dagen (0071) en, met het recht `bezoek`, het bedrijfsnetwerk.
+  const interesse: Record<string, InteresseSignaal[]> = await interessePerId(sb, klanten, { metKoppelingen: true, extra: netwerkWeergaven(klanten, bedrijvenOpSite) }).catch(() => ({}));
   const signalen = verkoop ? verkoopOverzicht(verkoop, bedrijvenOpSite.map((c) => ({ naam: c.name, domein: c.domain, laatst: c.lastSeen, paginas: c.views })), nu).signalen : [];
   // De klanten in de werkrij plus wie op de bellijst beloofde terug te bellen; de voorraad telt niet mee.
   const teDoen = werkrij(klanten, signalen, bezoek, vandaag, nu).length + belPortie(belrij(((lRes.data as unknown as LeadKern[] | null) || []), klanten, vandaag)).beloofd;
@@ -102,7 +106,7 @@ export default async function KlantenbordPagina({ searchParams }: { searchParams
           </p>
         </div>
       )}
-      <Klantenbord klanten={klanten} gesprekken={gesprekken} koppelingen={koppelingen} bezoek={bezoek} partners={partners} waarnemingen={waarnemingen} vandaag={vandaag} weergave={weergave === "lijst" ? "lijst" : "bord"} mailAan={mailReady()} ik={admin.email} teDoen={teDoen} />
+      <Klantenbord klanten={klanten} gesprekken={gesprekken} koppelingen={koppelingen} bezoek={bezoek} interesse={interesse} partners={partners} waarnemingen={waarnemingen} vandaag={vandaag} weergave={weergave === "lijst" ? "lijst" : "bord"} mailAan={mailReady()} ik={admin.email} teDoen={teDoen} />
     </>
   );
 }

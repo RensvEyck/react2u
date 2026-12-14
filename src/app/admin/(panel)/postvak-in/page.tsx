@@ -11,6 +11,9 @@ import {
   LuReply, LuHourglass, LuHandshake, LuFilePenLine, LuCompass,
 } from "react-icons/lu";
 import { herkomstLabel } from "@/lib/herkomst";
+import InteresseChips from "@/components/admin/InteresseChips";
+import { interesseNaastFormulier, type InteresseSignaal } from "@/lib/interesse";
+import { interessePerBericht } from "@/lib/interesseDb";
 
 // Het formulier waar de vinkjes in de kaarten naar verwijzen; zie InboxBulkBar.
 const BULK_FORM = "inbox-bulk";
@@ -68,6 +71,9 @@ export default async function InboxAdmin({
   const msgsRes = msgsMetPartner.error
     ? await sb.from("contact_messages").select("*").order("created_at", { ascending: false })
     : msgsMetPartner;
+  // Interesse (lib/interesse.ts): wat de afzender die dag op de site bekeek, via de hash op het bericht (0071); de laatste negentig dagen.
+  const sinds90 = new Date(new Date().getTime() - 90 * 86_400_000).toISOString();
+  const interesse = await interessePerBericht(sb, ((msgsRes.data as ContactMessage[] | null) || []).filter((m) => m.created_at >= sinds90)).catch(() => ({} as Record<string, InteresseSignaal[]>));
   const onList = new Set(
     ((leadsRes.data as { source_id: string }[]) || []).map((l) => l.source_id)
   );
@@ -162,7 +168,7 @@ export default async function InboxAdmin({
       <div className="space-y-3">
         {shown.map((item) =>
           item.kind === "bericht" ? (
-            <MessageCard key={`m-${item.id}`} m={item.msg} onList={onList.has(item.id)} kanOffertes={kanOffertes} />
+            <MessageCard key={`m-${item.id}`} m={item.msg} onList={onList.has(item.id)} kanOffertes={kanOffertes} interesse={interesse[item.id] || []} />
           ) : (
             <ApplicationCard key={`a-${item.id}`} a={item.app} onList={onList.has(item.id)} />
           )
@@ -288,7 +294,7 @@ function CallListButton({
   );
 }
 
-function MessageCard({ m, onList, kanOffertes }: { m: ContactMessage; onList: boolean; kanOffertes: boolean }) {
+function MessageCard({ m, onList, kanOffertes, interesse }: { m: ContactMessage; onList: boolean; kanOffertes: boolean; interesse: InteresseSignaal[] }) {
   return (
     <div id={`bericht-${m.id}`} className={`acard p-6 ${m.read ? "opacity-75" : "border-l-[3px] border-l-[#e75387]"}`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -316,6 +322,13 @@ function MessageCard({ m, onList, kanOffertes }: { m: ContactMessage; onList: bo
             )}{" "}
             · {fmt(m.created_at)}
           </p>
+          {/* Wat de afzender die dag nog meer bekeek: de prijzen, overstappen (lib/interesse.ts). */}
+          {interesse.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-black/55" data-bericht-interesse>
+              <span>{interesseNaastFormulier(interesse) || "Die dag op de site:"}</span>
+              <InteresseChips signalen={interesse} maat="s" />
+            </div>
+          )}
         </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,8 @@ import {
   type KlantStatus, type Koppeling,
 } from "@/lib/klanten";
 import { datumLang } from "@/lib/offertes";
+import InteresseChips from "@/components/admin/InteresseChips";
+import type { InteresseSignaal } from "@/lib/interesse";
 import { MAIL_SJABLONEN, naamUitEmail, sjabloon, voornaamUit, vulIn } from "@/lib/klantMail";
 import { noteerBel } from "@/lib/belAfloop";
 import { herkomstLabel, HERKOMST_UITLEG, HERKOMSTEN } from "@/lib/herkomst";
@@ -30,6 +32,8 @@ type Props = {
   gesprekken: Gesprek[];
   koppelingen: Koppeling[];
   bezoek: Bezoek | null;
+  /** Interesse (lib/interesse.ts): welke sleutelpagina's deze lead bekeek. */
+  interesse: InteresseSignaal[];
   vandaag: string;
   eigenaren: string[];
   /** Of Resend is ingesteld; zo niet, dan zegt het paneel dat in plaats van een knop. */
@@ -217,7 +221,7 @@ function StatusKeuze({ huidig, onKies, bezig }: { huidig: KlantStatus; onKies: (
   );
 }
 
-function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenaren, partners, alle, mailAan, ik, onClose, onKlant, onConcern, onOpen, onGesprekWeg, onVerwijderd, meld }: Props & { klant: Klant }) {
+function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, interesse, vandaag, eigenaren, partners, alle, mailAan, ik, onClose, onKlant, onConcern, onOpen, onGesprekWeg, onVerwijderd, meld }: Props & { klant: Klant }) {
   const concern = concerns(alle).get(werkgeverId(k)) || null;
   const [bezig, start] = useTransition();
   const [fout, setFout] = useState<string | null>(null);
@@ -429,6 +433,12 @@ function Bestaand({ klant: k, gesprekken, koppelingen, bezoek, vandaag, eigenare
           <p className="mt-3 inline-flex items-center gap-1.5 rounded-[10px] bg-[#e6f2ff] px-3 py-1.5 text-[12.5px] font-semibold text-[#0b6bcb]">
             <SiteIcoon className="text-[13px]" /> Op de site {relatiefMoment(bezoek.laatst)} · {bezoek.paginas} {bezoek.paginas === 1 ? "pagina" : "pagina's"} in twee weken
           </p>
+        )}
+        {interesse.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" data-paneel-interesse>
+            <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-black/40">Interesse</span>
+            <InteresseChips signalen={interesse} />
+          </div>
         )}
         {(k.telefoon || k.email) && (
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px]">

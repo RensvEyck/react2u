@@ -8,6 +8,11 @@ import {
   besteBelmoment, heatmapRijen, kerncijfers, paginaNaam, routeStatistiek, routes, uurdagRaster, type Ranglijst, type Route,
 } from "@/lib/klantBezoek";
 import { laadKlantenBezoek } from "@/lib/klantBezoekDb";
+import { fetchPageViews } from "@/lib/analyticsDb";
+import { aandeel, interesse as interesseVan, trechter, type InteresseGroep } from "@/lib/interesse";
+import { aanvraagHashes } from "@/lib/interesseDb";
+import type { PageView } from "@/lib/types";
+import InteresseChips from "@/components/admin/InteresseChips";
 import { datumLang } from "@/lib/offertes";
 import { echteKlanten } from "@/lib/stamkaart";
 import BezoekTabs from "@/components/admin/BezoekTabs";
@@ -48,6 +53,14 @@ export default async function KlantenBezoekPagina() {
     );
   }
 
+  // De trechter (lib/interesse.ts): over álle bezoekers van de laatste negentig dagen, anoniem per daghash — niet alleen de klanten.
+  const sinds90 = new Date(new Date().getTime() - 90 * 86_400_000).toISOString();
+  const [alleBezoekers, aanvragen] = await Promise.all([
+    fetchPageViews(sb, sinds90, "id, path, visitor_hash, created_at").catch(() => [] as PageView[]),
+    aanvraagHashes(sb, sinds90).catch(() => new Set<string>()),
+  ]);
+  const t = trechter(alleBezoekers, aanvragen);
+
   const kennisPaden = new Set(GIDS_PADEN);
   const perKlant = klanten.map((k) => {
     const d = data.perKlant.get(k.id)!;
@@ -59,7 +72,7 @@ export default async function KlantenBezoekPagina() {
       views: d.views,
       klikken: data.klikken.filter((kl) => d.views.some((v) => v.visitor_hash === kl.visitor_hash)),
     });
-    return { k, cijfers, routes: kr, bezoekers: d.bezoekers.length, berichten: d.berichten.length };
+    return { k, cijfers, routes: kr, bezoekers: d.bezoekers.length, berichten: d.berichten.length, interesse: interesseVan(d.views) };
   });
   const metBezoek = perKlant.filter((p) => p.cijfers.bezoeken > 0).sort((a, b) => (b.cijfers.laatst || "").localeCompare(a.cijfers.laatst || ""));
   const alleViews = [...data.perKlant.values()].flatMap((d) => d.views);
@@ -80,6 +93,21 @@ export default async function KlantenBezoekPagina() {
         <Kerncijfer label="Routes met aanvraag" waarde={String(stat.metAanvraag)} sub={stat.metAanvraag ? `${stat.getekend} getekend` : undefined} accent={stat.getekend > 0} />
         <Kerncijfer label="Pagina's vóór de aanvraag" waarde={stat.mediaanPaginas === null ? "–" : String(stat.mediaanPaginas)} sub={stat.mediaanMinuten === null ? "mediaan" : `mediaan · ${minutenTekst(stat.mediaanMinuten)} op de site`} />
       </div>
+
+      {/* Interesse (lib/interesse.ts): bekeek wie het contactformulier bekeek of een aanvraag stuurde ook de prijzen of overstappen? */}
+      <section className="acard p-4 sm:p-5" aria-labelledby="trechter-kop" data-trechter>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="trechter-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Van contactformulier naar prijzen en overstappen</h2>
+            <p className="max-w-[80ch] text-[13px] text-black/50">Alle bezoekers van de laatste negentig dagen, anoniem per dag: wie het contactformulier bekeek of een aanvraag stuurde, bekeek die ook de prijzen (/verzuimabonnementen) of overstappen (de gids /arbodienst)?</p>
+          </div>
+          <p className="text-[12px] text-black/40" data-contact-bekeken={t.contactBekeken}>{t.contactBekeken} {t.contactBekeken === 1 ? "dagbezoeker bekeek" : "dagbezoekers bekeken"} het contactformulier</p>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <TrechterGroep titel="Stuurde een aanvraag" uitleg="Formulier verstuurd: een bericht in het Postvak IN of een conversie." groep={t.aanvragers} soort="aanvragers" />
+          <TrechterGroep titel="Bekeek het formulier, stuurde niets" uitleg="Kwam tot het contactformulier en haakte af." groep={t.kijkers} soort="kijkers" />
+        </div>
+      </section>
 
       {alleViews.length === 0 ? (
         <section className="acard p-6">
@@ -129,19 +157,20 @@ export default async function KlantenBezoekPagina() {
           <p className="px-4 py-6 text-center text-[13px] text-black/45 sm:px-5">Nog geen klant met gekoppeld bezoek.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-[13.5px]">
+            <table className="w-full min-w-[760px] text-[13.5px]">
               <thead>
                 <tr className="border-y border-black/[0.06] bg-black/[0.02] text-left text-[11.5px] font-bold uppercase tracking-[0.06em] text-black/45">
                   <th className="px-4 py-2 sm:px-5">Klant</th>
                   <th className="px-3 py-2 text-right">Bezoeken</th>
                   <th className="px-3 py-2 text-right">Pagina&apos;s</th>
                   <th className="px-3 py-2">Route</th>
+                  <th className="px-3 py-2">Interesse</th>
                   <th className="px-3 py-2">Laatst</th>
                   <th className="px-3 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.05]">
-                {metBezoek.map(({ k, cijfers, routes: kr }) => {
+                {metBezoek.map(({ k, cijfers, routes: kr, interesse }) => {
                   const r = kr[0];
                   const uitkomst = r?.samenvatting.uitkomst?.soort;
                   return (
@@ -160,6 +189,7 @@ export default async function KlantenBezoekPagina() {
                           </span>
                         ) : <span className="text-black/35">geen offerte</span>}
                       </td>
+                      <td className="px-3 py-2.5">{interesse.length ? <InteresseChips signalen={interesse} maat="s" /> : <span className="text-black/35">–</span>}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-black/60">{cijfers.laatst ? datumLang(cijfers.laatst) : "–"}</td>
                       <td className="px-3 py-2.5 text-right">
                         <Link href={`/admin/klanten/${k.id}?tab=bezoek`} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#312e82] hover:underline" aria-label={`Bezoek van ${k.bedrijf}`}>
@@ -184,6 +214,40 @@ function Kop() {
     <div>
       <h1 className="font-heading text-[26px] font-bold text-[#312e82]">Bezoek</h1>
       <p className="text-[14.5px] text-black/50">Wat onze klanten op de site deden vóór ze klant werden, en hun route naar de offerte.</p>
+    </div>
+  );
+}
+
+/** Eén groep van de trechter: hoeveel ervan de prijzen, overstappen, allebei of geen van beide bekeken. */
+function TrechterGroep({ titel, uitleg, groep, soort }: { titel: string; uitleg: string; groep: InteresseGroep; soort: "aanvragers" | "kijkers" }) {
+  const rijen: { label: string; n: number; kleur: string }[] = [
+    { label: "Bekeek de prijzen", n: groep.prijzen, kleur: "bg-[#312e82]" },
+    { label: "Bekeek overstappen", n: groep.overstappen, kleur: "bg-[#6a6ecf]" },
+    { label: "Allebei", n: groep.beide, kleur: "bg-[#a9aef2]" },
+    { label: "Geen van beide", n: groep.geen, kleur: "bg-black/20" },
+  ];
+  return (
+    <div className="rounded-xl border border-black/[0.06] p-4" data-trechter-groep={soort} data-totaal={groep.totaal}>
+      <p className="flex items-baseline justify-between gap-2">
+        <span className="text-[14px] font-bold text-[#1c1a4e]">{titel}</span>
+        <span className="text-[22px] font-bold tabular-nums text-[#312e82]">{groep.totaal}</span>
+      </p>
+      <p className="text-[12px] text-black/45">{uitleg}</p>
+      {groep.totaal === 0 ? (
+        <p className="mt-3 text-[13px] text-black/40">Nog niemand in deze groep.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {rijen.map((r) => (
+            <li key={r.label} className="text-[13px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-black/70">{r.label}</span>
+                <span className="tabular-nums text-black/60"><strong className="text-[#1c1a4e]">{aandeel(r.n, groep.totaal)}%</strong> · {r.n}</span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/[0.05]" aria-hidden="true"><div className={`h-full rounded-full ${r.kleur}`} style={{ width: `${aandeel(r.n, groep.totaal)}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

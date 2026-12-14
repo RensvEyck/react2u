@@ -5,6 +5,8 @@ import { werkrij } from "@/lib/werkrij";
 import { belPortie, belrij, korteNotitie, leesPortie, type LeadRij } from "@/lib/belrij";
 import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
 import { fetchPageViews } from "@/lib/analyticsDb";
+import { netwerkWeergaven, type InteresseSignaal, type Weergave } from "@/lib/interesse";
+import { interessePerId } from "@/lib/interesseDb";
 import { summarize, type CompanyProfile } from "@/lib/companies";
 import type { PageView } from "@/lib/types";
 import Werkrij from "@/components/admin/klantenbord/Werkrij";
@@ -42,8 +44,18 @@ export default async function VandaagPagina({ searchParams }: { searchParams: Pr
   const bezoek: Record<string, Bezoek> = bezoekPerKlant(klanten, bedrijvenOpSite);
   const rijen = werkrij(klanten, signalen, bezoek, vandaag, nu);
   const bellijst = belPortie(belrij(leads, klanten, vandaag), portie);
+  // Interesse (lib/interesse.ts): bekeek deze klant of lead het contactformulier, de prijzen, overstappen? De kaarten uit de eigen
+  // dagen (0071) en het bedrijfsnetwerk; de bellijst via de aanvragen op het e-mailadres en, bij een herkend bedrijf, het netwerk.
+  const netwerkLeads = new Map<string, Weergave[]>();
+  for (const c of bedrijvenOpSite) if (c.lead?.id) netwerkLeads.set(c.lead.id, c.sessions.flatMap((s) => s.pages.map((p) => ({ path: p.path, created_at: p.at }))));
+  const geen = () => ({} as Record<string, InteresseSignaal[]>);
+  const [interesseKlant, interesseLead] = await Promise.all([
+    interessePerId(sb, klanten, { metKoppelingen: true, extra: netwerkWeergaven(klanten, bedrijvenOpSite) }).catch(geen),
+    interessePerId(sb, bellijst.tonen.map((r) => r.lead), { extra: netwerkLeads }).catch(geen),
+  ]);
+  for (const r of rijen) r.interesse = interesseKlant[r.klant.id] || [];
   // De rij laat de eerste woorden van de notities zien; de hele tekst staat op de bellijst.
-  bellijst.tonen = bellijst.tonen.map((r) => ({ ...r, lead: { ...r.lead, notes: korteNotitie(r.lead.notes) } }));
+  bellijst.tonen = bellijst.tonen.map((r) => ({ ...r, interesse: interesseLead[r.lead.id] || [], lead: { ...r.lead, notes: korteNotitie(r.lead.notes) } }));
 
   return <Werkrij key={portie} rijen={rijen} bellijst={bellijst} portie={portie} vandaag={vandaag} tabel={tabel} />;
 }

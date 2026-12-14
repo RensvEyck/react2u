@@ -160,6 +160,8 @@ export type ContactMessage = {
   id: string;
   name: string;
   email: string;
+  /** De bezoekershash van de dag van versturen (0071), voor het bezoek per klant en de interesse. */
+  visitor_hash?: string | null;
   /** Null bij berichten van vóór migratie 0005; het formulier vraagt er nu om. */
   phone: string | null;
   subject: string | null;

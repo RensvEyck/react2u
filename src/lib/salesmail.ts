@@ -18,6 +18,7 @@
 
 import { werkgeverTelling } from "./concern";
 import { herkomstLabel } from "./herkomst";
+import { interesseNaastFormulier, type InteresseSignaal } from "./interesse";
 import { KLANT_STATUS, statusInfo, type Gesprek, type Klant, type KlantStatus } from "./klanten";
 import { actieRegels, belRegel, kaartHref, klantRegels, opvolgRegels, type OchtendDeel, type OchtendRegel } from "./ochtendmail";
 import { waardeTekst, type Signaal, type Verkoopcijfers } from "./opvolgen";
@@ -132,6 +133,8 @@ export type SalesInvoer = {
   /** Null als de verkoopcijfers niet op te halen waren. */
   cijfers: Verkoopcijfers | null;
   berichten: BerichtKern[];
+  /** Per bericht-id: wat de afzender die dag op de site bekeek (lib/interesseDb.ts); zonder staat er niets bij. */
+  interesse?: Record<string, InteresseSignaal[]>;
   nieuweLeads: NieuweLead[];
   bellijst?: { beloofd: number; voorraad: number } | null;
   opSite: SiteBedrijf[];
@@ -183,6 +186,9 @@ export function leesVerschuiving(tekst: string): { van: KlantStatus; naar: Klant
   return van && naar ? { van, naar, reden: m[3] || null } : null;
 }
 
+/** "Bekeek ook de prijzen" midden in een regel: "bekeek ook de prijzen". */
+const kleineLetter = (zin: string | null): string => (zin ? zin[0].toLowerCase() + zin.slice(1) : "");
+
 export function salesmail(i: SalesInvoer): Salesmail {
   const nu = i.nu || new Date();
   const perId = new Map(i.klanten.map((k) => [k.id, k]));
@@ -199,6 +205,7 @@ export function salesmail(i: SalesInvoer): Salesmail {
     tekst: a.bedrijf ? `${a.label} · ${m.name}` : a.label,
     sub: [
       a.detail,
+      kleineLetter(interesseNaastFormulier(i.interesse?.[m.id] || [])),
       herkomstLabel(m.herkomst) ? `via ${herkomstLabel(m.herkomst)}` : "",
       m.partner_code ? `partnercode ${m.partner_code}` : "",
       m.phone || m.email,

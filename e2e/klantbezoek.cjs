@@ -33,6 +33,8 @@ const teBreed = (p) => p.evaluate(() => document.documentElement.scrollWidth > d
 // 10:12 Nederlandse tijd (09:12Z) komt de aanvrager binnen via Google, woensdag opent hij de offertelink, donderdag tekent hij.
 const H1 = "a1b2c3d4e5f60718a1b2c3d4e5f60718";
 const H2 = "b2c3d4e5f60718a1b2c3d4e5f60718a1";
+// Een lead op de bellijst die het formulier en de prijzen bekeek en een terugbelverzoek stuurde.
+const H3 = "c3d4e5f60718a1b2c3d4e5f60718a1b2";
 const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kleur":"#E61674","naam":"Verzuimbegeleiding compleet","prijs":38.5,"eenheid":"medewerker_jaar","soort":"vast"}`;
 
 (async () => {
@@ -45,7 +47,8 @@ const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kle
   stap("Een klant met een aanvraag via de site, een getekende offerte en een dag met de offertelink");
   sql("delete from public.offertes where bedrijf = 'Bakkerij Van Dijk' and status <> 'getekend'");
   sql("delete from public.klanten where sleutel = 'bakkerij van dijk'");
-  sql(`delete from public.page_views where visitor_hash in ('${H1}', '${H2}')`);
+  sql(`delete from public.page_views where visitor_hash in ('${H1}', '${H2}', '${H3}')`);
+  sql("delete from public.contact_messages where email = 'piet@pieters.test'; delete from public.leads where email = 'piet@pieters.test'");
   sql("delete from public.contact_messages where email = 'anne@vandijk.test'");
   sql(`delete from public.conversions where visitor_hash = '${H1}'`);
   const [offerteId, nummer, token] = sql(`insert into public.offertes (vorm, bedrijf, contactpersoon, email, telefoon, medewerkers, regels, keuze, status, created_at, verstuurd_at, bekeken_at, aantal_bekeken, keuze_at, getekend_at, getekend_naam, getekend_functie, getekend_email, afzender_naam, afzender_email)
@@ -74,7 +77,12 @@ const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kle
     ('/verzuimabonnementen', null, '${H1}', '2026-12-01T09:17:00Z'),
     ('/contact', null, '${H1}', '2026-12-01T09:20:00Z'),
     ('/verzuimabonnementen', null, '${H2}', '2026-12-02T09:05:00Z'),
+    ('/arbodienst', null, '${H2}', '2026-12-02T09:06:00Z'),
     ('/recover', null, '${H2}', '2026-12-02T09:08:00Z')`);
+  // De lead: vanochtend het contactformulier en de prijzen bekeken, toen een terugbelverzoek gestuurd; staat niet op het bord, wel op de bellijst (beloofd voor vandaag).
+  sql(`insert into public.leads (name, company, email, phone, status, follow_up_on, source) values ('Piet Pieters', 'Slagerij Pieters (e2e)', 'piet@pieters.test', '040-7654321', 'terugbellen', (now() at time zone 'Europe/Amsterdam')::date, 'website')`);
+  sql(`insert into public.page_views (path, referrer_host, visitor_hash, created_at) values ('/contact', null, '${H3}', now() - interval '3 hours'), ('/verzuimabonnementen', null, '${H3}', now() - interval '178 minutes')`);
+  sql(`insert into public.contact_messages (name, email, subject, message, visitor_hash, created_at) values ('Piet Pieters', 'piet@pieters.test', 'Terugbelverzoek', 'Bedrijf: Slagerij Pieters (e2e). Graag vanmiddag terugbellen.', '${H3}', now() - interval '177 minutes')`);
   sql(`insert into public.conversions (kind, path, visitor_hash, created_at) values ('bel', '/verzuimabonnementen', '${H1}', '2026-12-01T09:19:00Z')`);
   sql(`insert into public.contact_messages (name, email, subject, message, visitor_hash, created_at) values ('Anne van Dijk', 'anne@vandijk.test', 'Offerteaanvraag: React2u Recover', 'Graag een offerte voor 9 medewerkers.', '${H1}', '2026-12-01T09:21:00Z')`);
   check(sql("select count(*) from public.contact_messages where email = 'anne@vandijk.test' and visitor_hash is not null") === "1", "het contactbericht draagt de bezoekershash (0071)");
@@ -116,6 +124,10 @@ const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kle
   check(/getekend/.test(route) && /Anne van Dijk/.test(route), "getekend door Anne van Dijk");
   check(/doorlooptijd/.test(route) && /2 dagen/.test(route), "doorlooptijd van aanvraag tot handtekening: 2 dagen");
   check(await page.locator("details summary:has-text('pagina')").count() >= 2, "alle bezoeken, open te klappen");
+  const tegel = async (key) => ((await page.locator(`[data-interesse-blok] [data-interesse="${key}"]`).innerText()) || "").replace(/\s+/g, " ");
+  const bekeken = async (key) => page.locator(`[data-interesse-blok] [data-interesse="${key}"]`).getAttribute("data-bekeken");
+  check((await bekeken("contact")) === "ja" && (await bekeken("prijzen")) === "ja" && (await bekeken("overstappen")) === "ja", "interesse: contactformulier, prijzen en overstappen alle drie bekeken");
+  check(/2× bekeken/.test(await tegel("prijzen")) && /Eén keer bekeken/.test(await tegel("overstappen")), `interesse: prijzen twee keer, overstappen één keer (${(await tegel("prijzen")).slice(0, 40)})`);
   await shot(page, "01-bezoek-tab");
   await page.locator(`[data-route="${offerteId}"]`).screenshot({ path: path.join(SHOTS, "02-route.png") });
 
@@ -160,6 +172,7 @@ const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kle
   const badge2 = (await page.locator('a[href$="?tab=bezoek"]').innerText()).replace(/\s+/g, " ").trim();
   check(badge2 === "Bezoek 3", `drie bezoeken (${badge2})`);
   check((await page.locator("[data-bezoektab] details").count()) === 3, "drie bezoeken in de lijst, het bezoek van vandaag erbij");
+  check(/3× bekeken/.test(await tegel("prijzen")), "interesse: de prijzen nu drie keer bekeken");
   const recover2 = await page.locator("[data-heat][data-path='/recover']").getAttribute("data-heat");
   check(Number(recover2) >= Number(recover), `Recover is warmer geworden (${recover} → ${recover2})`);
   await shot(page, "03-bezoek-tab-na-link");
@@ -179,15 +192,39 @@ const RECOVER = `{"id":"a","sectie":"Aansluiting","label":"React2u Recover","kle
   check((await page.locator("[data-heat]:not([data-heat='0'])").count()) >= 3, "heatmap over alle klanten");
   check(await page.locator("text=Routes met aanvraag").count() && (await page.locator("text=1 getekend").count()), "routes met aanvraag: 1, getekend 1");
   check(await page.locator("text=Waar routes beginnen").count() && (await page.locator("text=Laatste pagina vóór de aanvraag").count()), "ranglijsten: waar routes beginnen en de laatste pagina vóór de aanvraag");
+  const aanvragers = Number(await page.locator('[data-trechter-groep="aanvragers"]').getAttribute("data-totaal"));
+  const trechterTekst = (await page.locator("[data-trechter]").innerText()).replace(/\s+/g, " ");
+  // Piet (vanochtend) stuurde een aanvraag en bekeek de prijzen; de bakkerij (1 december) valt buiten of binnen de negentig dagen, dus minstens één.
+  check(aanvragers >= 1 && /Bekeek de prijzen/.test(trechterTekst) && /Stuurde een aanvraag/.test(trechterTekst), `trechter: ${aanvragers} aanvrager(s), met de prijzen en overstappen erbij`);
+  check(await page.locator(`tr[data-klant-bezoek="${klant}"] [data-interesse="prijzen"]`).count(), "per klant: de interessechips in de tabel");
   await shot(page, "04-bezoek-klanten");
 
   stap("De knop Bezoek in het zijpaneel van het bord");
   await page.goto(`${BASIS}/admin/klantenbord`);
   await page.waitForSelector(`#klant-${klant}`);
+  check(await page.locator(`#klant-${klant} [data-interesse="prijzen"]`).count() && (await page.locator(`#klant-${klant} [data-interesse="overstappen"]`).count()), "op de kaart: chips prijzen en overstappen");
+  await page.locator(`#klant-${klant}`).screenshot({ path: path.join(SHOTS, "06-kaart-interesse.png") });
   await page.click(`#klant-${klant}[role="button"], #klant-${klant}`);
   await page.waitForSelector("aside[role=dialog] h2:has-text('Bakkerij Van Dijk')", { timeout: 15000 });
   const knop = await page.waitForSelector(`aside[role=dialog] a[href="/admin/klanten/${klant}?tab=bezoek"]`, { timeout: 10000 }).catch(() => null);
   check(Boolean(knop), "het zijpaneel heeft naast Stamkaart een knop Bezoek");
+  check(await page.locator('aside[role=dialog] [data-paneel-interesse] [data-interesse="contact"]').count(), "in het zijpaneel: de interesse met het contactformulier");
+  await page.locator("aside[role=dialog] header").first().screenshot({ path: path.join(SHOTS, "08-paneel-interesse.png") });
+
+  stap("De bellijst in de werkrij: de lead die de prijzen bekeek");
+  await page.goto(`${BASIS}/admin/klantenbord/vandaag`);
+  await page.waitForSelector('ol[aria-label="Bellijst"]', { timeout: 20000 });
+  const pietRij = page.locator('ol[aria-label="Bellijst"] li:has-text("Slagerij Pieters (e2e)")');
+  check(await pietRij.count(), "Slagerij Pieters staat op de bellijst van vandaag");
+  check((await pietRij.locator('[data-interesse="contact"]').count()) && (await pietRij.locator('[data-interesse="prijzen"]').count()) && !(await pietRij.locator('[data-interesse="overstappen"]').count()), "bij de lead: chips contactformulier en prijzen, niet overstappen");
+  await pietRij.screenshot({ path: path.join(SHOTS, "07-bellijst-interesse.png") });
+
+  stap("Het Postvak IN: wat de afzender die dag nog meer bekeek");
+  await page.goto(`${BASIS}/admin/postvak-in`);
+  await page.waitForSelector("h1");
+  const pietBericht = page.locator('div.acard:has-text("piet@pieters.test")').first();
+  check(await pietBericht.locator("[data-bericht-interesse]").count() && /Bekeek ook de prijzen/.test((await pietBericht.innerText()).replace(/\s+/g, " ")), "bij het terugbelverzoek: bekeek ook de prijzen");
+  await pietBericht.screenshot({ path: path.join(SHOTS, "09-postvak-interesse.png") });
 
   stap("Op een telefoon");
   const tel = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "nl-NL", reducedMotion: "reduce", storageState: await ctx.storageState() });
