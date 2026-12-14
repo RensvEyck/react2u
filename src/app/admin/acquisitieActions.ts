@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePerm } from "@/lib/admin";
 import {
-  bedrijfSleutel, faseRegel, isFase, leesLijst, sellbirdCsv, type ExportRij, type Fase,
+  bedrijfSleutel, faseRegel, isFase, isSegment, leesLijst, segmentVoor, sellbirdCsv, type ExportRij, type Fase,
 } from "@/lib/acquisitie";
 import { haalBeschermdeRijen, haalTeam } from "@/lib/acquisitieDb";
 import { beschermdDoor, maakBescherming, nooitBenaderenLijst, trefferTekst } from "@/lib/beschermd";
@@ -111,9 +111,11 @@ export async function bewaarBedrijf(bedrijfId: string, leadId: string | null, fd
   if (!naam) return { ok: false, fout: "Een bedrijf heeft een naam nodig." };
   const kvk = (tekst(fd.get("kvk"), 20) || "").replace(/\D/g, "") || null;
   if (kvk && kvk.length !== 8) return { ok: false, fout: "Een KvK-nummer heeft 8 cijfers." };
+  const segment = fd.get("segment");
   const { error } = await sb.from("acquisitie_bedrijven").update({
     naam, sleutel: bedrijfSleutel(naam), kvk, website: tekst(fd.get("website")), plaats: tekst(fd.get("plaats"), 120),
     branche: tekst(fd.get("branche"), 120), notitie: tekst(fd.get("notitie"), 5000),
+    ...(isSegment(segment) ? { segment } : {}),
   }).eq("id", bedrijfId);
   if (error) return { ok: false, fout: "Opslaan lukte niet. Probeer het opnieuw." };
   ververs(leadId ?? undefined);
@@ -208,6 +210,7 @@ export async function importeerLijst(tekstInvoer: string, brancheStandaard: stri
     if (!bedrijfId) {
       const { data, error } = await sb.from("acquisitie_bedrijven").insert({
         naam: r.bedrijf, sleutel, website: r.website, kvk: r.kvk, plaats: r.plaats, branche: r.branche || branche, bron: "import",
+        segment: segmentVoor(r.branche || branche, r.bedrijf),
       }).select("id").single();
       if (error || !data) { problemen.push(`${r.bedrijf}: opslaan lukte niet.`); continue; }
       bedrijfId = (data as { id: string }).id;
@@ -234,8 +237,11 @@ export async function maakBedrijf(fd: FormData): Promise<Resultaat> {
   if (!rijenBeschermd) return { ok: false, fout: GEEN_LIJST };
   const t = beschermdDoor(maakBescherming(rijenBeschermd), { email, bedrijf: naam, website: tekst(fd.get("website")) });
   if (t) return { ok: false, fout: `Niet toegevoegd: dit bedrijf ${trefferTekst(t)}. Bestaande relaties benadert koude acquisitie nooit.` };
+  const branche = tekst(fd.get("branche"), 120);
+  const gekozen = fd.get("segment");
   const { data, error } = await sb.from("acquisitie_bedrijven").insert({
-    naam, sleutel: bedrijfSleutel(naam), plaats: tekst(fd.get("plaats"), 120), branche: tekst(fd.get("branche"), 120), website: tekst(fd.get("website")), bron: "handmatig",
+    naam, sleutel: bedrijfSleutel(naam), plaats: tekst(fd.get("plaats"), 120), branche, website: tekst(fd.get("website")), bron: "handmatig",
+    segment: isSegment(gekozen) ? gekozen : segmentVoor(branche, naam),
   }).select("id").single();
   if (error || !data) return { ok: false, fout: "Opslaan lukte niet. Probeer het opnieuw." };
   if (email) {

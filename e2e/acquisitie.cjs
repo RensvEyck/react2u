@@ -147,6 +147,10 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   const kaart = page.locator('[draggable="true"]:has-text("Hoveniers Smit")').first();
   const doel = page.locator('[data-fase="afspraak"]').first();
   if ((await kaart.count()) && (await doel.count())) {
+    // Eerst de doelkolom in beeld: dragTo scrolt anders tussen het indrukken van de muis en de eerste
+    // beweging, en Chromium kiest het sleepbron-element pas bij die beweging, op de oude muispositie.
+    // Sinds de bordtegels (0072) is die scroll groot genoeg om op de kaart eronder uit te komen.
+    await doel.scrollIntoViewIfNeeded();
     await kaart.dragTo(doel);
     check(await tot("select fase from public.acquisitie_leads where sellbird_person_id = 'p_e2e_1'", "afspraak") === "afspraak", "gesleept naar Afspraak");
     check(await tot("select count(*) from public.acquisitie_activiteiten a join public.acquisitie_leads l on l.id = a.lead_id where l.sellbird_person_id = 'p_e2e_1' and a.soort = 'fasewijziging' and a.bron = 'admin'", "1") === "1", "verslepen gelogd in de tijdlijn");

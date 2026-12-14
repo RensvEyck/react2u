@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bedrijfsnaamVoor, cijfers, csvVeld, faseRegel, sellbirdCsv, sellbirdMagNaar, splitsNaam, toeTeWijzen, weekVan } from "./acquisitie";
+import { brancheLabel, segmentVoor, bedrijfsnaamVoor, cijfers, csvVeld, faseRegel, sellbirdCsv, sellbirdMagNaar, splitsNaam, toeTeWijzen, weekVan } from "./acquisitie";
 import { handtekeningGeldig, leesEvent, onderteken, planVoor } from "./sellbird";
 
 describe("fases", () => {
@@ -18,6 +18,26 @@ describe("fases", () => {
     expect(toeTeWijzen({ positief_at: "2026-12-01", eigenaar: null, fase: "gereageerd" })).toBe(true);
     expect(toeTeWijzen({ positief_at: "2026-12-01", eigenaar: "u1", fase: "gereageerd" })).toBe(false);
     expect(toeTeWijzen({ positief_at: null, eigenaar: null, fase: "gereageerd" })).toBe(false);
+  });
+});
+
+describe("de drie borden", () => {
+  it("leidt het bord af uit de branche, en anders uit de naam", () => {
+    expect(segmentVoor("Uitzendbureau")).toBe("flex");
+    expect(segmentVoor("employment_agency")).toBe("flex");
+    expect(segmentVoor(null, "Payroll Select B.V.")).toBe("flex");
+    expect(segmentVoor("Accountantskantoor")).toBe("partner");
+    expect(segmentVoor("Assurantiekantoor")).toBe("partner");
+    expect(segmentVoor(null, "De Groene Boekhouder")).toBe("partner");
+    expect(segmentVoor("Garagebedrijf", "Auto Goossens")).toBe("mkb");
+    expect(segmentVoor(null, null)).toBe("mkb");
+  });
+  it("maakt van een OpenStreetMap-categorie of een profielzin een leesbare branche", () => {
+    expect(brancheLabel("car_repair")).toBe("Garagebedrijf");
+    expect(brancheLabel("Uitzendbureaus en flexbranche (staffing agencies, eigenrisicodragers Ziektewet)")).toBe("Uitzendbureaus en flexbranche");
+    expect(brancheLabel("MKB-werkgevers met personeel in loondienst (logistiek, productie)")).toBe("MKB-werkgevers");
+    expect(brancheLabel("thuiszorgorganisatie")).toBe("Thuiszorgorganisatie");
+    expect(brancheLabel("  ")).toBeNull();
   });
 });
 

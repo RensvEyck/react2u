@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LuArrowLeft, LuFilePenLine, LuMail, LuPhone, LuTrash2, LuEraser } from "react-icons/lu";
+import { LuArrowLeft, LuFilePenLine, LuMail, LuPhone, LuTrash2, LuEraser, LuGlobe, LuMapPin } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
-import { ACTIVITEIT_SOORTEN, toeTeWijzen } from "@/lib/acquisitie";
+import { ACTIVITEIT_SOORTEN, segmentLabel, toeTeWijzen } from "@/lib/acquisitie";
 import { haalLead, haalTeam } from "@/lib/acquisitieDb";
 import { verwijderLead, wisContact } from "@/app/admin/acquisitieActions";
 import ConfirmButton from "@/components/admin/ConfirmButton";
@@ -24,6 +24,8 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
   const { lead, activiteiten, offerte } = gevonden;
   const magWissen = admin.permissions.includes("persoonsgegevens_wissen");
   const c = lead.contact;
+  const b = lead.bedrijf;
+  const site = b?.website ? (() => { try { return new URL(b.website).hostname.replace(/^www\./, ""); } catch { return b.website; } })() : null;
 
   return (
     <div className="space-y-6">
@@ -34,7 +36,15 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-black/40">Koude acquisitie</p>
-          <h1 className="font-heading text-[26px] font-bold text-[#312e82]">{lead.bedrijf?.naam ?? "Onbekend bedrijf"}</h1>
+          <h1 className="font-heading text-[26px] font-bold text-[#312e82]">{b?.naam ?? "Onbekend bedrijf"}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-black/55">
+            <Link href={b?.segment && b.segment !== "mkb" ? `/admin/acquisitie?bord=${b.segment}` : "/admin/acquisitie"} className="rounded-full bg-[#312e82]/8 px-2 py-0.5 text-[11.5px] font-bold uppercase tracking-wide text-[#312e82] hover:bg-[#312e82]/15">
+              {segmentLabel(b?.segment ?? "mkb")}
+            </Link>
+            {b?.branche && <span>{b.branche}</span>}
+            {b?.plaats && <span className="inline-flex items-center gap-1"><LuMapPin />{b.plaats}</span>}
+            {b?.website && site && <a href={b.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[#e75387] hover:underline"><LuGlobe />{site}</a>}
+          </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-black/55">
             <FasePil fase={lead.fase} />
             {c && !c.gewist_at && c.naam && <span>{c.naam}{c.functie ? `, ${c.functie}` : ""}</span>}

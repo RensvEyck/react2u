@@ -2,7 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Contact, Lead } from "./acquisitie";
 import type { BeschermdRij } from "./beschermd";
-import type { Repo } from "./sellbirdVerwerken";
+import type { BedrijfKort, Repo } from "./sellbirdVerwerken";
+
+const BEDRIJF_KORT = "id, website, plaats, branche, segment";
 
 /**
  * De Repo uit sellbirdVerwerken.ts op Supabase, voor de webhook. Krijgt de
@@ -41,14 +43,23 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       return (d2 as Contact | null) ?? null;
     },
     async zoekBedrijf(sleutel) {
-      const { data, error } = await sb.from("acquisitie_bedrijven").select("id").eq("sleutel", sleutel).order("created_at").limit(1).maybeSingle();
+      const { data, error } = await sb.from("acquisitie_bedrijven").select(BEDRIJF_KORT).eq("sleutel", sleutel).order("created_at").limit(1).maybeSingle();
       fout("bedrijf zoeken", error);
-      return (data as { id: string } | null) ?? null;
+      return (data as BedrijfKort | null) ?? null;
+    },
+    async haalBedrijf(id) {
+      const { data, error } = await sb.from("acquisitie_bedrijven").select(BEDRIJF_KORT).eq("id", id).maybeSingle();
+      fout("bedrijf lezen", error);
+      return (data as BedrijfKort | null) ?? null;
     },
     async maakBedrijf(b) {
       const { data, error } = await sb.from("acquisitie_bedrijven").insert(b).select("id").single();
       fout("bedrijf maken", error);
       return data as { id: string };
+    },
+    async werkBedrijfBij(id, patch) {
+      const { error } = await sb.from("acquisitie_bedrijven").update(patch).eq("id", id);
+      fout("bedrijf bijwerken", error);
     },
     async maakContact(c) {
       const { data, error } = await sb.from("acquisitie_contacten").insert(c).select("*").single();

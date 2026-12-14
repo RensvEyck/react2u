@@ -1,6 +1,43 @@
 import Link from "next/link";
-import { LuSend, LuActivity, LuChartColumn, LuList, LuDatabase } from "react-icons/lu";
-import { FASES, naamUitEmail } from "@/lib/acquisitie";
+import { LuSend, LuActivity, LuChartColumn, LuList, LuDatabase, LuBuilding2, LuUsers, LuHandshake } from "react-icons/lu";
+import { FASES, naamUitEmail, SEGMENTEN, type Segment } from "@/lib/acquisitie";
+
+const SEGMENT_ICONS = { mkb: LuBuilding2, flex: LuUsers, partner: LuHandshake } as const;
+
+/**
+ * De drie borden (0072) om tussen te schakelen: MKB Nederland, Flexbranche,
+ * Partnerprogramma. Elk met zijn omschrijving en het aantal leads, als tegels
+ * boven de pipeline; het gekozen bord staat in de url.
+ */
+export function BordKeuze({ actief, aantallen }: { actief: Segment; aantallen: Record<Segment, number> }) {
+  return (
+    <nav aria-label="Bord" className="mb-5 grid gap-2 sm:grid-cols-3">
+      {SEGMENTEN.map((s) => {
+        const Icon = SEGMENT_ICONS[s.key];
+        const aan = s.key === actief;
+        return (
+          <Link
+            key={s.key}
+            href={s.key === "mkb" ? "/admin/acquisitie" : `/admin/acquisitie?bord=${s.key}`}
+            aria-current={aan ? "page" : undefined}
+            className={`group flex items-start gap-3 rounded-[16px] border p-4 transition ${aan ? "border-[#312e82] bg-[#312e82] text-white shadow-[0_10px_24px_-14px_rgba(49,46,130,0.6)]" : "border-black/[0.07] bg-white text-[#1c1a4e] hover:-translate-y-px hover:border-[#312e82]/40"}`}
+          >
+            <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-[10px] ${aan ? "bg-white/15" : "bg-[#312e82]/8 text-[#312e82]"}`}>
+              <Icon className="text-[18px]" />
+            </span>
+            <span className="min-w-0">
+              <span className="flex items-baseline gap-2">
+                <span className="text-[15px] font-bold">{s.label}</span>
+                <span className={`rounded-full px-2 py-px text-[11.5px] font-bold tabular-nums ${aan ? "bg-white/20" : "bg-black/[0.05] text-black/55"}`}>{aantallen[s.key]}</span>
+              </span>
+              <span className={`mt-0.5 block text-[12.5px] leading-snug ${aan ? "text-white/75" : "text-black/50"}`}>{s.uitleg}</span>
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** De tabs bovenaan elk scherm van koude acquisitie. */
 export function AcquisitieKop({ actief, titel, uitleg, rechts }: { actief: "bord" | "activiteit" | "cijfers" | "lijsten"; titel: string; uitleg?: string; rechts?: React.ReactNode }) {
