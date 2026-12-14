@@ -59,3 +59,11 @@ describe("lijst voor Sellbird", () => {
     expect(nooitBenaderenLijst([])).toEqual([]);
   });
 });
+
+describe("een punt aan het eind van een adres of domein", () => {
+  it("valt weg, zodat de lijst alleen geldige regels bevat", () => {
+    expect(normaalAdres("Jan@Bakker.nl.")).toBe("jan@bakker.nl");
+    expect(hostVan("jan@bakker.nl.")).toBe("bakker.nl");
+    expect(nooitBenaderenLijst([{ bron: "klantenbord", sleutel: null, email: "jan@gmail.com.", domein: null }])).toEqual(["jan@gmail.com"]);
+  });
+});

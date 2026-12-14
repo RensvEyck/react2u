@@ -42,7 +42,8 @@ export const bronLabel = (b: string) => BRON_LABEL[b] ?? b;
 
 /** Een adres zonder plus-tag, in kleine letters; null als het geen adres is. */
 export function normaalAdres(email: string | null | undefined): string | null {
-  const a = (email || "").trim().toLowerCase().replace(/^.*</, "").replace(/>.*$/, "");
+  // Een punt aan het eind ("jan@bakker.nl.", overgetypt uit een zin) hoort niet bij het adres.
+  const a = (email || "").trim().toLowerCase().replace(/^.*</, "").replace(/>.*$/, "").replace(/\.+$/, "");
   const i = a.lastIndexOf("@");
   if (i < 1 || i === a.length - 1) return null;
   return `${a.slice(0, i).split("+")[0]}@${a.slice(i + 1)}`;
@@ -50,7 +51,7 @@ export function normaalAdres(email: string | null | undefined): string | null {
 
 /** De host van een e-mailadres of website: kleine letters, zonder www., poort of pad. */
 export function hostVan(s: string | null | undefined): string | null {
-  const h = (s || "").trim().toLowerCase().replace(/^.*@/, "").replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[/:?#\s>].*$/, "");
+  const h = (s || "").trim().toLowerCase().replace(/^.*@/, "").replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[/:?#\s>].*$/, "").replace(/\.+$/, "");
   return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(h) ? h : null;
 }
 

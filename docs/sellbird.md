@@ -60,7 +60,8 @@ set -eu
 SELLBIRD_MAP=/pad/naar/sellbird
 # Map waar `sellbird` staat (zie `command -v sellbird`), vooraan in PATH:
 PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
-URL=https://www.react2u.nl/api/sellbird/nooit-benaderen
+# Zonder www: www.react2u.nl stuurt door (308), en die doorverwijzing volgt curl hier niet.
+URL=https://react2u.nl/api/sellbird/nooit-benaderen
 # Eén regel "Authorization: Bearer <token>", chmod 600. Zo staat het token
 # niet in de crontab en niet in de lijst met processen.
 HEADER="$HOME/.sellbird-sync-header"
@@ -76,6 +77,11 @@ trap 's=$?; [ "$s" -eq 0 ] || echo "$(nu) FOUT (code $s): niets bijgewerkt"' EXI
 
 cd "$SELLBIRD_MAP"
 curl -fsS --max-time 60 -H @"$HEADER" "$URL" > nooit.nieuw
+# Alleen domeinen en adressen. Iets anders (een doorverwijzing, een foutpagina)
+# komt nooit op de blokkadelijst; dan stopt het script en blijft alles zoals het was.
+if grep -Evxq '[^[:space:]]+[.][A-Za-z0-9-]{2,}' nooit.nieuw; then
+  echo "$(nu) onverwacht antwoord van $URL"; exit 3
+fi
 touch nooit.gedaan
 sort -u nooit.nieuw | comm -13 nooit.gedaan - > nooit.toevoegen
 nieuw=0
@@ -158,7 +164,7 @@ Twee kanttekeningen:
 
    ```yaml
    webhooks:
-     - url: https://www.react2u.nl/api/sellbird/webhook
+     - url: https://react2u.nl/api/sellbird/webhook   # zonder www: www stuurt door (308)
        secret_env: SELLBIRD_WEBHOOK_SECRET
    ```
 

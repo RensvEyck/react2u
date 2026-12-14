@@ -21,6 +21,16 @@ import { faseLabel, FASE_UIT_SELLBIRD, INTENT_LABELS, POSITIEVE_INTENTS, type Fa
  */
 
 export const SIGNATURE_HEADER = "sellbird-signature";
+
+/**
+ * Een Sellbird-geheim uit de omgeving, zonder witruimte eromheen. Plak je een
+ * waarde in Vercel vanuit een bestand (`openssl rand -hex 32 > f`, `pbcopy < f`),
+ * dan komt het regeleinde mee; Sellbird en het script gebruiken het geheim
+ * zonder. Leeg of alleen witruimte telt als niet gezet.
+ */
+export function sellbirdGeheim(naam: "SELLBIRD_WEBHOOK_SECRET" | "SELLBIRD_SYNC_TOKEN"): string | undefined {
+  return process.env[naam]?.trim() || undefined;
+}
 export const TOLERANTIE_SECONDEN = 300;
 
 /** Is `header` een geldige handtekening van `body`, gemaakt met `geheim`, niet ouder dan vijf minuten? */

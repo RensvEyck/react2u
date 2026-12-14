@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
 import { nooitBenaderenLijst, type BeschermdRij } from "@/lib/beschermd";
+import { sellbirdGeheim } from "@/lib/sellbird";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ function tokenKlopt(header: string | null, geheim: string): boolean {
 }
 
 export async function GET(req: NextRequest) {
-  const geheim = process.env.SELLBIRD_SYNC_TOKEN;
+  const geheim = sellbirdGeheim("SELLBIRD_SYNC_TOKEN");
   const geen = { "Cache-Control": "no-store" };
   if (!geheim || geheim.length < 24) return NextResponse.json({ ok: false, reden: "SELLBIRD_SYNC_TOKEN ontbreekt of is te kort" }, { status: 503, headers: geen });
   if (!tokenKlopt(req.headers.get("authorization"), geheim)) return NextResponse.json({ ok: false, reden: "Geen toegang" }, { status: 401, headers: geen });

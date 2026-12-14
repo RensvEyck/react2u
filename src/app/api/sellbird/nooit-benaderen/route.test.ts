@@ -30,6 +30,13 @@ describe("GET /api/sellbird/nooit-benaderen", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("een regeleinde of spatie rond het token in Vercel telt niet mee", async () => {
+    vi.stubEnv("SELLBIRD_SYNC_TOKEN", `${TOKEN}\n`);
+    expect((await vraag(`Bearer ${TOKEN}`)).status).toBe(200);
+    vi.stubEnv("SELLBIRD_SYNC_TOKEN", `  ${TOKEN} `);
+    expect((await vraag(`Bearer ${TOKEN}`)).status).toBe(200);
+  });
+
   it("zonder of met een verkeerd token: 401 en geen lijst", async () => {
     expect((await vraag()).status).toBe(401);
     const r = await vraag("Bearer verkeerd-token-verkeerd-token-1234");
