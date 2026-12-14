@@ -87,7 +87,7 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
                           {ACTIVITEIT_SOORTEN[a.soort] ?? a.soort}
                         </span>
                         <span className="text-black/45">
-                          {a.bron === "sellbird" ? "Sellbird" : a.door ?? "Beheer"}
+                          {a.bron === "sellbird" ? "Acquisitieprogramma" : a.door ?? "Beheer"}
                           {a.contact_id && naamVan.has(a.contact_id) && <> · {naamVan.get(a.contact_id)}</>}
                         </span>
                       </span>
@@ -105,7 +105,7 @@ export default async function LeadPagina({ params }: { params: Promise<{ id: str
           <BedrijfForm lead={lead} />
           <ContactenBeheer lead={lead} wis={wis} />
           <section className="acard space-y-2 p-5 text-[13px] text-black/55">
-            <p>Bron in Sellbird: {lead.bron ?? "onbekend"}{lead.campagne ? ` · campagne ${lead.campagne}` : ""}</p>
+            <p>Herkomst in het acquisitieprogramma: {lead.bron ?? "onbekend"}{lead.campagne ? ` · campagne ${lead.campagne}` : ""}</p>
             <p>Aangemaakt {tijdstip(lead.created_at)} · laatst actief {tijdstip(lead.laatst_actief)}</p>
           </section>
           {magWissen && (

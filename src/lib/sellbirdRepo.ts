@@ -96,7 +96,7 @@ export function supabaseRepo(sb: SupabaseClient): Repo {
       fout("lead bijwerken", error);
     },
     async voegActiviteitToe(a) {
-      const { error } = await sb.from("acquisitie_activiteiten").insert({ ...a, bron: "sellbird", door: "Sellbird" });
+      const { error } = await sb.from("acquisitie_activiteiten").insert({ ...a, bron: "sellbird", door: "Acquisitieprogramma" });
       if (error && error.code !== "23505") fout("activiteit toevoegen", error);
     },
     async beschermdeLijst() {

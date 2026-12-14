@@ -210,7 +210,7 @@ export function planVoor(e: SellbirdEvent): Plan {
   switch (e.type) {
     case "lead.created": {
       const via = tekst(d.found_via, 120);
-      plan.activiteiten.push({ soort: "aangemaakt", inhoud: `Toegevoegd in Sellbird${via ? ` (gevonden via ${via})` : ""}.` });
+      plan.activiteiten.push({ soort: "aangemaakt", inhoud: `Automatisch toegevoegd${via ? ` (gevonden via ${via})` : ""}.` });
       plan.naarFase = "benaderd";
       break;
     }
@@ -218,7 +218,7 @@ export function planVoor(e: SellbirdEvent): Plan {
       const intent = tekst(d.intent, 40) || "";
       const label = INTENT_LABELS[intent] || intent || "onbekend";
       const antwoord = tekst(d.text, 4500);
-      const extra = d.needs_you === true ? " Sellbird vraagt om een mens." : "";
+      const extra = d.needs_you === true ? " Hier is een mens nodig." : "";
       plan.activiteiten.push({ soort: "antwoord", inhoud: `Antwoord (${label}).${extra}${antwoord ? `\n\n${antwoord}` : ""}` });
       plan.campagne = tekst(d.campaign_id, 200);
       if (POSITIEVE_INTENTS.has(intent)) {
@@ -228,7 +228,7 @@ export function planVoor(e: SellbirdEvent): Plan {
       if (intent === "unsubscribe") {
         plan.optOut = true;
         plan.naarFase = "afgewezen";
-        plan.activiteiten.push({ soort: "afmelding", inhoud: "Afgemeld via Sellbird. Deze persoon komt niet meer in een export." });
+        plan.activiteiten.push({ soort: "afmelding", inhoud: "Afgemeld. Deze persoon komt niet meer in een export." });
       }
       break;
     }
@@ -256,10 +256,10 @@ export function planVoor(e: SellbirdEvent): Plan {
 
 /** De toelichting bij een fasewijziging door Sellbird. */
 export function sellbirdToelichting(e: SellbirdEvent): string {
-  if (e.type !== "stage.changed") return "Sellbird";
+  if (e.type !== "stage.changed") return "automatisch";
   const door = tekst(e.data.by, 40);
   const reden = tekst(e.data.reason, 200);
-  return ["Sellbird", door && door !== "sellbird" ? `door ${door}` : null, reden].filter(Boolean).join(", ");
+  return ["acquisitieprogramma", door && door !== "sellbird" ? `door ${door}` : null, reden].filter(Boolean).join(", ");
 }
 
 export { faseLabel };

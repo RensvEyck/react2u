@@ -133,9 +133,9 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
 
   stap("Het bord");
   await page.goto(`${BASIS}/admin/acquisitie`);
-  // De kop van het bord heet Pipeline; "Koude acquisitie · Sellbird" staat erboven als kicker.
+  // De kop van het bord heet Pipeline; "Koude acquisitie · per e-mail" staat erboven als kicker.
   await page.waitForSelector("h1:has-text('Pipeline')");
-  check(await page.locator("text=Koude acquisitie · Sellbird").count(), "kicker Koude acquisitie");
+  check(await page.locator("text=Koude acquisitie · per e-mail").count(), "kicker Koude acquisitie");
   check(await page.locator('nav a[href="/admin/acquisitie"]').count(), "Koude acquisitie staat in het menu");
   check(await page.locator("text=Klaar om toe te wijzen").count(), "strook Klaar om toe te wijzen");
   for (const f of ["Benaderd", "Gereageerd", "Afspraak", "Offerte", "Klant", "Afgewezen"]) check(await page.locator(`text=${f}`).count(), `kolom ${f}`);
@@ -184,7 +184,7 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   }, naam);
   check((await keerBuitenTijdlijn("Fatima Smit")) === 1, `Fatima staat buiten de tijdlijn precies één keer op de pagina (${await keerBuitenTijdlijn("Fatima Smit")})`);
   check((await keerBuitenTijdlijn("Ruben Smit")) === 1, `Ruben staat buiten de tijdlijn precies één keer op de pagina (${await keerBuitenTijdlijn("Ruben Smit")})`);
-  check(await page.locator("li:has-text('Sellbird · Ruben Smit'):has-text('Klinkt goed')").count(), "tijdlijnregel zegt dat het antwoord van Ruben kwam");
+  check(await page.locator("li:has-text('Acquisitieprogramma · Ruben Smit'):has-text('Klinkt goed')").count(), "tijdlijnregel zegt dat het antwoord van Ruben kwam");
   await page.click("summary:has-text('Contactpersoon toevoegen')");
   await page.fill('form[aria-label="Nieuwe contactpersoon"] input[name="naam"]', "Joris Smit");
   await page.fill('form[aria-label="Nieuwe contactpersoon"] input[name="functie"]', "Planner");
@@ -234,7 +234,7 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   check(await page.locator("text=al bij React2u staan").count(), "import meldt de overgeslagen klant");
   await page.selectOption('select[aria-label="Plaats"]', "Venlo");
   await page.click('input[aria-label="Alles kiezen"]');
-  const [download] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('voor Sellbird')")]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('voor het acquisitieprogramma')")]);
   const uit = fs.readFileSync(await download.path(), "utf8").replace(/^﻿/, "");
   check(uit.split(/\r?\n/)[0].startsWith("email,first_name,last_name"), `export heeft de kolommen van sellbird import (${uit.split(/\r?\n/)[0]})`);
   check(uit.includes("kees@hendriks-e2e.test"), "export bevat het contact");
@@ -245,7 +245,7 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   await page.click("button:has-text('Selectie wissen')").catch(() => {});
   await page.fill('input[aria-label="Zoek op naam"]', "Zonnetje");
   await page.click('input[aria-label="Alles kiezen"]');
-  await page.click("button:has-text('voor Sellbird')");
+  await page.click("button:has-text('voor het acquisitieprogramma')");
   await page.waitForSelector("text=Geen bruikbare contacten", { timeout: 10000 });
   check(true, "afgemeld contact gaat niet mee in de export");
   await shot(page, "06-lijsten");

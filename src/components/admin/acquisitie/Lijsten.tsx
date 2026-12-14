@@ -12,7 +12,7 @@ export type LijstBedrijf = {
   beschermd: string | null;
 };
 
-const BRON_LABEL: Record<string, string> = { sellbird: "Sellbird", import: "Import", handmatig: "Handmatig" };
+const BRON_LABEL: Record<string, string> = { sellbird: "Acquisitieprogramma", import: "Import", handmatig: "Handmatig" };
 
 type Melding = { ok: boolean; tekst: string } | null;
 
@@ -113,7 +113,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
       a.download = "sellbird-nooit-benaderen.txt";
       a.click();
       URL.revokeObjectURL(url);
-      setMelding({ ok: true, tekst: `${r.aantal} domeinen en adressen. Zet ze in Sellbird op de blokkadelijst:\nxargs -n1 sellbird suppressions add < sellbird-nooit-benaderen.txt` });
+      setMelding({ ok: true, tekst: `${r.aantal} domeinen en adressen. Zet ze in het acquisitieprogramma op de blokkadelijst:\nxargs -n1 sellbird suppressions add < sellbird-nooit-benaderen.txt` });
     });
 
   return (
@@ -122,7 +122,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
         <div className="mr-auto max-w-[640px]">
           <h2 id="kop-nooit" className="text-[15px] font-bold text-[#1c1a4e]">Nooit benaderen</h2>
           <p className="text-[13px] text-black/55">
-            Alles van het klantenbord, offertes, brochures, contracten, onboardings en partners. Niet de bellijst: die mag Sellbird wel mailen. De admin exporteert ze nooit; Sellbird moet ze ook op de blokkadelijst hebben. Dat gaat automatisch als het script uit docs/sellbird.md draait, of met dit bestand.
+            Alles van het klantenbord, offertes, brochures, contracten, onboardings en partners. Niet de bellijst: die mag het acquisitieprogramma wel mailen. Het beheer exporteert ze nooit; het programma moet ze ook op de blokkadelijst hebben. Dat gaat automatisch als het script uit docs/sellbird.md draait, of met dit bestand.
           </p>
         </div>
         <button type="button" className="abtn-ghost" onClick={downloadNooit} disabled={bezig}>Lijst downloaden</button>
@@ -176,13 +176,13 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
             {Object.entries(BRON_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           <label className="flex items-center gap-1.5 text-[13px] text-black/60">
-            <input type="checkbox" checked={alleenNieuw} onChange={(e) => setAlleenNieuw(e.target.checked)} /> Nog niet in Sellbird
+            <input type="checkbox" checked={alleenNieuw} onChange={(e) => setAlleenNieuw(e.target.checked)} /> Nog niet op het bord
           </label>
         </div>
 
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <button type="button" className="abtn" onClick={exporteer} disabled={bezig || gekozen.size === 0}>
-            Exporteer {gekozen.size || ""} voor Sellbird
+            Exporteer {gekozen.size || ""} voor het acquisitieprogramma
           </button>
           {gekozen.size > 0 && <button type="button" className="text-[13px] font-semibold text-black/50 hover:underline" onClick={() => setGekozen(new Set())}>Selectie wissen</button>}
         </div>
@@ -227,7 +227,7 @@ export default function Lijsten({ bedrijven }: { bedrijven: LijstBedrijf[] }) {
           </div>
         )}
         <p className="mt-4 text-[12.5px] text-black/45">
-          Contacten: bruikbaar voor export / totaal. Een lead ontstaat zodra Sellbird het contact heeft (lead.created) en staat dan op het <Link href="/admin/acquisitie" className="underline">bord</Link>.
+          Contacten: bruikbaar voor export / totaal. Een lead ontstaat zodra het acquisitieprogramma het contact heeft (lead.created) en staat dan op het <Link href="/admin/acquisitie" className="underline">bord</Link>.
         </p>
       </section>
     </div>

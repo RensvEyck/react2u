@@ -46,7 +46,7 @@ export default async function LijstenPagina() {
 
   return (
     <>
-      <AcquisitieKop actief="lijsten" titel="Lijsten" uitleg="Zet bedrijven klaar, kies een selectie en exporteer die voor sellbird import. Bestaande relaties (klantenbord, offertes, contracten en meer; de bellijst mag wel) en afgemelde of gewiste contacten gaan nooit mee." />
+      <AcquisitieKop actief="lijsten" titel="Lijsten" uitleg="Zet bedrijven klaar, kies een selectie en exporteer die voor het acquisitieprogramma. Bestaande relaties (klantenbord, offertes, contracten en meer; de bellijst mag wel) en afgemelde of gewiste contacten gaan nooit mee." />
       {!bescherming && (
         <p role="alert" className="acard mb-4 border-l-4 border-[#b0204f] p-4 text-[13.5px] text-[#b0204f]">
           De lijst met bestaande relaties kon niet worden geladen. Exporteren en importeren zijn uit voorzorg geblokkeerd tot dat weer lukt.
@@ -54,9 +54,9 @@ export default async function LijstenPagina() {
       )}
       {gezien.length > 0 && (
         <section className="acard mb-6 border-l-4 border-[#eda100] p-5" aria-labelledby="kop-gezien">
-          <h2 id="kop-gezien" className="text-[15px] font-bold text-[#1c1a4e]">Sellbird noemde bestaande relaties ({gezien.length})</h2>
+          <h2 id="kop-gezien" className="text-[15px] font-bold text-[#1c1a4e]">Het acquisitieprogramma noemde bestaande relaties ({gezien.length})</h2>
           <p className="mt-1 text-[13px] text-black/60">
-            Deze mensen staan al bij React2u. De admin heeft er niets van aangemaakt, maar Sellbird kan ze gemaild hebben. Zet ze in Sellbird op de blokkadelijst en controleer of de automatische nooit-benaderen-lijst draait.
+            Deze mensen staan al bij React2u. Het beheer heeft er niets van aangemaakt, maar het acquisitieprogramma kan ze gemaild hebben. Zet ze daar op de blokkadelijst en controleer of de automatische nooit-benaderen-lijst draait.
           </p>
           <ul className="mt-3 divide-y divide-black/[0.06] text-[13.5px]">
             {gezien.map((g) => (

@@ -654,11 +654,11 @@ export async function notifyAcquisitieReactie(r: { leadId: string; bedrijf: stri
   const fragment = r.antwoord ? r.antwoord.trim().slice(0, 600) : null;
   return verstuur(
     aan.length ? aan : salesAdressen(),
-    `Positieve reactie via Sellbird: ${r.bedrijf}`,
+    `Positieve reactie op koude acquisitie: ${r.bedrijf}`,
     persoonlijk(
       "Positieve reactie op koude acquisitie",
       [
-        `${esc(r.contact || "Iemand")} van <strong>${esc(r.bedrijf)}</strong> reageerde positief op een mail uit Sellbird. De lead staat op Gereageerd en heeft nog geen eigenaar.`,
+        `${esc(r.contact || "Iemand")} van <strong>${esc(r.bedrijf)}</strong> reageerde positief op onze koude mail. De lead staat op Gereageerd en heeft nog geen eigenaar.`,
         ...(fragment ? [`<em>"${esc(fragment)}${r.antwoord && r.antwoord.length > 600 ? "…" : ""}"</em>`] : []),
         "Pak hem op door jezelf als eigenaar te zetten.",
       ],
@@ -679,13 +679,13 @@ export async function notifyAcquisitieBeschermd(r: { email: string; naam: string
   const domein = r.waarop === "domein" ? r.waarde : r.email.includes("@") ? r.email : r.waarde;
   return verstuur(
     aan.length ? aan : salesAdressen(),
-    `Let op: Sellbird benadert een bestaande relatie (${wie})`,
+    `Let op: koude acquisitie bij een bestaande relatie (${wie})`,
     persoonlijk(
-      "Sellbird noemde een bestaande relatie",
+      "Het acquisitieprogramma noemde een bestaande relatie",
       [
-        `Sellbird stuurde een melding (${esc(r.eventType)}) over <strong>${esc(wie)}</strong> (${esc(r.email)}). Die staat al bij React2u: ${esc(r.bron)}, herkend op ${esc(r.waarop)} <strong>${esc(r.waarde)}</strong>.`,
-        "Koude acquisitie heeft er niets van aangemaakt. Maar Sellbird kan deze persoon al gemaild hebben, of het nog doen.",
-        `Zet het meteen in Sellbird op de blokkadelijst: <code>sellbird suppressions add ${esc(domein)}</code>, en kijk in Sellbird of er een mail is uitgegaan. Draait de automatische lijst (zie docs/sellbird.md)? Controleer dan of die nog werkt.`,
+        `Het acquisitieprogramma stuurde een melding (${esc(r.eventType)}) over <strong>${esc(wie)}</strong> (${esc(r.email)}). Die staat al bij React2u: ${esc(r.bron)}, herkend op ${esc(r.waarop)} <strong>${esc(r.waarde)}</strong>.`,
+        "Het beheer heeft er niets van aangemaakt. Maar het programma kan deze persoon al gemaild hebben, of het nog doen.",
+        `Zet het meteen in het acquisitieprogramma op de blokkadelijst: <code>sellbird suppressions add ${esc(domein)}</code>, en kijk daar of er een mail is uitgegaan. Draait de automatische lijst (zie docs/sellbird.md)? Controleer dan of die nog werkt.`,
       ],
       { tekst: "Naar Lijsten", link: `${siteBasis()}/admin/acquisitie/lijsten` }
     )

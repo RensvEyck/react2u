@@ -98,7 +98,7 @@ export default async function CijfersPagina({ searchParams }: { searchParams: Pr
       <AcquisitieKop
         actief="cijfers"
         titel="Cijfers"
-        uitleg="Benaderd telt bedrijven die erbij kwamen (Sellbird meldt niet wanneer een mail echt verstuurd is). Reacties zonder afmeldingen."
+        uitleg="Benaderd telt bedrijven die erbij kwamen (het acquisitieprogramma meldt niet wanneer een mail echt verstuurd is). Reacties zonder afmeldingen."
         rechts={
           <div className="flex gap-1.5">
             {PERIODES.map((x) => (
