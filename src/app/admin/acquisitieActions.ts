@@ -6,6 +6,7 @@ import {
   bedrijfSleutel, faseRegel, isFase, isSegment, leesLijst, segmentVoor, sellbirdCsv, type ExportRij, type Fase,
 } from "@/lib/acquisitie";
 import { haalBeschermdeRijen, haalTeam } from "@/lib/acquisitieDb";
+import { alleRijen } from "@/lib/alleRijen";
 import { beschermdDoor, maakBescherming, nooitBenaderenLijst, trefferTekst } from "@/lib/beschermd";
 
 const GEEN_LIJST = "De lijst met bestaande relaties (klantenbord, offertes, contracten) kon niet worden geladen. Uit voorzorg is er niets gedaan; probeer het opnieuw.";
@@ -213,10 +214,15 @@ export async function importeerLijst(tekstInvoer: string, brancheStandaard: stri
   if (!rijenBeschermd) return { ok: false, fout: GEEN_LIJST };
   const bescherming = maakBescherming(rijenBeschermd);
 
-  const { data: bestaandeBedrijven } = await sb.from("acquisitie_bedrijven").select("id, sleutel").limit(20000);
-  const perSleutel = new Map(((bestaandeBedrijven as { id: string; sleutel: string }[] | null) || []).map((b) => [b.sleutel, b.id]));
-  const { data: bestaandeContacten } = await sb.from("acquisitie_contacten").select("email").not("email", "is", null).limit(50000);
-  const bekend = new Set(((bestaandeContacten as { email: string }[] | null) || []).map((c) => c.email.toLowerCase()));
+  // Alles wat er al staat, in blokken (lib/alleRijen.ts): met één verzoek kwamen er maar 1000 terug,
+  // en werd elk bedrijf daarboven als nieuw gezien.
+  const [bedrijvenRes, contactenRes] = await Promise.all([
+    alleRijen<{ id: string; sleutel: string }>((van, tot) => sb.from("acquisitie_bedrijven").select("id, sleutel").order("id").range(van, tot), { max: 200_000 }),
+    alleRijen<{ email: string }>((van, tot) => sb.from("acquisitie_contacten").select("email").not("email", "is", null).order("id").range(van, tot), { max: 200_000 }),
+  ]);
+  if (bedrijvenRes.fout || contactenRes.fout) return { ok: false, fout: "De bestaande bedrijven konden niet worden geladen. Er is niets geïmporteerd; probeer het opnieuw." };
+  const perSleutel = new Map(bedrijvenRes.rijen.map((b) => [b.sleutel, b.id]));
+  const bekend = new Set(contactenRes.rijen.map((c) => c.email.toLowerCase()));
 
   let bedrijven = 0, contacten = 0, bestaand = 0, beschermd = 0;
   const beschermdeNamen: string[] = [];

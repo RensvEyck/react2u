@@ -272,6 +272,28 @@ const event = (id, type, data) => ({ id, type, created_at: nu(), api_version: "2
   await page.waitForURL(/opgeslagen=acquisitie-verwijderd/, { timeout: 15000 });
   check(sql(`select count(*) from public.acquisitie_leads where id = '${leadId}'`) === "0", "lead weg");
 
+  stap("Meer dan 1000 leads: het bord toont ze allemaal (max_rows)");
+  // Supabase geeft per verzoek hooguit 1000 rijen (e2e/supabase/config.toml, net als productie).
+  // Op 15 december 2026 toonde het bord daardoor 1000 van de 2137 leads (lib/alleRijen.ts).
+  sql(`with b as (
+         insert into public.acquisitie_bedrijven (naam, sleutel, plaats, bron, segment)
+         select 'Massabedrijf ' || g || ' (e2e)', 'massabedrijf ' || g || ' e2e', 'Zwolle', 'import', 'mkb' from generate_series(1, 1100) g
+         returning id)
+       insert into public.acquisitie_leads (bedrijf_id, bron) select id, 'e2e-massa' from b`);
+  const totaalMkb = Number(sql("select count(*) from public.acquisitie_leads l join public.acquisitie_bedrijven b on b.id = l.bedrijf_id where b.segment = 'mkb'"));
+  check(totaalMkb > 1100, `meer dan 1100 MKB-leads in de database (${totaalMkb})`);
+  await page.goto(`${BASIS}/admin/acquisitie`);
+  await page.waitForSelector("h1:has-text('Pipeline')");
+  const getoond = await page.locator('nav[aria-label="Bord"] a[aria-current="page"]').innerText();
+  check(getoond.includes(String(totaalMkb)), `bord MKB telt alle ${totaalMkb} leads (toont: ${getoond.replace(/\s+/g, " ")})`);
+  await page.goto(`${BASIS}/admin/acquisitie/lijsten`);
+  await page.waitForSelector("h2:has-text('Lijst importeren')");
+  const totaalBedrijven = sql("select count(*) from public.acquisitie_bedrijven");
+  const kop = await page.locator("#kop-bedrijven").innerText();
+  check(kop.includes(`(${totaalBedrijven})`), `lijsten tellen alle ${totaalBedrijven} bedrijven (kop: ${kop})`);
+  check(await page.locator("text=De eerste 1000 van").count(), "lijsten melden dat ze de eerste 1000 tonen");
+  sql("delete from public.acquisitie_bedrijven where naam like 'Massabedrijf % (e2e)'");
+
   check(paginafouten.length === 0, `geen fouten in de browser${paginafouten.length ? `: ${paginafouten.join(" | ")}` : ""}`);
   await browser.close();
   console.log(fout.length ? `\n${fout.length} controle(s) mislukt:\n- ${fout.join("\n- ")}` : "\nKoude acquisitie: alles in orde.");

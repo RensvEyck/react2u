@@ -2,6 +2,7 @@ import "server-only";
 import type { supabaseServer } from "./supabase/server";
 import { faseRegel, sorteerContacten, type Activiteit, type Bedrijf, type Contact, type Fase, type Lead, type LeadVolledig } from "./acquisitie";
 import type { BeschermdRij } from "./beschermd";
+import { alleRijen } from "./alleRijen";
 
 /*
  * Wat de schermen van koude acquisitie (0068) uit de database halen. Altijd
@@ -26,10 +27,16 @@ function alsVolledig(r: unknown): LeadVolledig {
   return { ...x, bedrijf, contacten: sorteerContacten(contacten || []) };
 }
 
-/** Alle leads met bedrijf en contact, nieuwste activiteit eerst. `fout` als de tabel er nog niet is. */
+/**
+ * Alle leads met bedrijf en contact, nieuwste activiteit eerst. `fout` als de tabel er nog niet is.
+ * In blokken op id (alleRijen): een lead die tijdens het laden actief wordt, verschuift dan niet
+ * tussen twee blokken. De volgorde op activiteit komt daarna.
+ */
 export async function haalLeads(sb: Sb): Promise<{ leads: LeadVolledig[]; fout: { code?: string; message: string } | null }> {
-  const { data, error } = await sb.from("acquisitie_leads").select(LEAD_SELECT).order("laatst_actief", { ascending: false }).limit(3000);
-  return { leads: ((data as unknown[] | null) || []).map(alsVolledig), fout: error };
+  const { rijen, fout } = await alleRijen<unknown>((van, tot) => sb.from("acquisitie_leads").select(LEAD_SELECT).order("id").range(van, tot));
+  const perId = new Map(rijen.map((r) => [(r as { id: string }).id, alsVolledig(r)]));
+  const leads = [...perId.values()].sort((a, b) => (b.laatst_actief || "").localeCompare(a.laatst_actief || ""));
+  return { leads, fout };
 }
 
 export type OfferteKort = { id: string; nummer: string | null; status: string };
@@ -64,8 +71,10 @@ export async function haalFeed(sb: Sb, sinds: string): Promise<FeedRegel[]> {
 
 /** Alle tijdlijnregels die de cijfers nodig hebben (vanaf een datum). */
 export async function haalActiviteitenVoorCijfers(sb: Sb, sinds: string) {
-  const { data } = await sb.from("acquisitie_activiteiten").select("lead_id, soort, inhoud, op").gte("op", sinds).in("soort", ["antwoord", "afspraak", "offerte", "fasewijziging"]).limit(20000);
-  return (data as Pick<Activiteit, "lead_id" | "soort" | "inhoud" | "op">[] | null) || [];
+  const { rijen } = await alleRijen<Pick<Activiteit, "lead_id" | "soort" | "inhoud" | "op">>((van, tot) =>
+    sb.from("acquisitie_activiteiten").select("lead_id, soort, inhoud, op").gte("op", sinds).in("soort", ["antwoord", "afspraak", "offerte", "fasewijziging"]).order("id").range(van, tot)
+  );
+  return rijen;
 }
 
 export type Teamlid = { user_id: string; email: string };
@@ -102,10 +111,13 @@ export async function koppelAanAcquisitie(sb: Sb, leadId: string, offerteId: str
  * doorgaan met een lege lijst.
  */
 export async function haalBeschermdeRijen(sb: Sb): Promise<BeschermdRij[] | null> {
-  const { data, error } = await sb.rpc("acquisitie_beschermd");
-  if (error) {
-    console.error("[acquisitie] beschermde lijst laden mislukt:", error.message);
+  // Alle kolommen in de volgorde: dan valt geen rij tussen twee blokken (alleRijen).
+  const { rijen, fout } = await alleRijen<BeschermdRij>((van, tot) =>
+    sb.rpc("acquisitie_beschermd").order("bron").order("sleutel").order("email").order("domein").range(van, tot)
+  );
+  if (fout) {
+    console.error("[acquisitie] beschermde lijst laden mislukt:", fout.message);
     return null;
   }
-  return (data as BeschermdRij[] | null) || [];
+  return rijen;
 }
