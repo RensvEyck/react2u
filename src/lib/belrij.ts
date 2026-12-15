@@ -17,6 +17,7 @@ import { isHerkomst, type Herkomst } from "./herkomst";
 import { bedrijfSleutel, dagenTussen, relatief, vandaagNL, type Klant } from "./klanten";
 import { datumLang } from "./offertes";
 import type { Lead } from "./types";
+import type { InteresseSignaal } from "./interesse";
 import { morgen, type WerkToon } from "./werkrij";
 
 /** Wat de keuze en de volgorde nodig hebben; de teller op het bord haalt niet meer op. */
@@ -34,6 +35,8 @@ export type BelRij<T extends LeadKern = LeadKern> = {
   tekst: string;
   details: string | null;
   toon: WerkToon;
+  /** Interesse (lib/interesse.ts): welke sleutelpagina's deze lead bekeek; de pagina vult het voor de rijen die ze toont. */
+  interesse?: InteresseSignaal[];
 };
 
 /** Zoveel dagen na de afgesproken datum telt een terugbelafspraak nog als belofte; daarna is het voorraad. */

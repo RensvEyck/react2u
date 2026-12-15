@@ -9,6 +9,7 @@ import { salesAdressen, sendOchtendmail, sendSalesmail, siteBasis } from "@/lib/
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import { salesmail, salesVenster, type BerichtKern, type NieuweLead, type SiteBedrijf } from "@/lib/salesmail";
 import { fetchPageViews } from "@/lib/analyticsDb";
+import { interessePerBericht } from "@/lib/interesseDb";
 import { summarize, type CompanyProfile } from "@/lib/companies";
 import type { PageView } from "@/lib/types";
 
@@ -121,13 +122,17 @@ export async function GET(req: NextRequest) {
     key: c.key, name: c.name, lastSeen: c.lastSeen, views: c.views, level: c.score.level, value: c.score.value,
     signals: c.score.signals, hint: c.score.hint, ignored: c.ignored, sleutel: bedrijfSleutel(c.name),
   }));
+  // Interesse (lib/interesse.ts): wat een aanvrager die dag nog meer bekeek, via de hash op het bericht (0071).
+  const berichten = (mRes.data as (BerichtKern & { visitor_hash?: string | null })[] | null) || [];
+  const interesse = await interessePerBericht(sb as unknown as Parameters<typeof interessePerBericht>[0], berichten).catch(() => ({}));
   const sm = salesmail({
     klanten,
     verschoven: (sRes.data as Gesprek[] | null) || [],
     klantdeed: klantDeed,
     signalen,
     cijfers: overzicht?.cijfers || null,
-    berichten: (mRes.data as BerichtKern[] | null) || [],
+    berichten,
+    interesse,
     nieuweLeads: leadsRijen.map((l) => ({ id: l.id, source: l.source ?? null, created_at: l.created_at })),
     bellijst,
     opSite,

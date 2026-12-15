@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { interesse } from "./interesse";
 import { bedrijfSleutel, type Gesprek, type Klant } from "./klanten";
 import type { Signaal, Verkoopcijfers } from "./opvolgen";
 import { leesAanvraag, leesVerschuiving, momentTekst, salesmail, salesVenster, voornaamUit, type BerichtKern, type SalesInvoer, type SiteBedrijf } from "./salesmail";
@@ -152,6 +153,16 @@ describe("salesmail", () => {
     ]);
     // Oost schoof van lead naar gesprek (-1) en Groen kwam erbij (+1): per saldo nul in lead.
     expect(m.bordTekst).toBe("6 werkgevers op het bord, 1 inactief");
+  });
+
+  it("zet bij een aanvraag wat de afzender die dag nog meer bekeek", () => {
+    const dag = (path: string, created_at: string) => ({ path, created_at });
+    const m = salesmail({ ...invoer, interesse: { m2: interesse([dag("/verzuimabonnementen", "2026-12-10T11:50:00Z"), dag("/werkgevers#starten", "2026-12-10T11:40:00Z"), dag("/contact", "2026-12-10T12:00:00Z")]), m1: interesse([dag("/contact", "2026-12-10T12:00:00Z")]) } });
+    const stevig = m.delen[0].regels.find((r) => r.bedrijf === "Bouwbedrijf Stevig")!;
+    expect(stevig.sub).toContain("bekeek ook de prijzen en overstappen · via Google");
+    // Alleen het formulier zelf bekeken: dat is geen nieuws bij een verstuurd formulier.
+    const knip = m.delen[0].regels.find((r) => r.bedrijf === "Kapsalon Knip")!;
+    expect(knip.sub).not.toContain("bekeek");
   });
 
   it("zet de delen in een vaste volgorde, met de leads bovenaan", () => {

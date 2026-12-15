@@ -9,6 +9,7 @@
  * was gaat omhoog. Inactieve kaarten doen niet mee.
  */
 
+import type { InteresseSignaal } from "./interesse";
 import { actieStand, bedrijfSleutel, dagenTussen, relatiefMoment, type Bezoek, type Klant } from "./klanten";
 import type { Signaal } from "./opvolgen";
 
@@ -27,6 +28,8 @@ export type WerkRij = {
   gewicht: number;
   /** Het belangrijkste signaal uit de modules, voor de link naar het stuk. */
   signaal: Signaal | null;
+  /** Interesse (lib/interesse.ts): welke sleutelpagina's deze klant bekeek; de pagina vult het in. */
+  interesse?: InteresseSignaal[];
 };
 
 const UUR = 3_600_000;

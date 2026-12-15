@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { LuCalendarClock, LuIdCard, LuMail, LuMessageSquare, LuPhone, LuUserRound } from "react-icons/lu";
+import { LuCalendarClock, LuIdCard, LuMail, LuMessageSquare, LuPhone, LuSparkles, LuUserRound } from "react-icons/lu";
+import InteresseChips from "@/components/admin/InteresseChips";
+import type { InteresseSignaal } from "@/lib/interesse";
 import { actieStand, KLANT_STATUS, relatief, relatiefMoment, type Bezoek, type Klant, type KlantStatus, type Koppeling } from "@/lib/klanten";
 import { noteerBel } from "@/lib/belAfloop";
 import { Checklist, ConcernChip, Eigenaar, KoppelChip, PartnerChip, SiteIcoon, type PartnerKort } from "./bits";
@@ -16,11 +18,13 @@ import WaarnemingPil from "@/components/admin/waarneming/WaarnemingPil";
  * database zelf (0041).
  */
 export default function KlantKaart({
-  k, koppelingen, bezoek, partner, concern, waarneming, vandaag, open, onOpen, onStatus, sleept, onSleep,
+  k, koppelingen, bezoek, interesse, partner, concern, waarneming, vandaag, open, onOpen, onStatus, sleept, onSleep,
 }: {
   k: Klant;
   koppelingen: Koppeling[];
   bezoek: Bezoek | null;
+  /** Interesse (lib/interesse.ts): welke sleutelpagina's deze lead bekeek (contactformulier, prijzen, overstappen); leeg als geen. */
+  interesse: InteresseSignaal[];
   /** De reseller of partner die deze klant aanbracht (0052). */
   partner: PartnerKort | null;
   /** Het concern van deze kaart (0066): de naam van het hoofdbedrijf, hoeveel bv's eronder hangen, en wat een klik doet. */
@@ -129,6 +133,12 @@ export default function KlantKaart({
             <SiteIcoon className="shrink-0 text-[12px]" />
             <span className="truncate"><span className="font-semibold">Op de site</span> {relatiefMoment(bezoek.laatst)}{bezoek.sessies[0]?.paginas.length ? ` · ${bezoek.sessies[0].paginas.length} ${bezoek.sessies[0].paginas.length === 1 ? "pagina" : "pagina's"}` : ""}</span>
           </p>
+        )}
+        {interesse.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <LuSparkles className="shrink-0 text-[12px] text-[#b86e00]" />
+            <InteresseChips signalen={interesse} maat="s" />
+          </div>
         )}
         {(k.volgende_actie || k.volgende_actie_op) && (
           <p className="flex items-start gap-1.5">

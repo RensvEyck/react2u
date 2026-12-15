@@ -10,6 +10,7 @@ import { morgen, type WerkRij } from "@/lib/werkrij";
 import { leadNaam, plusDagen, PORTIE, type BelOverzicht, type BelRij, type LeadRij } from "@/lib/belrij";
 import { LEAD_STATUS } from "@/lib/leads";
 import { datumLang } from "@/lib/offertes";
+import InteresseChips from "@/components/admin/InteresseChips";
 import { noteerBel } from "@/lib/belAfloop";
 import { voegGesprekToe, wijzigKlant } from "@/app/admin/klantenActions";
 import { belUitkomst, leadNaarBord } from "@/app/admin/belrijActions";
@@ -262,6 +263,7 @@ export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel
                       {r.redenen.map((x, n) => (
                         <span key={n} className={`apill !py-0.5 text-[11.5px] ${TOON[x.toon]}`} title={x.details || undefined}>{x.tekst}</span>
                       ))}
+                      {r.interesse?.length ? <InteresseChips signalen={r.interesse} maat="s" /> : null}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-black/60">
                       {k.contactpersoon && <span className="inline-flex items-center gap-1"><LuUserRound className="text-[12px] text-black/35" />{k.contactpersoon}</span>}
@@ -370,6 +372,7 @@ export default function Werkrij({ rijen: begin, bellijst, portie, vandaag, tabel
                           <Link href={`/admin/bellijst?filter=alles&q=${encodeURIComponent(leadNaam(l))}#lead-${l.id}`} className="text-[16px] font-bold text-[#1c1a4e] hover:text-[#312e82]">{leadNaam(l)}</Link>
                           <span className={`apill !px-2 !py-0.5 !text-[11.5px] ${st.cls}`}>{st.label}</span>
                           <span className={`apill !py-0.5 text-[11.5px] ${TOON[r.toon]}`} title={r.details || undefined}>{r.tekst}</span>
+                          {r.interesse?.length ? <InteresseChips signalen={r.interesse} maat="s" /> : null}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-black/60">
                           {l.company && l.name && <span className="inline-flex items-center gap-1"><LuUserRound className="text-[12px] text-black/35" />{l.name}</span>}

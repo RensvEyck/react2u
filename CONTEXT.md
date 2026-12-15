@@ -32,6 +32,8 @@ Gebruik deze termen; de code doet dat ook.
 | **Bezoek** (`page_views`) | Eén paginaweergave. Bevat géén IP-adres: alleen de afgeleide organisatie en een bezoekershash die dagelijks roteert. Zie `/admin/bezoek`. |
 | **Bedrijfsbezoek** | Een bezoek waarvan het IP naar een organisatie herleidt (`is_company`), via de netwerkeigenaar of reverse DNS. Providers en datacenters vallen af — zie [`src/lib/companies.ts`](src/lib/companies.ts). Zie *Bedrijfsbezoek*. |
 | **Bezoek per klant** (`klant_bezoekers`, migratie 0071) | Het sitebezoek dat bij één klant van het klantenbord hoort: de dagen waarop iemand van dat bedrijf zich kenbaar maakte door een formulier te versturen (`contact_messages.visitor_hash`) of een persoonlijke link te openen (offerte, brochure, contract, onboarding, machtiging, evaluatie). Gekoppeld op de bezoekershash van die dag, zonder IP-adres. Tabblad *Bezoek* op de stamkaart en *Bezoek → Klanten*. Zie *Klantenlijst en stamkaart*, "Bezoek en route naar de offerte". |
+| **Sectieweergave** (`lib/secties.ts`, `sectie_weergaven`, 0075) | Een gemeten blok van een pagina dat echt in beeld was: twee seconden lang voor de helft zichtbaar, of de helft van het scherm vullend (`SectieTracker`). Nu alleen `#starten`, het blok "Zo start je" op `/werkgevers` en `/diensten`. Telt mee als weergave met pad plus anker (`/werkgevers#starten`), alleen in de interesse; de paginacijfers blijven zonder. |
+| **Interesse** (`lib/interesse.ts`) | Welke sleutelpagina's een lead bekeek: het contactformulier (`/contact`, `/kennismaken`), de prijzen (`/verzuimabonnementen`) en overstappen (het blok "Zo start je" op `/werkgevers#starten`, als **sectieweergave** gemeten). Als chips op de kaart, in het zijpaneel, in de werkrij en de bellijst, in het Postvak IN en in de salesmail; als tegels op het tabblad *Bezoek*; als trechter op *Bezoek → Klanten*. Zie *Klantenlijst en stamkaart*, "Interesse: contactformulier, prijzen, overstappen". |
 | **Warm / lauw / koud** | Interesse-score van een herkend bedrijf, uit bezoeken, terugkomen en welke pagina's (contact en diensten zwaar, vacatures niet). Zie `score()` in `companies.ts`. |
 | **Niet volgen** | Een bedrijf dat verborgen is en waarvan nieuwe bezoeken zonder bedrijfsnaam worden opgeslagen (`company_profiles.ignored`). *Vergeten* haalt daarnaast de naam uit eerdere bezoeken. |
 | **Beheerder** (`admins`) | Rij die een Supabase-auth-gebruiker toegang tot `/admin` geeft. Een auth-account zonder rij hier heeft géén toegang. Elke rij heeft precies één rol. |
@@ -3429,6 +3431,58 @@ bord heeft naast *Stamkaart* een knop *Bezoek*. Besluit: ADR
   `contact_messages.visitor_hash` gaat met het bericht mee (12 maanden). De
   privacyverklaring moet noemen dat een formulier en een persoonlijke link het
   sitebezoek van die dag aan het bedrijf koppelen.
+
+#### Interesse: contactformulier, prijzen, overstappen
+
+Rens, 14 december 2026, over het bezoek per klant: niet verder terugkijken, maar
+"of leads die het contactformulier hebben bekeken ook de prijzen of de
+overstappenpagina hebben bekeken". [`src/lib/interesse.ts`](src/lib/interesse.ts)
+kent drie sleutelpagina's (`SLEUTELPAGINAS`): het contactformulier (`/contact`,
+`/kennismaken`), de prijzen (`/verzuimabonnementen`, `/tarieven`, `/prijzen`,
+`/prijslijst`) en overstappen. Overstappen is geen eigen pagina: Rens, 15 december,
+"https://react2u.nl/werkgevers#starten — dit is de overstap pagina", het blok
+"Zo start je" (dgStarten met anker `starten`, dezelfde tekst ook op `/diensten`).
+Een weergave van `/werkgevers` zegt niet of iemand dat blok las, dus meet de site
+het apart: de `SectieTracker` ([`src/lib/secties.ts`](src/lib/secties.ts)) meldt
+`#starten` aan `/api/track` zodra het twee seconden lang voor de helft in beeld was
+(of de helft van het scherm vulde; voorbijscrollen telt niet), en de route schrijft
+dat met dezelfde daghash in `sectie_weergaven` (0075). Een eigen tabel en niet
+`page_views`: een sectie is geen pagina, en zou anders elke telling van weergaven,
+pagina's en verblijfsduur verschuiven. Voor de interesse doet zo'n sectie mee als
+weergave met pad plus anker, `/werkgevers#starten`. `interesse(weergaven)` geeft per sleutelpagina hoe vaak,
+de eerste en de laatste keer en welke paden; `interesseZin` en
+`interesseNaastFormulier` maken er een zin van ("bekeek ook de prijzen en
+overstappen": bij een verstuurd formulier is het formulier zelf geen nieuws).
+
+Dezelfde weergaven als het bezoek per klant, plus het bedrijfsnetwerk waar dat
+mag ([`src/lib/interesseDb.ts`](src/lib/interesseDb.ts), `interessePerId`): de
+koppelingen via een persoonlijke link, de aanvragen op de e-mailadressen van de
+kaart en, met het recht `bezoek`, de weergaven van het herkende bedrijf
+(`netwerkPerBedrijf`, `netwerkWeergaven`, met de daghash erbij). Bij al die
+bezoeken haalt `sectiesVanHashes` de gemeten secties op; een weergave die via een
+link én via het netwerk binnenkomt, telt één keer. Voor een lead op de bellijst alleen de aanvragen op zijn
+e-mailadres en een herkend bedrijf dat aan de lead hangt. Waar het staat:
+
+- **Kaart en zijpaneel** op het klantenbord: chips (`InteresseChips`) met het
+  aantal keer, in het paneel onder "Op de site".
+- **Werkrij en bellijst** (`/admin/klantenbord/vandaag`): chips naast de status,
+  bij de klanten én bij de leads die de pagina toont.
+- **Stamkaart → Bezoek**: drie tegels, bekeken (hoe vaak, laatst wanneer, welke
+  paden) of gestippeld "Nog niet bekeken".
+- **Postvak IN**: onder de afzender "Bekeek ook de prijzen en overstappen" met
+  chips, via de hash op het bericht (laatste negentig dagen).
+- **Salesmail**: bij een aanvraag in dezelfde regel, "bekeek ook de prijzen".
+- **Bezoek → Klanten**: de trechter "Van contactformulier naar prijzen en
+  overstappen" over álle bezoekers van negentig dagen, anoniem per daghash
+  (`trechter`): wie een aanvraag stuurde (hash op een bericht of een conversie
+  van het soort formulier, `aanvraagHashes`) en wie het formulier bekeek maar
+  niets stuurde, met per groep het aandeel dat de prijzen, overstappen, allebei
+  of geen van beide bekeek. Plus een kolom Interesse in de tabel per klant.
+
+Migratie 0075 (`sectie_weergaven`: pad, anker, daghash, tijd; lezen met het recht
+`bezoek`, opruimen na twaalf maanden). Zonder de tabel blijft overstappen leeg en
+werkt de rest gewoon; verder komt alles uit `page_views`, `klant_bezoekers` en
+`contact_messages.visitor_hash` (0071).
 
 ## Bedrijfsbezoek
 

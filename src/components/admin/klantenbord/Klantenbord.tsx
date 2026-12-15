@@ -25,17 +25,21 @@ import type { PartnerKort } from "./bits";
  * wijziging.
  */
 
+import type { InteresseSignaal } from "@/lib/interesse";
+
 type Weergave = "bord" | "lijst";
 type Filter = "alles" | "actie" | "zonder";
 
 export default function Klantenbord({
-  klanten: begin, gesprekken: beginGesprekken, koppelingen, bezoek, vandaag, weergave: beginWeergave, mailAan, ik, teDoen, partners, waarnemingen,
+  klanten: begin, gesprekken: beginGesprekken, koppelingen, bezoek, interesse, vandaag, weergave: beginWeergave, mailAan, ik, teDoen, partners, waarnemingen,
 }: {
   klanten: Klant[];
   gesprekken: Gesprek[];
   koppelingen: Record<string, Koppeling[]>;
   /** Sitebezoek per kaart (recht `bezoek`); leeg zonder dat recht. */
   bezoek: Record<string, Bezoek>;
+  /** Interesse per kaart (lib/interesse.ts): bekeek de lead het contactformulier, de prijzen, overstappen. */
+  interesse: Record<string, InteresseSignaal[]>;
   vandaag: string;
   weergave: Weergave;
   mailAan: boolean;
@@ -316,6 +320,7 @@ export default function Klantenbord({
                   k={k}
                   koppelingen={koppelingen[k.id] || []}
                   bezoek={bezoek[k.id] || null}
+                  interesse={interesse[k.id] || []}
                   partner={(k.partner_id && partnerVan.get(k.partner_id)) || null}
                   concern={concernChip(k)}
                   waarneming={waarnemingen[k.id] || null}
@@ -476,6 +481,7 @@ export default function Klantenbord({
           gesprekken={openKlant ? perKlant.get(openKlant.id) || [] : []}
           koppelingen={openKlant ? koppelingen[openKlant.id] || [] : []}
           bezoek={openKlant ? bezoek[openKlant.id] || null : null}
+          interesse={openKlant ? interesse[openKlant.id] || [] : []}
           vandaag={vandaag}
           eigenaren={eigenaren}
           mailAan={mailAan}
