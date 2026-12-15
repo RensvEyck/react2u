@@ -166,7 +166,7 @@ export function BedrijfForm({ lead }: { lead: LeadVolledig }) {
             {SEGMENTEN.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
-        <p className="self-end pb-2 text-[13px] text-black/50 sm:col-span-2">Bron: {b.bron === "sellbird" ? "Sellbird" : b.bron === "import" ? "import" : "handmatig"}</p>
+        <p className="self-end pb-2 text-[13px] text-black/50 sm:col-span-2">Bron: {b.bron === "sellbird" ? "acquisitieprogramma" : b.bron === "import" ? "import" : "handmatig"}</p>
       </div>
       <label className="block"><span className="alabel">Notitie bij het bedrijf</span><textarea name="notitie" rows={2} maxLength={5000} defaultValue={b.notitie ?? ""} className="ainput" /></label>
       <div className="flex items-center gap-3"><button className="abtn" disabled={bezig}>Bewaren</button><Melding m={melding} /></div>
@@ -213,7 +213,7 @@ function ContactKaart({ contact: c, leadId, wis }: { contact: Contact; leadId: s
     return (
       <article className="rounded-[12px] border border-black/[0.07] bg-black/[0.02] px-3.5 py-3 text-[13.5px] text-black/55" aria-label="Gewiste contactpersoon">
         <p className="flex items-center gap-2 font-semibold text-black/60"><LuUserRound className="text-black/35" /> Gegevens gewist</p>
-        <p className="mt-1">Gewist op {new Date(c.gewist_at).toLocaleDateString("nl-NL")} op verzoek van de persoon. Het adres staat op de blokkadelijst, zodat Sellbird deze persoon hier niet opnieuw aanmaakt.</p>
+        <p className="mt-1">Gewist op {new Date(c.gewist_at).toLocaleDateString("nl-NL")} op verzoek van de persoon. Het adres staat op de blokkadelijst, zodat het acquisitieprogramma deze persoon hier niet opnieuw aanmaakt.</p>
       </article>
     );
   }
@@ -253,7 +253,7 @@ function ContactKaart({ contact: c, leadId, wis }: { contact: Contact; leadId: s
               <ConfirmButton action={wis} message={`De persoonsgegevens van ${naam} wissen? Naam, e-mail, functie en telefoon gaan weg, en de inhoud van zijn antwoorden. Dit kan niet ongedaan worden gemaakt.`} className="abtn-ghost !py-1.5 !text-[#b0204f] text-[13px]">
                 <LuEraser /> Gegevens wissen (AVG)
               </ConfirmButton>
-              <span className="text-[12.5px] text-black/45">Op verzoek van de persoon. In Sellbird zelf staat hij dan nog: zet hem daar op de never-email-lijst.</span>
+              <span className="text-[12.5px] text-black/45">Op verzoek van de persoon. In het acquisitieprogramma zelf staat hij dan nog: zet hem daar op de never-email-lijst.</span>
             </div>
           )}
         </div>
@@ -314,7 +314,7 @@ function NieuwContactForm({ bedrijfId, leadId }: { bedrijfId: string; leadId: st
         <label className="block"><span className="alabel">E-mail</span><input name="email" type="email" maxLength={254} className="ainput" /></label>
         <label className="block"><span className="alabel">Telefoon</span><input name="telefoon" maxLength={40} className="ainput" /></label>
       </div>
-      <p className="text-[12.5px] text-black/45">Een nieuw contact gaat mee in de volgende export naar Sellbird; wat Sellbird daarna over deze persoon meldt, komt op deze kaart.</p>
+      <p className="text-[12.5px] text-black/45">Een nieuw contact gaat mee in de volgende export naar het acquisitieprogramma; wat dat daarna over deze persoon meldt, komt op deze kaart.</p>
       <div className="flex items-center gap-3"><button className="abtn" disabled={bezig}>Toevoegen</button><Melding m={melding} /></div>
     </form>
   );

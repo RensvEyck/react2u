@@ -2981,7 +2981,19 @@ Instellen, testen en de privacyregels: [`docs/sellbird.md`](docs/sellbird.md).
   zet de lead op *Offerte* (`koppelAanAcquisitie`), en de bestaande trigger van
   het klantenbord maakt dan de kaart.
 - **Geen Sellbird-code** (AGPL-3.0). Alleen de webhook komt binnen en alleen een
-  CSV voor `sellbird import` gaat eruit. Concepten goedkeuren blijft in Sellbird.
+  CSV voor `sellbird import` gaat eruit. Schrijven, versturen en opvolgen gebeurt in
+  Sellbird zelf; sales leest de mails niet vooraf (Rens, 15 dec 2026). Inzet vanaf
+  18 december 2026.
+- **De naam staat niet in het beheer** (Rens, 15 dec 2026: "benoem sellbird niet").
+  Alles wat collega's zien spreekt van *het acquisitieprogramma*: de afzender in de
+  tijdlijn en de activiteit (`Acquisitieprogramma`), de kolomuitleg ("Automatisch
+  toegevoegd, nog geen reactie"), de kicker ("Koude acquisitie · per e-mail"), de
+  teammails ("Positieve reactie op koude acquisitie", "Let op: koude acquisitie bij
+  een bestaande relatie"), de herkomst van een offerte ("Koude acquisitie per e-mail")
+  en de teksten op Lijsten en de leadpagina. De naam blijft in code, paden
+  (`/api/sellbird/…`), het CLI-commando `sellbird suppressions add`, `docs/sellbird.md`
+  en dit document. De uitleg voor collega's staat in
+  `docs/koude-acquisitie-uitleg-collegas.html` (één voorbeeldbedrijf door de zes fases).
 - **Webhook** [`api/sellbird/webhook`](src/app/api/sellbird/webhook/route.ts):
   - De logica staat in [`lib/sellbirdVerwerken.ts`](src/lib/sellbirdVerwerken.ts) (los
     testbaar met een nep-opslag) en [`lib/sellbird.ts`](src/lib/sellbird.ts) (handtekening,

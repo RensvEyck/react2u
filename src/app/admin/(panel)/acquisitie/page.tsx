@@ -44,7 +44,7 @@ export default async function AcquisitiePagina({ searchParams }: { searchParams:
       <AcquisitieKop
         actief="bord"
         titel="Pipeline"
-        uitleg="Eén kaart per bedrijf, met de contactpersonen erop, per fase. Sleep een kaart naar een andere kolom om de fase te wijzigen; dat komt in de tijdlijn. Concepten keur je goed in Sellbird zelf."
+        uitleg="Eén kaart per bedrijf, met de contactpersonen erop, per fase. Sleep een kaart naar een andere kolom om de fase te wijzigen; dat komt in de tijdlijn. De mails zelf schrijft en verstuurt het acquisitieprogramma."
       />
       {fout && isMissingTable(fout) ? (
         <NogNietAan />
@@ -53,7 +53,7 @@ export default async function AcquisitiePagina({ searchParams }: { searchParams:
           <BordKeuze actief={segment} aantallen={aantallen} />
           {alle.length === 0 ? (
             <div className="acard p-8 text-center text-[14px] text-black/55">
-              Nog geen leads. Zodra Sellbird een event stuurt naar <code className="rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13px]">/api/sellbird/webhook</code>, verschijnen ze hier. Zie docs/sellbird.md voor het instellen.
+              Nog geen leads. Zodra het acquisitieprogramma een event stuurt naar <code className="rounded bg-black/[0.05] px-1.5 py-0.5 font-mono text-[13px]">/api/sellbird/webhook</code>, verschijnen ze hier. Zie docs/sellbird.md voor het instellen.
             </div>
           ) : leads.length === 0 ? (
             <div className="acard p-8 text-center text-[14px] text-black/55">

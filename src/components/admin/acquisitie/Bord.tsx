@@ -207,7 +207,7 @@ export default function Bord({ leads: begin, team, ik, ikId, beschermd = {} }: {
                       )}
                       {beschermd[l.id] && (
                         <p title={beschermd[l.id]} className="mt-1.5 rounded-[8px] bg-[#eda100]/12 px-2 py-1 text-[11.5px] font-semibold text-[#8a5d00]">
-                          Bestaande relatie: zet in Sellbird op de blokkadelijst
+                          Bestaande relatie: op de blokkadelijst zetten
                         </p>
                       )}
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-black/45">

@@ -53,7 +53,7 @@ export default async function ActiviteitPagina({ searchParams }: { searchParams:
           </div>
           <div className="shrink-0 text-right text-[12px] text-black/40">
             <time dateTime={r.op}>{tijdstip(r.op)}</time>
-            <p>{r.bron === "sellbird" ? "Sellbird" : r.door}</p>
+            <p>{r.bron === "sellbird" ? "Acquisitieprogramma" : r.door}</p>
           </div>
         </li>
       ))}

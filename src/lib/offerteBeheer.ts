@@ -158,7 +158,7 @@ export async function uitAcquisitie(sb: Sb, id: string) {
     email: c?.email ?? null,
     telefoon: c?.telefoon ?? null,
     herkomst: "anders" as const,
-    herkomst_toelichting: "Koude acquisitie (Sellbird)",
+    herkomst_toelichting: "Koude acquisitie per e-mail",
     acquisitie_lead_id: r.id,
   };
 }

@@ -250,7 +250,7 @@ const OK_TEKST: Record<string, string> = {
   "evaluatie-heropend": "De evaluatie staat weer open.",
   "evaluatie-link": "Nieuwe link gemaakt. De oude werkt niet meer.",
   "sjabloon-standaard": "Terug naar de standaardversie.",
-  "acquisitie-gewist": "Persoonsgegevens gewist. Het adres staat op de blokkadelijst; wis de persoon ook in Sellbird (never-email-lijst).",
+  "acquisitie-gewist": "Persoonsgegevens gewist. Het adres staat op de blokkadelijst; wis de persoon ook in het acquisitieprogramma (never-email-lijst).",
   "acquisitie-verwijderd": "Kaart verwijderd, met zijn tijdlijn. Het bedrijf en de contactpersonen staan nog in de lijsten.",
 };
 

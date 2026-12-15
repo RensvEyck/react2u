@@ -51,7 +51,7 @@ export function AcquisitieKop({ actief, titel, uitleg, rechts }: { actief: "bord
     <div className="mb-6 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-black/40">Koude acquisitie · Sellbird</p>
+          <p className="text-[12px] font-bold uppercase tracking-[0.08em] text-black/40">Koude acquisitie · per e-mail</p>
           <h1 className="font-heading text-[26px] font-bold text-[#312e82]">{titel}</h1>
           {uitleg && <p className="mt-1 max-w-2xl text-[14px] text-black/55">{uitleg}</p>}
         </div>

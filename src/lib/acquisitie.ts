@@ -11,7 +11,7 @@ import { bedrijfSleutel } from "./klanten";
 /* ---------- fases ---------- */
 
 export const FASES = [
-  { key: "benaderd", label: "Benaderd", kleur: "#8a86b8", uitleg: "Toegevoegd in Sellbird, nog geen reactie" },
+  { key: "benaderd", label: "Benaderd", kleur: "#8a86b8", uitleg: "Automatisch toegevoegd, nog geen reactie" },
   { key: "gereageerd", label: "Gereageerd", kleur: "#6250d6", uitleg: "Schreef terug" },
   { key: "afspraak", label: "Afspraak", kleur: "#1baf7a", uitleg: "Er staat een afspraak" },
   { key: "offerte", label: "Offerte", kleur: "#eda100", uitleg: "Offerte gemaakt, nu in het gewone traject" },
