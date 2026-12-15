@@ -73,14 +73,20 @@ overschrijft de webhook daarna niet meer.
 Sellbird vult de borden; hoe het bedrijven vindt, bepaalt wat erop komt.
 
 1. **Kaart** (`sellbird discover`, OpenStreetMap, gratis, geen sleutel): per
-   regio op branchecategorie. Kent geen omvang en geen personen; levert vooral
-   algemene postbussen. Goed voor een eerste vulling van een regio, niet voor
-   het droomklantprofiel.
+   stad op branchecategorie. Sinds 15 december 2026 over heel Nederland (Rens:
+   "alle bedrijven door heel Nederland, niet enkel in de buurt van Eindhoven"):
+   28 steden over alle provincies, straal 35 km, in `icp.geography` en
+   `icp.geo_coordinates` van `sellbird.local.yaml`. De zoekopdracht blijft
+   binnen de landsgrens (rond Venlo vielen zo 27 Duitse uitzendbureaus af);
+   `scripts/zoek_per_stad.sh` in de Sellbird-kloon draait de steden één voor
+   één en probeert steden opnieuw waar de gratis servers haperden. Kent geen
+   omvang en geen personen; levert vooral algemene postbussen. Goed voor de
+   brede vulling van de borden, niet voor het droomklantprofiel.
 2. **Google** (Serper, sleutel `SERPER_API_KEY` in Sellbird's `.env`, 2.500
    zoekopdrachten gratis): Sellbird zoekt op de profielbeschrijving, laat zijn
    model per bedrijf beoordelen of het past (omvang 10-250, branche) en zoekt
-   de DGA, HR-manager of hoofd P&O. Dit is de manier voor de droomklant en voor
-   "door heel Nederland". De sleutel maakt Rens zelf aan.
+   de DGA, HR-manager of hoofd P&O. Dit is de manier voor de droomklant. De
+   sleutel maakt Rens zelf aan.
 3. **Vacatures**: werkgevers die nu personeel zoeken in de doelbranches hebben
    personeel in loondienst. Een lijst uit vacaturesites (bijvoorbeeld via Claude
    met de Indeed-koppeling) gaat als CSV via Lijsten → Importeren het bord op;
