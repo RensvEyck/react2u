@@ -753,6 +753,24 @@ export function wieHerinneren<T extends Deelnemer>(lijst: T[], evaluaties: Pick<
   return deelnemers(lijst, evaluaties).filter((d) => !dezeWeek.has(d.user_id) && teltVoor(week, d.sinds));
 }
 
+/**
+ * Wie van de deelnemers een week invulde, op volgorde van invullen (`op` is
+ * het moment van de eerste keer opslaan), en wie nog niet. `lijst` is al
+ * gefilterd met deelnemers(); wie pas na die week kwam staat niet bij "nog
+ * niet", net als in deelname().
+ */
+export function wieVuldeIn<T extends Pick<Deelnemer, "user_id" | "sinds">>(
+  lijst: T[],
+  evaluaties: Pick<Evaluatie, "user_id" | "week" | "created_at">[],
+  week: string,
+): { ingevuld: (T & { op: string })[]; nogNiet: T[] } {
+  const op = new Map(evaluaties.filter((e) => e.week === week).map((e) => [e.user_id, e.created_at]));
+  return {
+    ingevuld: lijst.flatMap((d) => (op.has(d.user_id) ? [{ ...d, op: op.get(d.user_id)! }] : [])).sort((a, b) => a.op.localeCompare(b.op)),
+    nogNiet: lijst.filter((d) => !op.has(d.user_id) && teltVoor(week, d.sinds)),
+  };
+}
+
 /* ---------- de herinnering ---------- */
 
 export type Herinnering = { onderwerp: string; aanhef: string; alineas: string[]; knop: string };

@@ -4,7 +4,7 @@ import { firstName } from "./dashboard";
 import { cel, optellen, plusWeken, urenIndex, type Medewerker, type Totaal, type UrenRij } from "./uren";
 import {
   bespreekpunten, deelname, deelnemers, doelenVan, doelStanden, gemiddelden, isKwartaalEinde, maandOverzicht, meldingen, normaliseerAntwoorden, openWeken,
-  plusKwartalen, signalen, teksten, telKeuzes, weekStand, wekenInKwartaal, zwaarsteWeken,
+  plusKwartalen, signalen, teksten, telKeuzes, weekStand, wekenInKwartaal, wieVuldeIn, zwaarsteWeken,
   type Bespreekpunt, type Deelname, type Deelnemer, type Doel, type DoelStand, type Evaluatie, type Keuze, type Kwartaal, type MaandRij, type Melding, type Schaal,
   type SchaalSamenvatting, type Signaal,
 } from "./weekevaluatie";
@@ -188,22 +188,53 @@ export async function haalKwartaal(sb: Sb, kwartaal: Kwartaal, vandaag: string):
 
 export type DashboardSignaal = Signaal & { naam: string };
 
+export type TeamPersoon = { user_id: string; naam: string; /** Wanneer hij de week voor het eerst opsloeg; null als hij nog niet invulde. */ op: string | null };
+export type TeamWeek = { week: string; ingevuld: TeamPersoon[]; nogNiet: TeamPersoon[] };
+export type TeamKort = {
+  /** Twee zware weken achter elkaar, in de open weken. */
+  signalen: DashboardSignaal[];
+  /** Vorige week en deze week: wie invulde en wie nog niet. */
+  weken: [TeamWeek, TeamWeek];
+  /** Hoeveel collega's meedoen (de super admin pas na zijn eerste eigen invulling). */
+  deelnemers: number;
+};
+
 /**
- * De signalen van de open weken (deze en vorige week), voor het dashboard van
- * wie het overzicht mag zien. Leeg zonder recht, vóór 0044, of als er niets is.
+ * De weekevaluaties van het team in het kort, voor het dashboard van wie het
+ * overzicht mag zien (recht `omzet`): per open week wie invulde en wie nog
+ * niet, en de signalen. Null zonder recht of vóór 0044.
  */
-export async function haalSignalen(sb: Sb, vandaag: string): Promise<DashboardSignaal[]> {
+export async function haalTeamKort(sb: Sb, vandaag: string): Promise<TeamKort | null> {
   const [vorige, deze] = openWeken(vandaag);
   const [e, d, m] = await Promise.all([
-    sb.from("weekevaluaties").select("user_id, week, antwoorden").gte("week", plusWeken(vorige, -1)).lte("week", deze),
+    sb.from("weekevaluaties").select("user_id, week, antwoorden, created_at").gte("week", plusWeken(vorige, -1)).lte("week", deze).limit(1000),
     sb.rpc("weekevaluatie_deelnemers"),
     sb.from("medewerkers").select("naam, user_id").not("user_id", "is", null),
   ]);
-  if (e.error || d.error) return [];
-  const rijen = ((e.data as Pick<Evaluatie, "user_id" | "week" | "antwoorden">[] | null) || []).map((x) => ({ ...x, antwoorden: normaliseerAntwoorden(x.antwoorden) }));
-  const mensen = new Map(((d.data as Deelnemer[] | null) || []).map((x) => [x.user_id, x]));
+  if (e.error || d.error) return null;
+  const rijen = ((e.data as Pick<Evaluatie, "user_id" | "week" | "antwoorden" | "created_at">[] | null) || []).map((x) => ({ ...x, antwoorden: normaliseerAntwoorden(x.antwoorden) }));
+  const alle = ((d.data as Deelnemer[] | null) || []).map((x) => ({ ...x, sinds: x.sinds ? String(x.sinds).slice(0, 10) : null }));
+  // Een super admin doet pas mee na zijn eerste eigen invulling, en die kan van lang geleden zijn.
+  const twijfel = alle.filter((x) => x.rol === "superadmin" && !rijen.some((r) => r.user_id === x.user_id)).map((x) => x.user_id);
+  const ooit = twijfel.length ? await sb.from("weekevaluaties").select("user_id").in("user_id", twijfel).limit(100) : { data: [] as { user_id: string }[] };
+  const lijst = deelnemers(alle, [...rijen, ...((ooit.data as { user_id: string }[] | null) || [])]);
   const mw = new Map(((m.data as { naam: string; user_id: string }[] | null) || []).map((x) => [x.user_id, x]));
-  return signalen(rijen)
-    .filter((s) => s.week >= vorige && mensen.has(s.user_id))
-    .map((s) => ({ ...s, naam: naamVan(mensen.get(s.user_id)!, mw.get(s.user_id) as Medewerker | undefined) }));
+  const naam = (x: Deelnemer) => naamVan(x, mw.get(x.user_id) as Medewerker | undefined);
+  const opNaam = (a: TeamPersoon, b: TeamPersoon) => a.naam.localeCompare(b.naam, "nl");
+  const week = (w: string): TeamWeek => {
+    const r = wieVuldeIn(lijst, rijen, w);
+    return {
+      week: w,
+      ingevuld: r.ingevuld.map((x) => ({ user_id: x.user_id, naam: naam(x), op: x.op })),
+      nogNiet: r.nogNiet.map((x) => ({ user_id: x.user_id, naam: naam(x), op: null })).sort(opNaam),
+    };
+  };
+  const mensen = new Map(alle.map((x) => [x.user_id, x]));
+  return {
+    signalen: signalen(rijen)
+      .filter((s) => s.week >= vorige && mensen.has(s.user_id))
+      .map((s) => ({ ...s, naam: naam(mensen.get(s.user_id)!) })),
+    weken: [week(vorige), week(deze)],
+    deelnemers: lijst.length,
+  };
 }
