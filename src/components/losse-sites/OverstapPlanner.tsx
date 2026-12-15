@@ -43,7 +43,7 @@ export default function OverstapPlanner({ site, hulp }: { site: string; hulp: st
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
           <div className="flex flex-col gap-2">
             <h3 id={`${id}-stappen`} className="ls-kop m-0 text-[28px] leading-[1.12] md:text-[34px]" style={{ color: "var(--ls-inkt)" }}>
-              Je overstap, stap voor stap
+              Elke stap op datum
             </h3>
             <p className="m-0 max-w-[620px] text-[16px] leading-[1.65]">
               {plan ? `Opzeggen uiterlijk ${datumKortNl(plan.opzeggen)}, de nieuwe arbodienst begint op ${datumKortNl(plan.start)}.` : "Kies een geldige opzegtermijn, dan krijgt elke stap een datum."}

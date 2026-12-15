@@ -3592,6 +3592,19 @@ Vercel-project als react2u.nl.
   niets overlapt. Het hulpmiddel is wit met een licht zijvlak (`.ls-zij`).
   Het contactblok is het enige donkere vlak en heeft de enige roze knop. Geen
   bovenregels in kapitalen en geen extra blokken tussen hulpmiddel en uitleg.
+- **Eén indeling.** Rens op 15 december 2026: "de interface hetzelfde
+  indelen waar het kan en enkel in de informatievoorziening afwijken per
+  pagina". Elke site heeft daarom dezelfde volgorde en dezelfde maten: de
+  kop (één lettergrootte, één hoogte), het werkblad, het hulpmiddel voluit
+  (kop en één alinea, daaronder wat de site eigen heeft; de check heeft dit
+  deel niet), *Goed om te weten* (links de kop, rechts de tekst, op de
+  kolommen van de vragen eronder) en het contactblok. Het werkblad komt uit
+  `components/losse-sites/Werkblad.tsx`: links op wit wat de bezoeker
+  invult, rechts op het zijvlak wat eruit komt, altijd als titel met stand,
+  de uitkomst (label, groot, één zin), een lijst en onderaan de knoppen. Op
+  de telefoon staat het invullen boven de uitkomst. Een nieuw hulpmiddel
+  bouw je met `Werkblad`, `Zij`, `Uitkomst`, `Getal` en `ZijVoet`, niet met
+  een eigen indeling.
 - **Hoe een verzoek loopt.** De middleware ziet de host
   (`siteVoorHost`) en herschrijft naar `/sites/<slug>/…`. robots.txt,
   sitemap.xml, llms.txt, de pictogrammen, og.png en agenda.ics gaan naar

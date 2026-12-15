@@ -60,7 +60,11 @@ Resend-koppeling vragen, voor vijf pagina's.
   Reflex-blauw, Restart-oranje). Op 15 december vond Rens het resultaat "veel
   te druk" en de kop "rommelig": sindsdien is de kop één witte regel, staat
   het instrument op wit met een licht zijvlak en is het contactblok het enige
-  donkere vlak (zie *Losse sites → Rust* in CONTEXT.md).
+  donkere vlak (zie *Losse sites → Rust* in CONTEXT.md). Dezelfde dag vroeg
+  hij om één indeling voor alle vijf, met alleen de informatie per site
+  anders: de vijf hulpmiddelen delen sindsdien één werkblad
+  (`components/losse-sites/Werkblad.tsx`) en de pagina's één volgorde en
+  dezelfde maten (zie *Losse sites → Eén indeling*).
 - **Eerlijk over de afzender.** Elke site zegt in de kop en de voet dat hij
   van React2u is, met naam, adres en KvK. Het contactblok wijst naar de
   dienst op react2u.nl en bij de vragen staan de gidsen (`react2u` per site

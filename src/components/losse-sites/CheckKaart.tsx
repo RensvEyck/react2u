@@ -4,13 +4,15 @@ import { LuArrowLeft, LuArrowUpRight, LuCheck, LuX } from "react-icons/lu";
 import { CHECK_VRAGEN, RISICO_TEKST, type Antwoord, type CheckVraag, type Risico, uitkomst } from "@/lib/loonsanctieCheck";
 import { STUK } from "@/lib/siteUitkomst";
 import { useSiteStaat } from "./SiteStaat";
+import { GROOT, LABEL, LIJST_LIJN, RIJ, RIJ_LIJN, RUIMTE, Uitkomst, WAARDE, Werkblad, Zij, ZijVoet } from "./Werkblad";
 
 /*
- * Het instrument van loonsanctiecheck.nl: links de vraag, rechts het dossier
- * zoals UWV het bij de WIA-aanvraag doorloopt, twaalf stukken op volgorde van
- * de week waarin ze spelen. Elk antwoord zet een stuk op orde, op ontbreekt of
- * op onzeker, en de meter erboven schuift mee. Na de laatste vraag staat links
- * wat ontbreekt, zwaarste eerst. De rekensom is dezelfde als op
+ * Het instrument van loonsanctiecheck.nl, in het stramien van Werkblad.tsx:
+ * links de vraag, rechts het dossier zoals UWV het bij de WIA-aanvraag
+ * doorloopt, twaalf stukken op volgorde van de week waarin ze spelen. Elk
+ * antwoord zet een stuk op orde, op ontbreekt of op onzeker, en de meter
+ * erboven schuift mee. Na de laatste vraag staat links wat ontbreekt, zwaarste
+ * eerst, en rechts onderaan de knoppen. De rekensom is dezelfde als op
  * react2u.nl/kennis (lib/loonsanctieCheck.ts); alleen de volgorde is hier die
  * van het dossier.
  */
@@ -128,7 +130,7 @@ export default function CheckKaart({ gids }: { gids: string }) {
 
   const weekVeld = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <label htmlFor={`${id}-week`} className="text-[15px] font-semibold" style={{ color: "var(--ls-inkt)" }}>Week van het verzuim</label>
+      <label htmlFor={`${id}-week`} className={LABEL} style={{ color: "var(--ls-inkt)" }}>Week van het verzuim</label>
       <input id={`${id}-week`} inputMode="numeric" autoComplete="off" value={week} onChange={(e) => setWeek(e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="30"
         className="ls-veld ls-tab !h-[44px] !w-[80px] text-center !text-[17px] font-semibold" />
       <span className="text-[14px] leading-[1.45]" style={{ color: "var(--ls-grijs)" }}>
@@ -138,31 +140,22 @@ export default function CheckKaart({ gids }: { gids: string }) {
   );
 
   /* ---------- Het zijvlak: het dossier ---------- */
+  const leeg = beantwoord.length === 0 && !klaar;
   const dossier = (
-    <div className="ls-zij order-first flex flex-col gap-4 p-5 md:gap-6 md:p-8 lg:order-none lg:gap-7 lg:p-10">
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="ls-kop text-[20px] lg:text-[22px]">Je dossier</span>
-        <span className="ls-tab text-[14px] font-semibold" style={{ color: "var(--ls-wit-70)" }}>
-          {beantwoord.length} van {vragen.length} beantwoord
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-4 md:gap-5" aria-live="polite">
-        {beantwoord.length === 0 && !klaar ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="ls-kop text-[26px] leading-[1.05] md:text-[34px] lg:text-[44px]">Twaalf stukken</span>
-            <span className="text-[14.5px] leading-[1.5] md:text-[15px]" style={{ color: "var(--ls-wit-70)" }}>Die legt UWV naast elkaar bij de WIA-aanvraag. Elk antwoord zet er één op orde of op ontbreekt.</span>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5">
-            {!klaar && <span className="text-[13px] font-semibold md:text-[13.5px]" style={{ color: "var(--ls-wit-70)" }}>Tot nu toe</span>}
-            <span key={getoond.risico} className="ls-kop ls-in text-[28px] leading-[1.05] md:text-[34px] lg:text-[48px]">{RISICO_TEKST[getoond.risico].kop}</span>
-            <span className="text-[14.5px] leading-[1.5] md:text-[15px]" style={{ color: "var(--ls-wit-70)" }}>
-              {ontbreekt === 0 ? "Niets ontbreekt" : `${ontbreekt} van ${vragen.length} ${ontbreekt === 1 ? "punt ontbreekt" : "punten ontbreken"} of ${ontbreekt === 1 ? "is" : "zijn"} onzeker`}
-            </span>
-          </div>
-        )}
-        <Meter score={getoond.score} max={getoond.max} risico={getoond.risico} leeg={beantwoord.length === 0 && !klaar} />
+    <Zij titel="Je dossier" stand={`${beantwoord.length} van ${vragen.length} beantwoord`} className={klaar ? "order-first lg:order-none" : ""}
+      voet={klaar ? (
+        <ZijVoet>
+          <a href="#vraag" className="ls-knop">Laat een casemanager meekijken</a>
+          <a href={gids} className="ls-knop-rand">Lees de gids<LuArrowUpRight size={17} aria-hidden /></a>
+        </ZijVoet>
+      ) : undefined}>
+      <div className="flex flex-col gap-4 md:gap-5">
+        <Uitkomst label={leeg ? "Het re-integratiedossier" : klaar ? "Je uitkomst" : "Tot nu toe"}
+          zin={leeg ? "Die legt UWV naast elkaar bij de WIA-aanvraag. Elk antwoord zet er één op orde of op ontbreekt."
+            : ontbreekt === 0 ? "Niets ontbreekt" : `${ontbreekt} van ${vragen.length} ${ontbreekt === 1 ? "punt ontbreekt" : "punten ontbreken"} of ${ontbreekt === 1 ? "is" : "zijn"} onzeker`}>
+          {leeg ? <span className={GROOT}>Twaalf stukken</span> : <span key={getoond.risico} className={`ls-in ${GROOT}`}>{RISICO_TEKST[getoond.risico].kop}</span>}
+        </Uitkomst>
+        <Meter score={getoond.score} max={getoond.max} risico={getoond.risico} leeg={leeg} />
       </div>
 
       {/* Telefoon en tablet: het dossier als strook van twaalf. */}
@@ -181,20 +174,20 @@ export default function CheckKaart({ gids }: { gids: string }) {
       </ol>
 
       {/* Vanaf 1024: de inhoudsopgave van het dossier, elk stuk klikbaar. */}
-      <ol aria-label="Het dossier" className="m-0 hidden list-none flex-col p-0 lg:flex" style={{ borderTop: "1px solid var(--ls-wit-15)" }}>
+      <ol aria-label="Het dossier" className="m-0 hidden list-none flex-col p-0 lg:flex" style={LIJST_LIJN}>
         {DOSSIER.map((v) => {
           const a = antwoorden[v.id];
           const weg = u.nogNiet.includes(v);
           const huidig = !klaar && vraag?.id === v.id;
           const i = vragen.indexOf(v);
           return (
-            <li key={v.id} style={{ borderBottom: "1px solid var(--ls-wit-08)" }}>
+            <li key={v.id} style={RIJ_LIJN}>
               <button type="button" disabled={weg} onClick={() => naar(i)}
                 aria-label={`${STUK[v.id]}, week ${v.vanafWeek}: ${weg ? "speelt nog niet" : a ? ANTWOORD_TEKST[a] : "nog open"}${weg ? "" : ". Naar deze vraag"}`}
-                className="group grid min-h-[36px] w-full grid-cols-[52px_minmax(0,1fr)_24px] items-center gap-3 rounded-[8px] px-2 text-left transition-colors hover:bg-[var(--ls-wit-08)] disabled:cursor-default disabled:hover:bg-transparent"
+                className={`${RIJ} -mx-2 w-[calc(100%+1rem)] grid-cols-[44px_minmax(0,1fr)_24px] rounded-[8px] px-2 text-left transition-colors hover:bg-[var(--ls-wit-08)] disabled:cursor-default disabled:hover:bg-transparent`}
                 style={huidig ? { background: "var(--ls-wit-08)" } : undefined}>
-                <span className="ls-tab text-[12.5px] font-semibold" style={{ color: "var(--ls-wit-50)" }}>wk {v.vanafWeek}</span>
-                <span className="truncate text-[15px] leading-[1.3]" style={{ color: weg ? "var(--ls-wit-50)" : "var(--ls-inkt)", fontWeight: huidig ? 700 : 500 }}>
+                <span className={WAARDE} style={{ color: "var(--ls-wit-50)" }}>wk {v.vanafWeek}</span>
+                <span className="truncate" style={{ color: weg ? "var(--ls-wit-50)" : "var(--ls-inkt)", fontWeight: huidig ? 700 : 500 }}>
                   {STUK[v.id]}{weg && <span className="font-normal"> (speelt nog niet)</span>}
                 </span>
                 <span className="grid place-items-center"><Status a={a} huidig={huidig} nogNiet={weg} /></span>
@@ -203,16 +196,17 @@ export default function CheckKaart({ gids }: { gids: string }) {
           );
         })}
       </ol>
-    </div>
+
+    </Zij>
   );
 
   /* ---------- Het lichte vlak: de vraag, of wat ontbreekt ---------- */
   const zwakToon = u.zwak.slice(0, alles ? undefined : 3);
   const vlak = klaar ? (
-    <section aria-label="Uitkomst" className="ls-in flex flex-col gap-7 p-6 md:p-8 lg:p-12">
+    <section aria-label="Uitkomst" className={`ls-in flex min-w-0 flex-col gap-7 ${RUIMTE}`}>
       <h2 ref={kopRef} tabIndex={-1} className="sr-only">Uitkomst</h2>
       <div className="flex flex-col gap-3">
-        <span className="text-[15px] font-semibold" style={{ color: "var(--ls-kleur)" }}>
+        <span className={LABEL} style={{ color: "var(--ls-kleur)" }}>
           {u.zwak.length === 0 ? "Niets ontbreekt" : `${u.zwak.length} van ${vragen.length} ${u.zwak.length === 1 ? "punt ontbreekt" : "punten ontbreken"} of ${u.zwak.length === 1 ? "is" : "zijn"} onzeker`}
         </span>
         <p className="m-0 max-w-[560px] text-[19px] leading-[1.5] md:text-[21px]" style={{ color: "var(--ls-inkt)" }}>{RISICO_TEKST[u.risico].tekst}</p>
@@ -241,34 +235,30 @@ export default function CheckKaart({ gids }: { gids: string }) {
           )}
         </div>
       )}
-      <div className="mt-auto flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2.5">
-          <a href="#vraag" className="ls-knop">Laat een casemanager meekijken</a>
-          <a href={gids} className="ls-knop-rand">Lees de gids<LuArrowUpRight size={17} aria-hidden /></a>
+      <div className="mt-auto flex flex-col gap-2 border-t pt-3" style={{ borderColor: "var(--ls-lijn)" }}>
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 text-[14.5px] font-semibold" style={{ color: "var(--ls-grijs)" }}>
+          <button type="button" onClick={() => naar(vragen.length - 1)} className="-ml-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 underline-offset-4 hover:underline"><LuArrowLeft size={16} aria-hidden />Terug naar de vragen</button>
+          <button type="button" onClick={opnieuw} className="-mx-2 inline-flex min-h-[44px] items-center rounded-lg px-2 underline-offset-4 hover:underline">Opnieuw beginnen</button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[14.5px] font-semibold" style={{ color: "var(--ls-grijs)" }}>
-          <button type="button" onClick={() => naar(vragen.length - 1)} className="min-h-[44px] underline-offset-4 hover:underline">Terug naar de vragen</button>
-          <button type="button" onClick={opnieuw} className="min-h-[44px] underline-offset-4 hover:underline">Opnieuw beginnen</button>
-        </div>
-        <p className="m-0 text-[13px] leading-[1.5]" style={{ color: "var(--ls-grijs)" }}>Een eerste indruk op basis van de punten waar UWV op let, geen oordeel van UWV. Je antwoorden blijven in je browser.</p>
+        <p className="m-0 text-[13.5px] leading-[1.5]" style={{ color: "var(--ls-grijs)" }}>Een eerste indruk op basis van de punten waar UWV op let, geen oordeel van UWV. Je antwoorden blijven in je browser.</p>
       </div>
     </section>
   ) : (
-    <div className="flex flex-col p-6 md:p-8 lg:p-12">
-      <div className="flex items-baseline justify-between gap-4 text-[14.5px] font-semibold" style={{ color: "var(--ls-grijs)" }}>
+    <div className={`flex min-w-0 flex-col ${RUIMTE}`}>
+      <div className={`flex items-baseline justify-between gap-4 ${LABEL}`} style={{ color: "var(--ls-grijs)" }}>
         <span aria-live="polite" className="ls-tab" style={{ color: "var(--ls-inkt)" }}>Vraag {n + 1} van {vragen.length}</span>
-        <span className="hidden text-right md:inline">{STUK[vraag!.id]}, vanaf week {vraag!.vanafWeek}</span>
+        <span className="hidden text-right text-[14px] md:inline">{STUK[vraag!.id]}, vanaf week {vraag!.vanafWeek}</span>
       </div>
-      <fieldset key={vraag!.id} className="ls-in m-0 mt-6 flex min-w-0 flex-col border-0 p-0 lg:mt-9" aria-describedby={`${id}-waarom`}>
+      <fieldset key={vraag!.id} className="ls-in m-0 mt-6 flex min-w-0 flex-col border-0 p-0 lg:mt-8" aria-describedby={`${id}-waarom`}>
         <legend className="contents">
-          <h2 ref={kopRef} tabIndex={-1} className="ls-kop m-0 max-w-[620px] text-[26px] leading-[1.18] outline-none md:text-[34px] lg:text-[38px] lg:leading-[1.13] xl:text-[40px]" style={{ color: "var(--ls-inkt)" }}>{vraag!.vraag}</h2>
+          <h2 ref={kopRef} tabIndex={-1} className="ls-kop m-0 max-w-[620px] text-[26px] leading-[1.18] outline-none md:text-[32px] md:leading-[1.14] xl:text-[36px]" style={{ color: "var(--ls-inkt)" }}>{vraag!.vraag}</h2>
         </legend>
-        <p id={`${id}-waarom`} className="m-0 mt-4 max-w-[560px] text-[16.5px] leading-[1.55] md:text-[17.5px]" style={{ color: "var(--ls-grijs)" }}>{vraag!.waarom}</p>
-        <div className="mt-7 grid grid-cols-[1fr_1fr_1.5fr] gap-2 md:mt-8 md:grid-cols-[1fr_1fr_1.35fr] md:gap-3 lg:mt-10">
+        <p id={`${id}-waarom`} className="m-0 mt-4 max-w-[560px] text-[16.5px] leading-[1.55] md:text-[17px]" style={{ color: "var(--ls-grijs)" }}>{vraag!.waarom}</p>
+        <div className="mt-7 grid grid-cols-[1fr_1fr_1.5fr] gap-2 md:mt-8 md:grid-cols-[1fr_1fr_1.35fr] md:gap-3">
           {OPTIES.map((o) => (
             <button key={o.waarde} type="button" aria-pressed={antwoorden[vraag!.id] === o.waarde} aria-keyshortcuts={o.toets} onClick={() => kies(o.waarde)} className="ls-toets">
               {o.label}
-              <span aria-hidden className="ls-kbd hidden md:inline-grid">{o.toets}</span>
+              <span aria-hidden className="ls-kbd hidden xl:inline-grid">{o.toets}</span>
             </button>
           ))}
         </div>
@@ -294,9 +284,9 @@ export default function CheckKaart({ gids }: { gids: string }) {
   );
 
   return (
-    <div ref={vlakRef} className="ls-werkblad lg:min-h-[640px] lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,500px)]">
+    <Werkblad ref={vlakRef}>
       {vlak}
       {dossier}
-    </div>
+    </Werkblad>
   );
 }

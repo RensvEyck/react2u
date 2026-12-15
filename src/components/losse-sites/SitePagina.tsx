@@ -46,18 +46,14 @@ function Kaart({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[]
   }
 }
 
-/** Het hulpmiddel voluit, onder het kenmerk. De check van loonsanctiecheck.nl staat helemaal in de kaart. */
+/**
+ * Het hulpmiddel voluit, onder het werkblad: op elke site dezelfde inleiding
+ * (kop en één alinea), daaronder wat de site eigen heeft. De check van
+ * loonsanctiecheck.nl staat helemaal in het werkblad en heeft dit deel niet.
+ */
 function Voluit({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[]; hulp: string }) {
   if (site.slug === "loonsanctiecheck") return null;
-  if (site.slug === "arbodienstoverstappen") {
-    // De planner heeft twee eigen koppen (de stappen en de brief).
-    return (
-      <section aria-label={site.hulpmiddel.titel} className="bg-white">
-        <div className={`${BREEDTE} border-t pb-16 pt-14 md:pb-24 md:pt-20`} style={{ borderColor: "var(--ls-lijn)" }}><OverstapPlanner site={siteUrl(site)} hulp={hulp} /></div>
-      </section>
-    );
-  }
-  const anker = { poortwachterwijzer: "termijnen", verzuimvragen: "vragen", arbodienstvergelijken: "vergelijker" }[site.slug];
+  const anker = { poortwachterwijzer: "termijnen", verzuimvragen: "vragen", arbodienstvergelijken: "vergelijker", arbodienstoverstappen: undefined }[site.slug];
   return (
     <section id={anker} aria-labelledby="voluit-kop" className="scroll-mt-4 bg-white">
       <div className={`${BREEDTE} flex flex-col gap-10 border-t pb-16 pt-14 md:pb-24 md:pt-20`} style={{ borderColor: "var(--ls-lijn)" }}>
@@ -68,6 +64,7 @@ function Voluit({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[
         {site.slug === "poortwachterwijzer" && <TermijnLijst gids={`${REACT2U}/wet-verbetering-poortwachter`} />}
         {site.slug === "verzuimvragen" && <Vragenlijst vragen={vragen} />}
         {site.slug === "arbodienstvergelijken" && <Vergelijker />}
+        {site.slug === "arbodienstoverstappen" && <OverstapPlanner site={siteUrl(site)} hulp={hulp} />}
       </div>
     </section>
   );
@@ -122,9 +119,9 @@ function Held({ site }: { site: LosseSite }) {
         <div className="relative h-[190px] sm:h-[280px] md:absolute md:inset-y-0 md:left-[44%] md:right-0 md:h-auto">
           <Beeld src={site.foto.src} alt={site.foto.alt} fill priority fetchPriority="high" sizes="(min-width: 768px) 56vw, 100vw" className="object-cover" style={{ objectPosition: FOTO_STAND }} />
         </div>
-        <div className="ls-vlak-kleur relative -mt-7 rounded-tr-[88px] px-5 pb-12 pt-11 text-white sm:rounded-tr-[140px] md:mt-0 md:w-[66%] md:rounded-tr-[200px] md:px-0 md:py-16 lg:w-[60%] lg:rounded-tr-[260px] lg:py-20 xl:w-[58%]" style={{ background: site.kleur }}>
+        <div className="ls-vlak-kleur relative -mt-7 rounded-tr-[88px] px-5 pb-12 pt-11 text-white sm:rounded-tr-[140px] md:mt-0 md:flex md:min-h-[560px] md:w-[66%] md:flex-col md:justify-center md:rounded-tr-[200px] md:px-0 md:py-16 lg:min-h-[548px] lg:w-[60%] lg:rounded-tr-[260px] lg:py-20 xl:w-[58%]" style={{ background: site.kleur }}>
           <div className="md:pl-[max(28px,calc((100vw-1200px)/2+28px))] md:pr-16 lg:pr-24">
-            <h1 id="kop" className={`ls-kop m-0 max-w-[620px] text-balance break-words text-[33px] leading-[1.08] [hyphens:manual] ${site.h1.length > 55 ? "md:text-[40px] xl:text-[44px]" : "md:text-[44px] xl:text-[50px]"}`} style={{ color: "#ffffff" }}>
+            <h1 id="kop" className={`ls-kop m-0 max-w-[620px] text-balance break-words text-[33px] leading-[1.08] [hyphens:manual] md:text-[40px] xl:text-[46px]`} style={{ color: "#ffffff" }}>
               {afgebroken(site.h1)}
             </h1>
             <p className="m-0 mt-5 max-w-[540px] text-[16.5px] leading-[1.6] text-white/90 md:mt-6 md:text-[18px]">{site.intro}</p>
@@ -183,15 +180,15 @@ export default function SitePagina({ site, contact, vragen = [] }: { site: Losse
         </div>
       </div>
 
-      {/* Goed om te weten: de uitleg als tekst op het lila vlak, daaronder de vragen. Eén hoofdstuk, geen kaartjes. */}
+      {/* Goed om te weten: de uitleg als tekst op het lila vlak, daaronder de vragen. Eén hoofdstuk, geen kaartjes, en overal dezelfde twee kolommen: links de kop, rechts de tekst. */}
       <section aria-labelledby="uitleg-kop" className="ls-lila ls-niet-printen">
         <div className={`${BREEDTE} flex flex-col py-16 md:py-24`}>
           <h2 id="uitleg-kop" className={H2} style={{ color: "var(--ls-inkt)" }}>Goed om te weten</h2>
-          <div className={`mt-8 grid gap-y-9 md:mt-12 ${site.uitleg.length === 3 ? "xl:grid-cols-3 xl:gap-x-14" : "md:grid-cols-2 md:gap-x-14"}`}>
+          <div className="mt-8 flex flex-col gap-9 md:mt-12 lg:gap-11">
             {site.uitleg.map((u) => (
-              <article key={u.kop} className="flex flex-col gap-3">
+              <article key={u.kop} className="grid gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
                 <h3 className="ls-kop m-0 text-balance text-[21px] leading-[1.25] md:text-[22px]" style={{ color: "var(--ls-inkt)" }}>{u.kop}</h3>
-                <p className="m-0 max-w-[640px] text-[16.5px] leading-[1.7]">{u.tekst}</p>
+                <p className="m-0 max-w-[680px] text-[16.5px] leading-[1.7]">{u.tekst}</p>
               </article>
             ))}
           </div>
