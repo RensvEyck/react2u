@@ -3,6 +3,7 @@ import { AcquisitieKop, NogNietAan } from "@/components/admin/acquisitie/bits";
 import Lijsten, { type LijstBedrijf } from "@/components/admin/acquisitie/Lijsten";
 import { isMissingTable } from "@/lib/dbErrors";
 import { haalBeschermdeRijen } from "@/lib/acquisitieDb";
+import { alleRijen } from "@/lib/alleRijen";
 import { beschermdDoor, bronLabel, maakBescherming, trefferTekst } from "@/lib/beschermd";
 
 /**
@@ -11,11 +12,17 @@ import { beschermdDoor, bronLabel, maakBescherming, trefferTekst } from "@/lib/b
  */
 export default async function LijstenPagina() {
   const { sb } = await requirePerm("bellijst");
-  const { data, error } = await sb
-    .from("acquisitie_bedrijven")
-    .select("id, naam, website, plaats, branche, bron, created_at, contacten:acquisitie_contacten(id, email, opt_out, gewist_at), leads:acquisitie_leads(fase)")
-    .order("created_at", { ascending: false })
-    .limit(5000);
+  type Rij = { id: string; naam: string; website: string | null; plaats: string | null; branche: string | null; bron: string; created_at: string; contacten: { id: string; email: string | null; opt_out: boolean; gewist_at: string | null }[] | null; leads: { fase: string }[] | null };
+  // In blokken op id (lib/alleRijen.ts: Supabase geeft er hooguit 1000 per keer), daarna nieuwste eerst.
+  const { rijen: data, fout: error } = await alleRijen<Rij>(
+    (van, tot) => sb
+      .from("acquisitie_bedrijven")
+      .select("id, naam, website, plaats, branche, bron, created_at, contacten:acquisitie_contacten(id, email, opt_out, gewist_at), leads:acquisitie_leads(fase)")
+      .order("id")
+      .range(van, tot),
+    { max: 20_000 }
+  );
+  data.sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (error && isMissingTable(error)) return <><AcquisitieKop actief="lijsten" titel="Lijsten" /><NogNietAan /></>;
 
   const [rijenBeschermd, { data: gezienData }] = await Promise.all([
@@ -25,8 +32,7 @@ export default async function LijstenPagina() {
   const bescherming = rijenBeschermd ? maakBescherming(rijenBeschermd) : null;
   const gezien = (gezienData as { email: string; naam: string | null; bedrijf: string | null; bron: string; event_type: string | null; laatste_at: string; aantal: number }[] | null) || [];
 
-  type Rij = { id: string; naam: string; website: string | null; plaats: string | null; branche: string | null; bron: string; created_at: string; contacten: { id: string; email: string | null; opt_out: boolean; gewist_at: string | null }[] | null; leads: { fase: string }[] | null };
-  const bedrijven: LijstBedrijf[] = ((data as Rij[] | null) || []).map((b) => {
+  const bedrijven: LijstBedrijf[] = data.map((b) => {
     const cs = b.contacten || [];
     return {
       id: b.id, naam: b.naam, plaats: b.plaats, branche: b.branche, bron: b.bron, created_at: b.created_at,
