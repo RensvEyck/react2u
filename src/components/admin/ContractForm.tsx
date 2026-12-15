@@ -17,14 +17,20 @@ export type ContractBegin = Partial<
  * te passen; een afwijking staat er duidelijk bij. Een resellerovereenkomst
  * (0033) heeft geen looptijd en offerte, wel een partner en de vergoeding uit
  * artikel 3.1.
+ *
+ * Een basiscontract hoort bij een getekende offerte van de klant (0074). Alleen
+ * de super admin (`superadmin`) kan een andere offerte of geen offerte kiezen,
+ * en vinkt dan bewust aan dat hij afwijkt.
  */
-export default function ContractForm({ begin, nieuw, offertes, partners = [] }: { begin: ContractBegin; nieuw: boolean; offertes: OfferteKeuze[]; partners?: PartnerKeuze[] }) {
+export default function ContractForm({
+  begin, nieuw, offertes, partners = [], superadmin = false,
+}: { begin: ContractBegin; nieuw: boolean; offertes: OfferteKeuze[]; partners?: PartnerKeuze[]; superadmin?: boolean }) {
   const soort = soortVan(begin);
   if (soort === "reseller") return <ResellerForm begin={begin} nieuw={nieuw} partners={partners} />;
-  return <BasisForm begin={begin} nieuw={nieuw} offertes={offertes} />;
+  return <BasisForm begin={begin} nieuw={nieuw} offertes={offertes} superadmin={superadmin} />;
 }
 
-function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: boolean; offertes: OfferteKeuze[] }) {
+function BasisForm({ begin, nieuw, offertes, superadmin }: { begin: ContractBegin; nieuw: boolean; offertes: OfferteKeuze[]; superadmin: boolean }) {
   const [state, action, bezig] = useActionState<ContractFormState, FormData>(saveContract, null);
   const [ingang, setIngang] = useState(begin.ingangsdatum || "");
   const [einde, setEinde] = useState(begin.einddatum || "");
@@ -37,6 +43,13 @@ function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: bo
   // De versie van de tekst: de huidige standaard, een eerdere (bij een contract van vóór een wijziging) of null (aangepast).
   const versie = versieVan(tekst);
   const looptijd = ingang && einde && einde > ingang ? looptijdTekst(ingang, einde) : null;
+
+  // Wat er te kiezen is: getekende offertes, en voor de super admin ook de verstuurde. De offerte
+  // die al gekoppeld was blijft altijd in de lijst, zodat opslaan zonder wijziging blijft werken.
+  const keuzes = offertes.filter((o) => superadmin || o.status === "getekend" || o.id === begin.offerte_id);
+  const gekozen = offertes.find((o) => o.id === offerteId);
+  const offerteWijzigt = nieuw || (begin.offerte_id || "") !== offerteId;
+  const nietGetekend = offerteWijzigt && gekozen?.status !== "getekend";
 
   function kiesOfferte(id: string) {
     setOfferteId(id);
@@ -124,10 +137,10 @@ function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: bo
             {looptijd && <span className="text-[13px] font-semibold text-[#312e82]">{looptijd}</span>}
           </div>
           <div>
-            <label className="alabel" htmlFor="ct-offerte">Hoort bij offerte</label>
-            <select id="ct-offerte" name="offerte_id" className="ainput" value={offerteId} onChange={(e) => kiesOfferte(e.target.value)}>
-              <option value="">Geen offerte koppelen</option>
-              {offertes.map((o) => (
+            <label className="alabel" htmlFor="ct-offerte">Hoort bij getekende offerte{superadmin ? "" : " *"}</label>
+            <select id="ct-offerte" name="offerte_id" className="ainput" value={offerteId} onChange={(e) => kiesOfferte(e.target.value)} required={!superadmin && offerteWijzigt}>
+              <option value="">{superadmin || !nieuw ? "Geen offerte koppelen" : "Kies een getekende offerte"}</option>
+              {keuzes.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.nummer} · {o.bedrijf}{o.status === "getekend" ? " · getekend" : ""}
                 </option>
@@ -138,6 +151,24 @@ function BasisForm({ begin, nieuw, offertes }: { begin: ContractBegin; nieuw: bo
             <label className="alabel" htmlFor="ct-kenmerk">Kenmerk in het contract (overweging D)</label>
             <input id="ct-kenmerk" className="ainput" name="offerte_kenmerk" value={kenmerk} onChange={(e) => setKenmerk(e.target.value)} maxLength={200} placeholder="Leeg: naam en KvK-nummer van de klant" />
           </div>
+          {nietGetekend && (
+            <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13.5px] text-amber-900">
+              <p className="flex items-start gap-2">
+                <LuTriangleAlert className="mt-0.5 shrink-0" />
+                <span>
+                  {gekozen ? `Offerte ${gekozen.nummer} is nog niet getekend.` : "Er is geen offerte gekoppeld."} Een basiscontract hoort bij een
+                  getekende offerte van de klant.{" "}
+                  {superadmin ? "Als super admin kun je hier bewust van afwijken; dat komt in de tijdlijn van het contract." : "Laat de klant eerst de offerte tekenen; alleen de super admin kan hiervan afwijken."}
+                </span>
+              </p>
+              {superadmin && (
+                <label className="mt-3 flex items-center gap-2 font-semibold">
+                  <input type="checkbox" name="zonder_getekende_offerte" value="ja" required />
+                  Ik wijk bewust af: dit contract zonder getekende offerte
+                </label>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

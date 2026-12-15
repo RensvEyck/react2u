@@ -89,11 +89,15 @@ async function stil(page, sel) {
   await page.click("button:has-text('2 jaar')");
   check(await page.locator("text=2 jaar").count() >= 2, "looptijd 2 jaar gekozen");
   await page.click("button:has-text('1 jaar')");
+  // Zonder getekende offerte (0074): alleen de super admin, en dan bewust aanvinken.
+  check(await page.locator("text=Er is geen offerte gekoppeld.").count(), "waarschuwing: geen getekende offerte");
+  await page.check("input[name=zonder_getekende_offerte]");
   await page.click("button.abtn:has-text('Contract aanmaken')");
   await page.waitForURL(/\/admin\/contracten\/[0-9a-f-]{36}/, { timeout: 20000 });
   const contractUrl = page.url().split("?")[0];
   const id = contractUrl.split("/").pop();
   check(await page.locator("h1:has-text('Bakkerij De Gouden Korst')").count(), "contract aangemaakt");
+  check(await page.locator("text=zonder getekende offerte (super admin)").count(), "afwijking van de super admin in de tijdlijn");
   check(await page.locator("text=Standaardtekst, versie").count(), "standaardtekst herkend");
   check(await page.locator("#checklist >> text=Nog open").count(), "kaart Checklist arbeidsomstandigheden, nog open");
   await shot(page, "03-beheer-concept");

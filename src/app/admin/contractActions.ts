@@ -12,12 +12,15 @@ import { checklistPdfBijlage } from "@/lib/contractChecklistBestand";
 import { contractStructuur, standaardTekst, versieVan } from "@/lib/contractTekst";
 import { contractUrl, sendContract } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
+import { OWNER_ROLE_KEY } from "@/lib/permissions";
 import type { VersturenState } from "./offerteActions";
 
 /*
  * Contracten in het beheer (migratie 0031, de resellerovereenkomst sinds 0033):
  * aanmaken, versturen, intrekken.
- * Alles achter het salesrecht (`bellijst`), net als offertes. Wat de klant doet
+ * Alles achter het salesrecht (`bellijst`), net als offertes. Een basiscontract
+ * hoort bij een getekende offerte van de klant; alleen de super admin mag daar
+ * bewust van afwijken (0074). Wat de klant doet
  * (bekijken, tekenen) staat in app/(offerte)/contract/actions.ts; de database
  * laat het beheer die velden ook niet schrijven.
  */
@@ -31,9 +34,13 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f-]{36}$/;
 
+const ZONDER_GETEKENDE_OFFERTE =
+  "Een basiscontract kan alleen worden gemaakt bij een getekende offerte van de klant. Laat de klant eerst de offerte tekenen; alleen de super admin kan hiervan afwijken.";
+
 function foutUit(error: { code?: string; hint?: string; message?: string } | null): string {
   if (!error) return "Opslaan mislukt.";
   if (error.hint === "contract-getekend") return "Dit contract is getekend en kan niet meer worden gewijzigd.";
+  if (error.hint === "contract-zonder-getekende-offerte") return ZONDER_GETEKENDE_OFFERTE;
   if (error.code === "PGRST205" || error.code === "42P01") return "Contracten staan nog niet aan: migratie 0031 moet eerst in Supabase worden uitgevoerd.";
   if (error.code === "PGRST204" || error.code === "42703") return "De resellerovereenkomst staat nog niet aan: migratie 0033 moet eerst in Supabase worden uitgevoerd.";
   if (error.code === "23514") return "Een van de velden klopt niet (bijvoorbeeld het e-mailadres, of een einddatum vóór de ingangsdatum).";
@@ -82,6 +89,11 @@ async function opdrachtnemer() {
  * formulier (daar begint hij als de standaard); leeg wordt de standaard. De
  * soort ligt vast bij het aanmaken; een resellerovereenkomst heeft geen
  * looptijd en geen offerte, wel een partner.
+ *
+ * Een basiscontract hoort bij een getekende offerte van de klant (0074): bij
+ * het aanmaken, en bij wijzigen zodra de gekoppelde offerte verandert. Alleen
+ * de super admin mag daarvan afwijken, en dan bewust (het vinkje
+ * `zonder_getekende_offerte`); dat komt in de tijdlijn.
  */
 export async function saveContract(_prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
   const { sb, user, admin } = await requirePerm("bellijst");
@@ -136,16 +148,31 @@ export async function saveContract(_prev: ContractFormState, fd: FormData): Prom
   if (og.email && !EMAIL.test(og.email)) return { fout: "Het e-mailadres van het kantoor klopt niet." };
   if (!contractStructuur(rij.tekst).artikelen.length) return { fout: "De contracttekst heeft geen artikelen (een artikel begint met ## 1. Titel)." };
 
-  // Gekoppeld aan een offerte zonder eigen kenmerk: het nummer en de datum van die offerte.
-  if (rij.offerte_id && !rij.offerte_kenmerk) {
-    const { data } = await sb.from("offertes").select("nummer, getekend_at, verstuurd_at").eq("id", rij.offerte_id).maybeSingle();
-    if (data) rij.offerte_kenmerk = offerteKenmerk(data as { nummer: string; getekend_at: string | null; verstuurd_at: string | null });
+  type OfferteRij = { nummer: string; status: string; getekend_at: string | null; verstuurd_at: string | null };
+  const offerte = rij.offerte_id
+    ? ((await sb.from("offertes").select("nummer, status, getekend_at, verstuurd_at").eq("id", rij.offerte_id).maybeSingle()).data as OfferteRij | null)
+    : null;
+
+  // Alleen na een getekende offerte; de super admin mag bewust afwijken.
+  let zonderGetekendeOfferte = false;
+  const offerteWijzigt = !oud || (oud.offerte_id ?? null) !== rij.offerte_id;
+  if (!reseller && offerteWijzigt && offerte?.status !== "getekend") {
+    if (admin.roleKey !== OWNER_ROLE_KEY) return { fout: ZONDER_GETEKENDE_OFFERTE };
+    if (fd.get("zonder_getekende_offerte") !== "ja") {
+      return { fout: "Er is geen getekende offerte gekoppeld. Kies een getekende offerte, of vink aan dat je als super admin bewust afwijkt." };
+    }
+    zonderGetekendeOfferte = true;
   }
+
+  // Gekoppeld aan een offerte zonder eigen kenmerk: het nummer en de datum van die offerte.
+  if (offerte && !rij.offerte_kenmerk) rij.offerte_kenmerk = offerteKenmerk(offerte);
 
   if (oud) {
     const { error } = await sb.from("contracten").update({ ...rij, tekst_versie }).eq("id", id);
     if (error) return { fout: foutUit(error) };
-    if (oud.status !== "concept") await log(sb, id, "gewijzigd", admin.email);
+    if (oud.status !== "concept" || zonderGetekendeOfferte) {
+      await log(sb, id, "gewijzigd", admin.email, zonderGetekendeOfferte ? { zonder_getekende_offerte: true } : undefined);
+    }
     ververs(id, ("partner_id" in rij ? rij.partner_id : null) || oud.partner_id);
     redirect(`/admin/contracten/${id}?opgeslagen=contract`);
   }
@@ -153,7 +180,9 @@ export async function saveContract(_prev: ContractFormState, fd: FormData): Prom
   const { data, error } = await sb.from("contracten").insert({ ...rij, ...(reseller ? { soort } : {}), tekst_versie, created_by: user.id }).select("id").single();
   if (error || !data) return { fout: foutUit(error) };
   const nieuw = (data as { id: string }).id;
-  await log(sb, nieuw, "aangemaakt", admin.email, rij.offerte_id ? { offerte: rij.offerte_kenmerk } : reseller && rij.bedrijf ? { partner: rij.bedrijf } : undefined);
+  const details: Record<string, unknown> = rij.offerte_id ? { offerte: rij.offerte_kenmerk } : reseller && rij.bedrijf ? { partner: rij.bedrijf } : {};
+  if (zonderGetekendeOfferte) details.zonder_getekende_offerte = true;
+  await log(sb, nieuw, "aangemaakt", admin.email, Object.keys(details).length ? details : undefined);
   ververs(undefined, "partner_id" in rij ? rij.partner_id : null);
   redirect(`/admin/contracten/${nieuw}?opgeslagen=contract-nieuw`);
 }

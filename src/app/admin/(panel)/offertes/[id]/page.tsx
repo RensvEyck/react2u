@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePerm } from "@/lib/admin";
+import { OWNER_ROLE_KEY } from "@/lib/permissions";
 import {
   bewaarAlsSjabloon, dupliceerOfferte, heropenOfferte, markeerVerstuurd, nieuweOfferteLink, saveOfferteNotitie, trekOfferteIn, verwijderOfferte,
 } from "@/app/admin/offerteActions";
@@ -49,7 +50,7 @@ function zin(g: Gebeurtenis): string {
 
 export default async function OfferteAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("bellijst");
   const [offerteRes, tijdlijnRes, catalogus, contractRes] = await Promise.all([
     sb.from("offertes").select("*").eq("id", id).maybeSingle(),
     sb.from("offerte_gebeurtenissen").select("*").eq("offerte_id", id).order("at", { ascending: false }).limit(200),
@@ -100,7 +101,7 @@ export default async function OfferteAdmin({ params }: { params: Promise<{ id: s
               <Link href={`/admin/contracten/${contract.id}`} className="abtn-ghost !py-1.5 text-[13px]" title="Het basiscontract bij deze offerte">
                 <LuScrollText /> Contract {contract.nummer}{contract.status === "getekend" ? " (getekend)" : ""}
               </Link>
-            ) : (o.status === "verstuurd" || getekend) && !contractRes.error ? (
+            ) : (getekend || (o.status === "verstuurd" && admin.roleKey === OWNER_ROLE_KEY)) && !contractRes.error ? (
               <Link href={`/admin/contracten/nieuw?offerte=${o.id}`} className="abtn-ghost !py-1.5 text-[13px]" title="Het Basiscontract Arbodienstverlening voor deze klant, met de gegevens van de offerte al ingevuld">
                 <LuScrollText /> Basiscontract
               </Link>

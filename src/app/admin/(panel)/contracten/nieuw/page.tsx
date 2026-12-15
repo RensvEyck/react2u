@@ -5,19 +5,22 @@ import { offerteKeuzes, partnerKeuzes, uitOfferte, uitPartner } from "@/lib/cont
 import { standaardEinde, standaardIngang } from "@/lib/contracten";
 import { CONTRACT_STANDAARD, procent, RESELLER_STANDAARD } from "@/lib/contractTekst";
 import { standaardAfzender } from "@/lib/offerteBeheer";
-import { LuArrowLeft, LuFilePenLine, LuHandshake } from "react-icons/lu";
+import { OWNER_ROLE_KEY } from "@/lib/permissions";
+import { LuArrowLeft, LuFilePenLine, LuHandshake, LuTriangleAlert } from "react-icons/lu";
 
 /**
  * Nieuw contract. Een basiscontract vanuit een offerte (?offerte=<id>): de
  * klant, de afzender, het kenmerk van de offerte en wat de klant bij het
  * tekenen invulde staan al klaar; de looptijd begint de eerste van de volgende
- * maand en duurt een jaar. Een resellerovereenkomst (?soort=reseller), het
+ * maand en duurt een jaar. Een basiscontract hoort bij een getekende offerte;
+ * alleen de super admin kan daarvan afwijken (0074). Een resellerovereenkomst (?soort=reseller), het
  * liefst vanuit een partner (?partner=<id>): het kantoor, de contactpersoon en
  * de percentages van die partner staan dan al klaar.
  */
 export default async function NieuwContract({ searchParams }: { searchParams: Promise<{ offerte?: string; soort?: string; partner?: string }> }) {
   const { sb, user, admin } = await requirePerm("bellijst");
   const { offerte, soort, partner } = await searchParams;
+  const superadmin = admin.roleKey === OWNER_ROLE_KEY;
   const uuid = (v?: string) => Boolean(v && /^[0-9a-f-]{36}$/.test(v));
   const reseller = soort === "reseller" || uuid(partner);
 
@@ -79,8 +82,14 @@ export default async function NieuwContract({ searchParams }: { searchParams: Pr
             <LuFilePenLine className="text-[#312e82]" /> Ingevuld vanuit offerte {vanOfferte.nummer} voor {vanOfferte.velden.bedrijf}. Controleer en vul aan.
           </p>
         )}
+        {!superadmin && !offertes.some((o) => o.status === "getekend") && (
+          <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[14px] text-amber-900">
+            <LuTriangleAlert className="mt-0.5 shrink-0" /> Er is nog geen getekende offerte. Een basiscontract kan pas worden gemaakt als de klant de offerte
+            heeft getekend; alleen de super admin kan hiervan afwijken.
+          </p>
+        )}
       </div>
-      <ContractForm begin={begin} nieuw offertes={offertes} />
+      <ContractForm begin={begin} nieuw offertes={offertes} superadmin={superadmin} />
     </div>
   );
 }

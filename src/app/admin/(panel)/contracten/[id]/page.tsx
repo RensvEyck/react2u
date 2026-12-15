@@ -9,6 +9,7 @@ import ConfirmButton from "@/components/admin/ConfirmButton";
 import ContractForm from "@/components/admin/ContractForm";
 import OfferteVersturen from "@/components/admin/OfferteVersturen";
 import { offerteKeuzes, partnerKeuzes } from "@/lib/contractBeheer";
+import { OWNER_ROLE_KEY } from "@/lib/permissions";
 import { contractUrl } from "@/lib/mail";
 import {
   CONTRACT_SOORT, CONTRACT_WEERGAVE, contractWeergave, looptijdNu, looptijdTekst, soortVan, versieTekst, type Contract, type ContractGebeurtenis,
@@ -40,8 +41,13 @@ function zin(g: ContractGebeurtenis): string {
   const d = g.details || {};
   const door = g.door ? ` door ${g.door}` : "";
   switch (g.soort) {
-    case "aangemaakt": return d.offerte ? `Aangemaakt bij ${d.offerte}${door}` : d.partner ? `Aangemaakt voor partner ${d.partner}${door}` : `Aangemaakt${door}`;
-    case "gewijzigd": return d.link ? `Nieuwe link gemaakt${door}` : `Gewijzigd${door}`;
+    case "aangemaakt": {
+      const basis = d.offerte ? `Aangemaakt bij ${d.offerte}${door}` : d.partner ? `Aangemaakt voor partner ${d.partner}${door}` : `Aangemaakt${door}`;
+      return d.zonder_getekende_offerte ? `${basis}, zonder getekende offerte (super admin)` : basis;
+    }
+    case "gewijzigd":
+      if (d.link) return `Nieuwe link gemaakt${door}`;
+      return d.zonder_getekende_offerte ? `Gewijzigd${door}, zonder getekende offerte (super admin)` : `Gewijzigd${door}`;
     case "verstuurd": return d.handmatig ? `Link opengezet${door}, zelf verstuurd` : `Verstuurd naar ${d.aan}${door}`;
     case "herinnering": return `Herinnering naar ${d.aan}${door}`;
     case "bekeken": return "Bekeken";
@@ -55,7 +61,7 @@ function zin(g: ContractGebeurtenis): string {
 
 export default async function ContractAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("bellijst");
   const [contractRes, tijdlijnRes, checklistRes, offertes, partners] = await Promise.all([
     sb.from("contracten").select("*").eq("id", id).maybeSingle(),
     sb.from("contract_gebeurtenissen").select("*").eq("contract_id", id).order("at", { ascending: false }).limit(200),
@@ -195,7 +201,7 @@ export default async function ContractAdmin({ params }: { params: Promise<{ id: 
         </div>
       ) : (
         <>
-          <ContractForm key={c.updated_at} begin={c} nieuw={false} offertes={offertes} partners={partners} />
+          <ContractForm key={c.updated_at} begin={c} nieuw={false} offertes={offertes} partners={partners} superadmin={admin.roleKey === OWNER_ROLE_KEY} />
           <Notitie c={c} />
         </>
       )}
