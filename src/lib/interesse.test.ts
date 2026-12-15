@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aandeel, interesse, interesseNaastFormulier, interesseZin, netwerkWeergaven, opsomming, sleutelVan, trechter } from "./interesse";
+import { aandeel, interesse, interesseNaastFormulier, interesseZin, netwerkPerBedrijf, netwerkWeergaven, opsomming, sleutelVan, trechter } from "./interesse";
 
 const w = (path: string, created_at: string, visitor_hash = "h1") => ({ path, created_at, visitor_hash });
 
@@ -10,10 +10,12 @@ describe("sleutelVan", () => {
     expect(sleutelVan("/en/contact")).toBe("contact");
     expect(sleutelVan("/verzuimabonnementen")).toBe("prijzen");
     expect(sleutelVan("/tarieven")).toBe("prijzen");
-    expect(sleutelVan("/arbodienst")).toBe("overstappen");
-    expect(sleutelVan("/overstappen")).toBe("overstappen");
-    // De plaatspagina's heten /arbodienst-<plaats>: geen overstappen.
-    expect(sleutelVan("/arbodienst-eindhoven")).toBeNull();
+    // Overstappen is het blok "Zo start je" (#starten), gemeten als sectie; de pagina zelf niet.
+    expect(sleutelVan("/werkgevers#starten")).toBe("overstappen");
+    expect(sleutelVan("/diensten#starten")).toBe("overstappen");
+    expect(sleutelVan("/werkgevers")).toBeNull();
+    expect(sleutelVan("/snel-een-bedrijfsarts#zo-werkt-het")).toBeNull();
+    expect(sleutelVan("/arbodienst")).toBeNull();
     expect(sleutelVan("/recover")).toBeNull();
     expect(sleutelVan("/contactpersoon")).toBeNull();
   });
@@ -39,7 +41,7 @@ describe("interesse", () => {
 });
 
 describe("de zinnen", () => {
-  const drie = interesse([w("/contact", "2026-12-01T09:20:00Z"), w("/verzuimabonnementen", "2026-12-01T09:17:00Z"), w("/arbodienst", "2026-12-01T09:30:00Z")]);
+  const drie = interesse([w("/contact", "2026-12-01T09:20:00Z"), w("/verzuimabonnementen", "2026-12-01T09:17:00Z"), w("/werkgevers#starten", "2026-12-01T09:30:00Z")]);
   it("somt op in gewoon Nederlands", () => {
     expect(opsomming([])).toBe("");
     expect(opsomming(["a"])).toBe("a");
@@ -56,11 +58,20 @@ describe("de zinnen", () => {
 });
 
 describe("netwerkWeergaven", () => {
-  it("legt de sessies van het herkende bedrijf bij de kaart met dezelfde sleutel", () => {
+  it("legt de weergaven van het herkende bedrijf bij de kaart met dezelfde sleutel, met de daghash", () => {
     const klanten = [{ id: "k1", bedrijf: "Bakkerij Van Dijk B.V.", sleutel: null }, { id: "k2", bedrijf: "Slagerij Pieters", sleutel: null }];
-    const bedrijven = [{ name: "Bakkerij van Dijk", sessions: [{ pages: [{ path: "/contact", at: "2026-12-01T09:20:00Z" }, { path: "/recover", at: "2026-12-01T09:22:00Z" }] }] }];
-    const m = netwerkWeergaven(klanten, bedrijven);
-    expect(m.get("k1")).toEqual([{ path: "/contact", created_at: "2026-12-01T09:20:00Z" }, { path: "/recover", created_at: "2026-12-01T09:22:00Z" }]);
+    const views = [
+      { path: "/contact", created_at: "2026-12-01T09:20:00Z", visitor_hash: "h1", company: "Bakkerij van Dijk", company_domain: "vandijk.nl" },
+      { path: "/recover", created_at: "2026-12-01T09:22:00Z", visitor_hash: "h1", company: "Bakkerij van Dijk", company_domain: "vandijk.nl" },
+      { path: "/vacatures", created_at: "2026-12-01T10:00:00Z", visitor_hash: "h9", company: null, company_domain: null },
+    ];
+    const perBedrijf = netwerkPerBedrijf(views);
+    expect([...perBedrijf.keys()]).toEqual(["vandijk.nl"]);
+    const m = netwerkWeergaven(klanten, [{ key: "vandijk.nl", name: "Bakkerij van Dijk" }], perBedrijf);
+    expect(m.get("k1")).toEqual([
+      { path: "/contact", created_at: "2026-12-01T09:20:00Z", visitor_hash: "h1" },
+      { path: "/recover", created_at: "2026-12-01T09:22:00Z", visitor_hash: "h1" },
+    ]);
     expect(m.has("k2")).toBe(false);
   });
 });
@@ -71,13 +82,13 @@ describe("trechter", () => {
       // h1: verstuurde een aanvraag, bekeek de prijzen.
       w("/contact", "2026-12-01T09:20:00Z", "h1"), w("/verzuimabonnementen", "2026-12-01T09:17:00Z", "h1"),
       // h2: bekeek het formulier en overstappen, verstuurde niets.
-      w("/contact", "2026-12-02T09:20:00Z", "h2"), w("/arbodienst", "2026-12-02T09:25:00Z", "h2"),
+      w("/contact", "2026-12-02T09:20:00Z", "h2"), w("/werkgevers#starten", "2026-12-02T09:25:00Z", "h2"),
       // h3: bekeek het formulier, verder niets.
       w("/contact", "2026-12-02T11:20:00Z", "h3"),
       // h4: alleen de prijzen, nooit het formulier: telt in geen van beide groepen.
       w("/verzuimabonnementen", "2026-12-02T12:00:00Z", "h4"),
       // h5: verstuurde via de belbalk, zonder het formulier te bekijken; prijzen én overstappen.
-      w("/verzuimabonnementen", "2026-12-03T12:00:00Z", "h5"), w("/arbodienst", "2026-12-03T12:05:00Z", "h5"),
+      w("/verzuimabonnementen", "2026-12-03T12:00:00Z", "h5"), w("/werkgevers#starten", "2026-12-03T12:05:00Z", "h5"),
       { path: "/contact", created_at: "2026-12-03T13:00:00Z", visitor_hash: null },
     ];
     const t = trechter(views, ["h1", "h5", "h-onbekend"]);

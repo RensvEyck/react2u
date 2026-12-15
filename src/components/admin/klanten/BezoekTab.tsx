@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LuEye, LuCalendarDays, LuMousePointerClick, LuRoute } from "react-icons/lu";
 import type { Session } from "@/lib/companies";
 import {
-  besteBelmoment, heatmapRijen, herkenning, kerncijfers, routes, sessiesMetHash, uurdagRaster, type OfferteKort,
+  besteBelmoment, heatmapRijen, herkenning, kerncijfers, ontdubbel, routes, sessiesMetHash, uurdagRaster, type OfferteKort,
 } from "@/lib/klantBezoek";
 import type { KlantBezoekData } from "@/lib/klantBezoekDb";
 import { datumLang, momentLang } from "@/lib/offertes";
@@ -42,7 +42,8 @@ export default function BezoekTab({
   const sessies: Session[] = sessiesMetHash(alle);
   const alleRoutes = routes({ offertes, gebeurtenissen: data.gebeurtenissen, berichten: data.berichten, views: alle, klikken: data.klikken });
   const leeg = alle.length === 0;
-  const sig = interesseVan(alle);
+  // Interesse: de weergaven (één keer per weergave, ook als hij via een link én het netwerk binnenkwam) plus de gemeten secties (0075).
+  const sig = interesseVan([...ontdubbel(alle), ...data.secties]);
 
   return (
     <div className="space-y-6" data-bezoektab>

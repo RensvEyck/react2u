@@ -157,7 +157,7 @@ describe("salesmail", () => {
 
   it("zet bij een aanvraag wat de afzender die dag nog meer bekeek", () => {
     const dag = (path: string, created_at: string) => ({ path, created_at });
-    const m = salesmail({ ...invoer, interesse: { m2: interesse([dag("/verzuimabonnementen", "2026-12-10T11:50:00Z"), dag("/arbodienst", "2026-12-10T11:40:00Z"), dag("/contact", "2026-12-10T12:00:00Z")]), m1: interesse([dag("/contact", "2026-12-10T12:00:00Z")]) } });
+    const m = salesmail({ ...invoer, interesse: { m2: interesse([dag("/verzuimabonnementen", "2026-12-10T11:50:00Z"), dag("/werkgevers#starten", "2026-12-10T11:40:00Z"), dag("/contact", "2026-12-10T12:00:00Z")]), m1: interesse([dag("/contact", "2026-12-10T12:00:00Z")]) } });
     const stevig = m.delen[0].regels.find((r) => r.bedrijf === "Bouwbedrijf Stevig")!;
     expect(stevig.sub).toContain("bekeek ook de prijzen en overstappen · via Google");
     // Alleen het formulier zelf bekeken: dat is geen nieuws bij een verstuurd formulier.

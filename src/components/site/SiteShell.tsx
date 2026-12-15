@@ -5,6 +5,7 @@ import HeaderR2u from "./HeaderR2u";
 import FooterR2u from "./FooterR2u";
 import VisitTracker from "./VisitTracker";
 import KlikTracker from "./KlikTracker";
+import SectieTracker from "./SectieTracker";
 import CookieBanner from "./CookieBanner";
 import BelBalk from "./BelBalk";
 import Reveal from "./Reveal";
@@ -61,6 +62,8 @@ export default async function SiteShell({ children, taal = "nl" }: { children: R
         {!voorbeeld && <VisitTracker />}
         {/* Een klik op bellen of mailen telt als aanvraag (migratie 0047). */}
         {!voorbeeld && <KlikTracker />}
+        {/* Of een gemeten blok, zoals "Zo start je" (#starten), echt in beeld was (lib/secties.ts, 0075). */}
+        {!voorbeeld && <SectieTracker />}
         {/* Hier en niet in de root-layout: wel op de 404, niet in het adminpaneel. */}
         <CookieBanner bedrijfsherkenning={bedrijfsherkenning} />
         <Reveal />

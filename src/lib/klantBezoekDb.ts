@@ -2,6 +2,7 @@ import type { supabaseServer } from "./supabase/server";
 import { isMissingTable } from "./dbErrors";
 import { bedrijfSleutel } from "./klanten";
 import type { Bericht, Bezoeker, BezoekView, Klik, OfferteGebeurtenisKort, OfferteKort } from "./klantBezoek";
+import { sectiePad } from "./secties";
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 
@@ -22,6 +23,31 @@ export async function viewsVanHashes(sb: Sb, hashes: Iterable<string>): Promise<
     if (data) uit.push(...(data as unknown as BezoekView[]));
   }
   return uit;
+}
+
+/** Een gemeten sectie die in beeld was (0075), als weergave met pad plus anker: "/werkgevers#starten". */
+export type SectieView = { path: string; visitor_hash: string; created_at: string };
+
+const sectieRij = (r: { path: string; sectie: string; visitor_hash: string; created_at: string }): SectieView =>
+  ({ path: sectiePad(r.path, r.sectie), visitor_hash: r.visitor_hash, created_at: r.created_at });
+
+/** De gemeten secties (lib/secties.ts) van een lijst daghashes; zonder de tabel of het recht: niets. */
+export async function sectiesVanHashes(sb: Sb, hashes: Iterable<string>): Promise<SectieView[]> {
+  const lijst = [...new Set(hashes)].filter(Boolean);
+  const uit: SectieView[] = [];
+  for (let i = 0; i < lijst.length; i += BLOK) {
+    const { data, error } = await sb.from("sectie_weergaven").select("path, sectie, visitor_hash, created_at").in("visitor_hash", lijst.slice(i, i + BLOK)).order("created_at", { ascending: true }).limit(5000);
+    if (error) return uit;
+    uit.push(...((data as Parameters<typeof sectieRij>[0][] | null) || []).map(sectieRij));
+  }
+  return uit;
+}
+
+/** Alle gemeten secties sinds een moment, voor de trechter over alle bezoekers; zonder de tabel of het recht: niets. */
+export async function sectiesSinds(sb: Sb, sinds: string): Promise<SectieView[]> {
+  const { data, error } = await sb.from("sectie_weergaven").select("path, sectie, visitor_hash, created_at").gte("created_at", sinds).order("created_at", { ascending: true }).limit(20000);
+  if (error) return [];
+  return ((data as Parameters<typeof sectieRij>[0][] | null) || []).map(sectieRij);
 }
 
 /** De aanvragen uit het Postvak IN op e-mailadres, via klant_berichten (0071); zonder de functie of het recht: niets. */
@@ -93,6 +119,8 @@ export type KlantBezoekData = {
   views: BezoekView[];
   /** Weergaven via het bedrijfsnetwerk (alleen met het recht `bezoek`). */
   netwerk: BezoekView[];
+  /** De gemeten secties (0075) van al die bezoeken: "Zo start je" op /werkgevers. Alleen voor de interesse. */
+  secties: SectieView[];
   klikken: Klik[];
   gebeurtenissen: OfferteGebeurtenisKort[];
 };
@@ -103,7 +131,7 @@ export async function laadKlantBezoek(
   klant: { id: string; bedrijf: string; sleutel: string | null; email?: string | null; website?: string | null },
   extra: { emails: (string | null | undefined)[]; offerteIds: string[]; metBezoek: boolean }
 ): Promise<KlantBezoekData> {
-  const leeg: KlantBezoekData = { aan: true, bezoekers: [], berichten: [], views: [], netwerk: [], klikken: [], gebeurtenissen: [] };
+  const leeg: KlantBezoekData = { aan: true, bezoekers: [], berichten: [], views: [], netwerk: [], secties: [], klikken: [], gebeurtenissen: [] };
   const bRes = await sb.from("klant_bezoekers").select("*").eq("klant_id", klant.id).order("laatste_at", { ascending: false }).limit(1000);
   if (bRes.error && isMissingTable(bRes.error)) return { ...leeg, aan: false };
   const bezoekers = (bRes.data as Bezoeker[] | null) || [];
@@ -116,11 +144,12 @@ export async function laadKlantBezoek(
       : Promise.resolve([] as OfferteGebeurtenisKort[]),
   ]);
   const hashes = new Set<string>([...bezoekers.map((b) => b.visitor_hash), ...berichten.map((b) => b.visitor_hash).filter((h): h is string => Boolean(h))]);
-  const [views, klikken] = await Promise.all([
+  const [views, klikken, secties] = await Promise.all([
     viewsVanHashes(sb, hashes),
     extra.metBezoek ? klikkenVanHashes(sb, hashes).catch(() => [] as Klik[]) : Promise.resolve([] as Klik[]),
+    sectiesVanHashes(sb, [...hashes, ...netwerk.map((v) => v.visitor_hash)]).catch(() => [] as SectieView[]),
   ]);
-  return { aan: true, bezoekers, berichten, views, netwerk, klikken, gebeurtenissen };
+  return { aan: true, bezoekers, berichten, views, netwerk, secties, klikken, gebeurtenissen };
 }
 
 /* ---------- over alle klanten (Bezoek → Klanten) ---------- */
@@ -129,7 +158,7 @@ export type KlantKort = { id: string; bedrijf: string; sleutel: string | null; s
 
 export type KlantenBezoekData = {
   aan: boolean;
-  perKlant: Map<string, { bezoekers: Bezoeker[]; berichten: Bericht[]; views: BezoekView[]; offertes: OfferteKort[] }>;
+  perKlant: Map<string, { bezoekers: Bezoeker[]; berichten: Bericht[]; views: BezoekView[]; secties: SectieView[]; offertes: OfferteKort[] }>;
   gebeurtenissen: OfferteGebeurtenisKort[];
   klikken: Klik[];
 };
@@ -142,7 +171,7 @@ export type KlantenBezoekData = {
  * zelf deden.
  */
 export async function laadKlantenBezoek(sb: Sb, klanten: KlantKort[]): Promise<KlantenBezoekData> {
-  const perKlant: KlantenBezoekData["perKlant"] = new Map(klanten.map((k) => [k.id, { bezoekers: [], berichten: [], views: [], offertes: [] }]));
+  const perKlant: KlantenBezoekData["perKlant"] = new Map(klanten.map((k) => [k.id, { bezoekers: [], berichten: [], views: [], secties: [], offertes: [] }]));
   const leeg = { perKlant, gebeurtenissen: [], klikken: [] };
   const bRes = await sb.from("klant_bezoekers").select("*").order("laatste_at", { ascending: false }).limit(5000);
   if (bRes.error && isMissingTable(bRes.error)) return { ...leeg, aan: false };
@@ -176,16 +205,21 @@ export async function laadKlantenBezoek(sb: Sb, klanten: KlantKort[]): Promise<K
     for (const b of d.bezoekers) { hashes.add(b.visitor_hash); klantVanHash.set(b.visitor_hash, id); }
     for (const b of d.berichten) if (b.visitor_hash) { hashes.add(b.visitor_hash); klantVanHash.set(b.visitor_hash, id); }
   }
-  const [views, klikken, gRes] = await Promise.all([
+  const [views, klikken, gRes, secties] = await Promise.all([
     viewsVanHashes(sb, hashes),
     klikkenVanHashes(sb, hashes).catch(() => [] as Klik[]),
     offertes.length
       ? sb.from("offerte_gebeurtenissen").select("offerte_id, soort, door, at").in("offerte_id", offertes.map((o) => o.id)).order("at", { ascending: true }).limit(10000)
       : Promise.resolve({ data: [] as OfferteGebeurtenisKort[] }),
+    sectiesVanHashes(sb, hashes).catch(() => [] as SectieView[]),
   ]);
   for (const v of views) {
     const id = klantVanHash.get(v.visitor_hash);
     if (id) perKlant.get(id)?.views.push(v);
+  }
+  for (const s of secties) {
+    const id = klantVanHash.get(s.visitor_hash);
+    if (id) perKlant.get(id)?.secties.push(s);
   }
   return { aan: true, perKlant, gebeurtenissen: (gRes.data as OfferteGebeurtenisKort[] | null) || [], klikken };
 }

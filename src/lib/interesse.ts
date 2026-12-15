@@ -6,12 +6,15 @@
  * bellijst, de stamkaart, het Postvak IN, Bezoek → Klanten en de salesmail
  * tonen hetzelfde oordeel over dezelfde weergaven.
  *
- * De site heeft (nog) geen eigen pagina /overstappen: het verhaal staat in het
- * blok "Zo start je" op /werkgevers (niet apart te meten) en in de gids
- * /arbodienst ("hoe overstappen werkt"). Komt er een pagina /overstappen, dan
- * telt die hier vanzelf mee.
+ * Overstappen is geen eigen pagina maar het blok "Zo start je" op /werkgevers
+ * (Rens, 15 dec: "https://react2u.nl/werkgevers#starten — dit is de overstap
+ * pagina"; dezelfde tekst staat op /diensten). Dat blok meet de site apart
+ * (lib/secties.ts, sectie_weergaven): het telt als weergave met het pad
+ * "/werkgevers#starten" zodra het echt in beeld was, niet bij elk bezoek aan
+ * /werkgevers.
  */
 
+import { companyKey } from "./companies";
 import { bedrijfSleutel } from "./klanten";
 
 export type InteresseKey = "contact" | "prijzen" | "overstappen";
@@ -30,13 +33,17 @@ export type Sleutelpagina = {
 export const SLEUTELPAGINAS: Sleutelpagina[] = [
   { key: "contact", label: "Contactformulier", inZin: "het contactformulier", test: /^(\/en)?\/(contact|kennismaken)(\/|$)/, paden: "/contact en /kennismaken" },
   { key: "prijzen", label: "Prijzen", inZin: "de prijzen", test: /^(\/en)?\/(verzuimabonnementen|tarieven|prijzen|prijslijst)(\/|$)/, paden: "/verzuimabonnementen" },
-  { key: "overstappen", label: "Overstappen", inZin: "overstappen", test: /^(\/en)?\/(overstappen|arbodienst)(\/|$)/, paden: "de gids /arbodienst; een pagina /overstappen telt mee zodra die er is" },
+  { key: "overstappen", label: "Overstappen", inZin: "overstappen", test: /^(\/en)?\/(werkgevers|diensten)#starten$/, paden: "het blok Zo start je op /werkgevers#starten (ook op /diensten), als het echt in beeld was" },
 ];
 
 export const SLEUTEL_VOLGORDE: InteresseKey[] = SLEUTELPAGINAS.map((s) => s.key);
 
-/** Eén paginaweergave, genoeg voor dit oordeel. */
-export type Weergave = { path: string; created_at: string };
+/**
+ * Eén paginaweergave, genoeg voor dit oordeel. Een gemeten sectie doet mee
+ * met het pad plus anker ("/werkgevers#starten"). De daghash staat erbij waar
+ * hij bekend is: daarmee zijn de secties van hetzelfde bezoek op te halen.
+ */
+export type Weergave = { path: string; created_at: string; visitor_hash?: string | null };
 
 export type InteresseSignaal = {
   key: InteresseKey;
@@ -98,25 +105,47 @@ export function interesseNaastFormulier(signalen: InteresseSignaal[]): string | 
 
 /* ---------- het bedrijfsnetwerk per kaart ---------- */
 
-type BedrijfSessies = { name: string; sessions: { pages: { path: string; at: string }[] }[] };
+type NetwerkView = { path: string; created_at: string; visitor_hash: string; company: string | null; company_domain?: string | null };
+
+/**
+ * De weergaven vanaf een bedrijfsnetwerk, per bedrijf (de sleutel van
+ * `summarize` in lib/companies.ts), met de daghash erbij: zo komen ook de
+ * gemeten secties van die bezoeken mee.
+ */
+export function netwerkPerBedrijf(views: NetwerkView[]): Map<string, Weergave[]> {
+  const uit = new Map<string, Weergave[]>();
+  for (const v of views) {
+    if (!v.company && !v.company_domain) continue;
+    const key = companyKey(v.company, v.company_domain ?? null);
+    let ws = uit.get(key);
+    if (!ws) uit.set(key, (ws = []));
+    ws.push({ path: v.path, created_at: v.created_at, visitor_hash: v.visitor_hash });
+  }
+  return uit;
+}
 
 /**
  * De paginaweergaven vanaf het bedrijfsnetwerk per kaart (bedrijfsherkenning,
  * lib/companies.ts), op dezelfde sleutel als bezoekPerKlant in lib/klanten.ts.
  * Zo tellen ze mee in de interesse van een kaart die (nog) geen formulier
- * verstuurde of link opende.
+ * verstuurde of link opende. `bedrijven` zijn de herkende bedrijven (zonder de
+ * genegeerde), `perBedrijf` hun weergaven uit {@link netwerkPerBedrijf}.
  */
-export function netwerkWeergaven<T extends { id: string; bedrijf: string; sleutel: string | null }>(klanten: T[], bedrijven: BedrijfSessies[]): Map<string, Weergave[]> {
-  const perSleutel = new Map<string, BedrijfSessies>();
+export function netwerkWeergaven<T extends { id: string; bedrijf: string; sleutel: string | null }>(
+  klanten: T[],
+  bedrijven: { key: string; name: string }[],
+  perBedrijf: Map<string, Weergave[]>,
+): Map<string, Weergave[]> {
+  const perSleutel = new Map<string, string>();
   for (const b of bedrijven) {
     const s = bedrijfSleutel(b.name);
-    if (s && !perSleutel.has(s)) perSleutel.set(s, b);
+    if (s && !perSleutel.has(s)) perSleutel.set(s, b.key);
   }
   const uit = new Map<string, Weergave[]>();
   for (const k of klanten) {
-    const b = perSleutel.get(k.sleutel || bedrijfSleutel(k.bedrijf));
-    if (!b) continue;
-    uit.set(k.id, b.sessions.flatMap((s) => s.pages.map((p) => ({ path: p.path, created_at: p.at }))));
+    const key = perSleutel.get(k.sleutel || bedrijfSleutel(k.bedrijf));
+    const ws = key ? perBedrijf.get(key) : null;
+    if (ws?.length) uit.set(k.id, ws);
   }
   return uit;
 }

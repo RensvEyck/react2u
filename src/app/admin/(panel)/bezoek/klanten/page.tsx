@@ -7,7 +7,7 @@ import { bedrijfSleutel, type Klant } from "@/lib/klanten";
 import {
   besteBelmoment, heatmapRijen, kerncijfers, paginaNaam, routeStatistiek, routes, uurdagRaster, type Ranglijst, type Route,
 } from "@/lib/klantBezoek";
-import { laadKlantenBezoek } from "@/lib/klantBezoekDb";
+import { laadKlantenBezoek, sectiesSinds } from "@/lib/klantBezoekDb";
 import { fetchPageViews } from "@/lib/analyticsDb";
 import { aandeel, interesse as interesseVan, trechter, type InteresseGroep } from "@/lib/interesse";
 import { aanvraagHashes } from "@/lib/interesseDb";
@@ -55,11 +55,13 @@ export default async function KlantenBezoekPagina() {
 
   // De trechter (lib/interesse.ts): over álle bezoekers van de laatste negentig dagen, anoniem per daghash — niet alleen de klanten.
   const sinds90 = new Date(new Date().getTime() - 90 * 86_400_000).toISOString();
-  const [alleBezoekers, aanvragen] = await Promise.all([
+  const [alleBezoekers, aanvragen, alleSecties] = await Promise.all([
     fetchPageViews(sb, sinds90, "id, path, visitor_hash, created_at").catch(() => [] as PageView[]),
     aanvraagHashes(sb, sinds90).catch(() => new Set<string>()),
+    // Het blok "Zo start je" (#starten) telt als overstappen zodra het in beeld was (lib/secties.ts, 0075).
+    sectiesSinds(sb, sinds90).catch(() => []),
   ]);
-  const t = trechter(alleBezoekers, aanvragen);
+  const t = trechter([...alleBezoekers, ...alleSecties], aanvragen);
 
   const kennisPaden = new Set(GIDS_PADEN);
   const perKlant = klanten.map((k) => {
@@ -72,7 +74,7 @@ export default async function KlantenBezoekPagina() {
       views: d.views,
       klikken: data.klikken.filter((kl) => d.views.some((v) => v.visitor_hash === kl.visitor_hash)),
     });
-    return { k, cijfers, routes: kr, bezoekers: d.bezoekers.length, berichten: d.berichten.length, interesse: interesseVan(d.views) };
+    return { k, cijfers, routes: kr, bezoekers: d.bezoekers.length, berichten: d.berichten.length, interesse: interesseVan([...d.views, ...d.secties]) };
   });
   const metBezoek = perKlant.filter((p) => p.cijfers.bezoeken > 0).sort((a, b) => (b.cijfers.laatst || "").localeCompare(a.cijfers.laatst || ""));
   const alleViews = [...data.perKlant.values()].flatMap((d) => d.views);
@@ -99,7 +101,7 @@ export default async function KlantenBezoekPagina() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="trechter-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Van contactformulier naar prijzen en overstappen</h2>
-            <p className="max-w-[80ch] text-[13px] text-black/50">Alle bezoekers van de laatste negentig dagen, anoniem per dag: wie het contactformulier bekeek of een aanvraag stuurde, bekeek die ook de prijzen (/verzuimabonnementen) of overstappen (de gids /arbodienst)?</p>
+            <p className="max-w-[80ch] text-[13px] text-black/50">Alle bezoekers van de laatste negentig dagen, anoniem per dag: wie het contactformulier bekeek of een aanvraag stuurde, bekeek die ook de prijzen (/verzuimabonnementen) of overstappen (het blok Zo start je op /werkgevers, als dat echt in beeld was)?</p>
           </div>
           <p className="text-[12px] text-black/40" data-contact-bekeken={t.contactBekeken}>{t.contactBekeken} {t.contactBekeken === 1 ? "dagbezoeker bekeek" : "dagbezoekers bekeken"} het contactformulier</p>
         </div>

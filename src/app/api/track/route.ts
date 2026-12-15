@@ -6,6 +6,7 @@ import { missingReferrer } from "@/lib/redirects";
 import { mayIdentify, normalizeTracking, TRACKING_DEFAULT, type TrackingSettings } from "@/lib/tracking";
 import { isKlik } from "@/lib/conversions";
 import { recordConversion } from "@/lib/conversionsDb";
+import { isGemetenSectie } from "@/lib/secties";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export async function POST(req: NextRequest) {
       /** Bron en landingspagina uit sessionStorage (BronOnthouden), alleen bij een klik. */
       bron?: string;
       landing?: string;
+      /** Een gemeten sectie die echt in beeld was (SectieTracker, lib/secties.ts, 0075), in plaats van een paginaweergave. */
+      sectie?: string;
     };
     const raw = String(body.path || "");
     if (!isTrackablePath(raw)) return ok();
@@ -66,6 +69,19 @@ export async function POST(req: NextRequest) {
         landingspagina: landing && isTrackablePath(landing) ? normalizePath(landing).slice(0, 200) : null,
         visitor_hash: hash,
       });
+      return ok();
+    }
+
+    // Een sectie die in beeld was ("Zo start je" op /werkgevers): geen nieuwe
+    // paginaweergave, wel dezelfde daghash, zodat hij bij het bezoek hoort.
+    // Alleen secties uit de lijst; zonder IP of zout niets (zie hieronder).
+    if (body.sectie !== undefined) {
+      if (!isGemetenSectie(body.sectie)) return ok();
+      const ip = clientIp(req.headers);
+      const salt = process.env.ANALYTICS_SALT;
+      if (!ip || !salt) return ok();
+      const hash = visitorHash(ip, req.headers.get("user-agent") || "", new Date().toISOString().slice(0, 10), salt);
+      await supabasePublic().from("sectie_weergaven").insert({ path: path.slice(0, 200), sectie: body.sectie, visitor_hash: hash });
       return ok();
     }
 

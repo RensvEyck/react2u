@@ -1,16 +1,32 @@
 import type { supabaseServer } from "./supabase/server";
-import { berichtenVanEmails, viewsVanHashes } from "./klantBezoekDb";
+import { berichtenVanEmails, sectiesVanHashes, viewsVanHashes } from "./klantBezoekDb";
 import { interesse, type InteresseSignaal, type Weergave } from "./interesse";
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
+
+/** Eén weergave per bezoek, pagina en moment: hetzelfde bezoek kan via een link én via het bedrijfsnetwerk binnenkomen. */
+const sleutelVanWeergave = (w: Weergave) => `${w.visitor_hash || ""}|${w.path}|${w.created_at}`;
+
+function voegToe(perId: Map<string, Weergave[]>, gezien: Map<string, Set<string>>, id: string, w: Weergave) {
+  let set = gezien.get(id);
+  if (!set) gezien.set(id, (set = new Set()));
+  const k = sleutelVanWeergave(w);
+  if (set.has(k)) return;
+  set.add(k);
+  let ws = perId.get(id);
+  if (!ws) perId.set(id, (ws = []));
+  ws.push(w);
+}
 
 /**
  * De interesse (lib/interesse.ts) per kaart of lead: de paginaweergaven van de
  * daghashes die aan het bedrijf hangen — de koppelingen via een persoonlijke
  * link (klant_bezoekers, 0071) en de aanvragen op de e-mailadressen
  * (klant_berichten) — plus wat de pagina zelf al weet, zoals de weergaven
- * vanaf het bedrijfsnetwerk (`extra`). Alleen wie minstens één sleutelpagina
- * bekeek staat in het antwoord. Zonder de migratie of het recht: alleen `extra`.
+ * vanaf het bedrijfsnetwerk (`extra`). Bij al die bezoeken komen de gemeten
+ * secties (0075): het blok "Zo start je" telt zo als overstappen. Alleen wie
+ * minstens één sleutelpagina bekeek staat in het antwoord. Zonder de migratie
+ * of het recht: alleen `extra`.
  */
 export async function interessePerId(
   sb: Sb,
@@ -32,13 +48,26 @@ export async function interessePerId(
     if (id && b.visitor_hash && !idVanHash.has(b.visitor_hash)) idVanHash.set(b.visitor_hash, id);
   }
   const perId = new Map<string, Weergave[]>();
-  for (const [id, ws] of opties.extra || []) perId.set(id, [...ws]);
-  for (const v of await viewsVanHashes(sb, idVanHash.keys())) {
+  const gezien = new Map<string, Set<string>>();
+  // De secties horen bij elk bezoek dat meetelt: via een koppeling of via het bedrijfsnetwerk.
+  const sectieIdVanHash = new Map(idVanHash);
+  for (const [id, ws] of opties.extra || []) {
+    for (const w of ws) {
+      voegToe(perId, gezien, id, w);
+      if (w.visitor_hash && !sectieIdVanHash.has(w.visitor_hash)) sectieIdVanHash.set(w.visitor_hash, id);
+    }
+  }
+  const [views, secties] = await Promise.all([
+    viewsVanHashes(sb, idVanHash.keys()),
+    sectiesVanHashes(sb, sectieIdVanHash.keys()).catch(() => []),
+  ]);
+  for (const v of views) {
     const id = idVanHash.get(v.visitor_hash);
-    if (!id) continue;
-    let ws = perId.get(id);
-    if (!ws) perId.set(id, (ws = []));
-    ws.push({ path: v.path, created_at: v.created_at });
+    if (id) voegToe(perId, gezien, id, { path: v.path, created_at: v.created_at, visitor_hash: v.visitor_hash });
+  }
+  for (const v of secties) {
+    const id = sectieIdVanHash.get(v.visitor_hash);
+    if (id) voegToe(perId, gezien, id, v);
   }
   const uit: Record<string, InteresseSignaal[]> = {};
   for (const [id, ws] of perId) {
@@ -48,12 +77,14 @@ export async function interessePerId(
   return uit;
 }
 
-/** Per bericht uit het Postvak IN (en voor de salesmail): wat de afzender die dag op de site bekeek, via de hash op het bericht. */
+/** Per bericht uit het Postvak IN (en voor de salesmail): wat de afzender die dag op de site bekeek, via de hash op het bericht, met de gemeten secties erbij. */
 export async function interessePerBericht(sb: Sb, berichten: { id: string; visitor_hash?: string | null }[]): Promise<Record<string, InteresseSignaal[]>> {
   const metHash = berichten.filter((b) => b.visitor_hash);
   if (!metHash.length) return {};
+  const hashes = metHash.map((b) => b.visitor_hash!);
+  const [views, secties] = await Promise.all([viewsVanHashes(sb, hashes), sectiesVanHashes(sb, hashes).catch(() => [])]);
   const perHash = new Map<string, Weergave[]>();
-  for (const v of await viewsVanHashes(sb, metHash.map((b) => b.visitor_hash!))) {
+  for (const v of [...views, ...secties]) {
     let ws = perHash.get(v.visitor_hash);
     if (!ws) perHash.set(v.visitor_hash, (ws = []));
     ws.push({ path: v.path, created_at: v.created_at });
