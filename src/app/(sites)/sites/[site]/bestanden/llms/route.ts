@@ -21,6 +21,12 @@ ${site.host} is een gratis hulpmiddel van React2u, een gecertificeerde arbodiens
 - [${site.kort}](${siteUrl(site)}): ${site.intro}
 - [Privacy](${siteUrl(site, "/privacy")})
 
+## Verder lezen op react2u.nl
+
+Deze site is het hulpmiddel; de uitleg staat in de gidsen van React2u.
+
+${site.react2u.lees.map((l) => `- [${l.label}](${REACT2U}${l.pad})`).join("\n")}
+
 ## Veelgestelde vragen
 
 ${site.vragen.map((v) => `### ${v.vraag}\n\n${v.antwoord}`).join("\n\n")}

@@ -1,16 +1,22 @@
 "use client";
-import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LuArrowRight, LuArrowUpRight, LuSearch, LuX } from "react-icons/lu";
 import { VRAAG_ONDERWERPEN, zoekVragen, type Verzuimvraag } from "@/lib/verzuimvragen";
 import { useSiteStaat } from "./SiteStaat";
 import { GROOT, LABEL, LIJST_LIJN, RIJ, RIJ_LIJN, RUIMTE, RUIMTE_X, Werkblad, Zij, ZijVoet } from "./Werkblad";
 
 /*
- * verzuimvragen.nl in drie delen die hetzelfde zoekwoord en onderwerp delen
- * (SiteStaat): het zoekvak in de kop met de eerste antwoorden, de index van
- * vier onderwerpen eronder, en de hele lijst. Alle vragen staan in de HTML
- * (details/summary), ook die achter "Toon alle", zodat ze zonder JavaScript
- * en voor zoekmachines te lezen zijn. Niets gaat naar de server.
+ * verzuimvragen.nl in twee delen die hetzelfde zoekwoord en onderwerp delen
+ * (SiteStaat): het werkblad met zoeken en het antwoord, en de hele lijst.
+ *
+ * Aanvullend op react2u.nl, niet ernaast: de antwoorden komen letterlijk uit
+ * de gidsen (lib/verzuimvragen.ts). Alle vragen en de links naar de gids staan
+ * in de HTML (details/summary), maar het antwoord in de lijst verschijnt pas
+ * als de bezoeker de vraag openklapt; het leesvlak van het werkblad vult zijn
+ * antwoord pas in de browser. Zo vindt een zoekmachine het antwoord alleen in
+ * de gids op react2u.nl, en is deze site het register dat ernaar wijst. De
+ * antwoorden gaan wel als data mee naar de browser (om te zoeken en te
+ * tonen); dat is geen tekst op de pagina. Niets gaat naar de server.
  */
 
 const EERST = 12;
@@ -40,13 +46,20 @@ function herkomst(v: Verzuimvraag): string {
   return onderwerp && onderwerp !== v.gids.naam ? `${onderwerp}, ${v.gids.naam}` : v.gids.naam;
 }
 
+const niets = () => () => {};
+/** Waar in de browser, onwaar in de HTML van de server: zo komt een antwoord nooit in de HTML die een zoekmachine leest. */
+function useInBrowser() {
+  return useSyncExternalStore(niets, () => true, () => false);
+}
+
 /** Het antwoord in het zijvlak (en op de telefoon onder de gekozen vraag): het label, de vraag groot, het antwoord. */
 function Antwoord({ v, groot = false }: { v: Verzuimvraag; groot?: boolean }) {
+  const inBrowser = useInBrowser();
   return (
     <article key={v.id} className="ls-in flex flex-col gap-3" aria-label="Antwoord">
       <span className={`truncate ${LABEL}`} style={{ color: "var(--ls-licht)" }}>Uit de gids {v.gids.naam}</span>
-      <h2 className={`ls-kop m-0 ${groot ? "text-[26px] leading-[1.14] xl:text-[30px]" : "text-[22px] leading-[1.2]"}`} style={{ color: "var(--ls-inkt)" }}>{v.vraag}</h2>
-      <p className={`m-0 max-w-[62ch] ${groot ? "text-[16.5px] leading-[1.65]" : "text-[16px] leading-[1.6]"}`} style={{ color: "var(--ls-tekst)" }}>{v.antwoord}</p>
+      <h3 className={`ls-kop m-0 ${groot ? "text-[26px] leading-[1.14] xl:text-[30px]" : "text-[22px] leading-[1.2]"}`} style={{ color: "var(--ls-inkt)" }}>{v.vraag}</h3>
+      <p className={`m-0 max-w-[62ch] ${groot ? "text-[16.5px] leading-[1.65]" : "text-[16px] leading-[1.6]"}`} style={{ color: "var(--ls-tekst)" }}>{inBrowser ? v.antwoord : null}</p>
       <a href={v.gids.href} className="inline-flex items-center gap-1.5 self-start text-[15px] font-semibold underline decoration-[var(--ls-wit-15)] underline-offset-4 hover:decoration-[var(--ls-inkt)]" style={{ color: "var(--ls-inkt)" }}>
         Lees verder in de gids {v.gids.naam}<LuArrowUpRight size={17} aria-hidden />
       </a>
@@ -201,6 +214,15 @@ export default function Vragenlijst({ vragen }: { vragen: Verzuimvraag[] }) {
   const lijst = useMemo(() => zoekVragen(vragen, uitgesteld, onderwerp), [vragen, uitgesteld, onderwerp]);
   const aantalPer = useMemo(() => Object.fromEntries(VRAAG_ONDERWERPEN.map((o) => [o.slug, vragen.filter((v) => v.onderwerp === o.slug).length])), [vragen]);
   const ingeklapt = !alles && !zoek && !onderwerp;
+  // Welke vragen open staan: alleen daarvan staat het antwoord op de pagina.
+  const [geopend, setGeopend] = useState<ReadonlySet<string>>(() => new Set());
+  const wissel = (vraag: string, open: boolean) =>
+    setGeopend((nu) => {
+      if (nu.has(vraag) === open) return nu;
+      const volgende = new Set(nu);
+      if (open) volgende.add(vraag); else volgende.delete(vraag);
+      return volgende;
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -236,7 +258,8 @@ export default function Vragenlijst({ vragen }: { vragen: Verzuimvraag[] }) {
         <ul className="m-0 flex list-none flex-col border-t p-0" style={{ borderColor: "var(--ls-inkt)" }}>
           {lijst.map((v, i) => (
             <li key={v.id} className={ingeklapt && i >= EERST ? "hidden" : undefined}>
-              <details id={`vv-${v.id}`} className="ls-faq group scroll-mt-24 border-b" style={{ borderColor: "var(--ls-lijn)" }}>
+              <details id={`vv-${v.id}`} className="ls-faq group scroll-mt-24 border-b" style={{ borderColor: "var(--ls-lijn)" }}
+                onToggle={(e) => wissel(v.id, e.currentTarget.open)}>
                 <summary className="flex cursor-pointer items-start justify-between gap-6 py-5">
                   <span className="flex flex-col gap-1">
                     <span className="text-[17px] font-semibold leading-[1.4]" style={{ color: "var(--ls-inkt)" }}>{v.vraag}</span>
@@ -245,7 +268,7 @@ export default function Vragenlijst({ vragen }: { vragen: Verzuimvraag[] }) {
                   <span aria-hidden className="ls-faq-plus mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-[20px] leading-none" style={{ background: "var(--ls-vlak)", color: "var(--ls-inkt)" }}>+</span>
                 </summary>
                 <div className="flex flex-col gap-3 pb-6 pr-12">
-                  <p className="m-0 max-w-[760px] text-[16px] leading-[1.7]">{v.antwoord}</p>
+                  {geopend.has(v.id) && <p className="m-0 max-w-[760px] text-[16px] leading-[1.7]">{v.antwoord}</p>}
                   <a href={v.gids.href} className="inline-flex items-center gap-1.5 self-start text-[15px] font-semibold underline-offset-4 hover:underline" style={{ color: "var(--ls-kleur)" }}>
                     Lees verder in de gids {v.gids.naam}<LuArrowUpRight size={16} aria-hidden />
                   </a>

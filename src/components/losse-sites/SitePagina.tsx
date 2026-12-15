@@ -5,6 +5,7 @@ import { jsonLd } from "@/lib/jsonld";
 import { agendaHulp, REACT2U, siteUrl, type LosseSite } from "@/lib/losseSites";
 import type { Verzuimvraag } from "@/lib/verzuimvragen";
 import CheckKaart from "./CheckKaart";
+import DossierLijst from "./DossierLijst";
 import { OverstapKaart } from "./Overstap";
 import OverstapPlanner from "./OverstapPlanner";
 import { PoortwachterKaart, TermijnLijst } from "./Poortwachter";
@@ -48,12 +49,11 @@ function Kaart({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[]
 
 /**
  * Het hulpmiddel voluit, onder het werkblad: op elke site dezelfde inleiding
- * (kop en één alinea), daaronder wat de site eigen heeft. De check van
- * loonsanctiecheck.nl staat helemaal in het werkblad en heeft dit deel niet.
+ * (kop en één alinea), daaronder wat de site eigen heeft: de twaalf stukken,
+ * de termijnen, alle vragen, de vergelijker of de overstap met opzegbrief.
  */
 function Voluit({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[]; hulp: string }) {
-  if (site.slug === "loonsanctiecheck") return null;
-  const anker = { poortwachterwijzer: "termijnen", verzuimvragen: "vragen", arbodienstvergelijken: "vergelijker", arbodienstoverstappen: undefined }[site.slug];
+  const anker = { loonsanctiecheck: "stukken", poortwachterwijzer: "termijnen", verzuimvragen: "vragen", arbodienstvergelijken: "vergelijker", arbodienstoverstappen: undefined }[site.slug];
   return (
     <section id={anker} aria-labelledby="voluit-kop" className="scroll-mt-4 bg-white">
       <div className={`${BREEDTE} flex flex-col gap-10 border-t pb-16 pt-14 md:pb-24 md:pt-20`} style={{ borderColor: "var(--ls-lijn)" }}>
@@ -61,6 +61,7 @@ function Voluit({ site, vragen, hulp }: { site: LosseSite; vragen: Verzuimvraag[
           <h2 id="voluit-kop" className={H2} style={{ color: "var(--ls-inkt)" }}>{site.hulpmiddel.titel}</h2>
           <p className="m-0 text-[17px] leading-[1.65]">{site.hulpmiddel.tekst}</p>
         </div>
+        {site.slug === "loonsanctiecheck" && <DossierLijst />}
         {site.slug === "poortwachterwijzer" && <TermijnLijst gids={`${REACT2U}/wet-verbetering-poortwachter`} />}
         {site.slug === "verzuimvragen" && <Vragenlijst vragen={vragen} />}
         {site.slug === "arbodienstvergelijken" && <Vergelijker />}
@@ -151,8 +152,10 @@ export default function SitePagina({ site, contact, vragen = [] }: { site: Losse
       <Held site={site} />
 
       {/* Het hulpmiddel, op wit onder de kop. */}
-      <section aria-label={site.hulpmiddel.kop} className={`bg-white ${site.slug === "arbodienstvergelijken" ? "ls-niet-printen" : ""}`}>
+      <section aria-labelledby="hulpmiddel-kop" className={`bg-white ${site.slug === "arbodienstvergelijken" ? "ls-niet-printen" : ""}`}>
         <div className={`${BREEDTE} pb-16 pt-10 md:pb-24 md:pt-16`}>
+          {/* De kop van dit deel, voor schermlezers en de opbouw van de pagina; wat in het hulpmiddel staat, zit een niveau lager (h3). */}
+          <h2 id="hulpmiddel-kop" className="sr-only">{site.hulpmiddel.kop}</h2>
           <div id="hulpmiddel" className="scroll-mt-6">
             <Kaart site={site} vragen={vragen} hulp={hulp} />
           </div>

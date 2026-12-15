@@ -51,7 +51,6 @@ describe("de vijf losse sites", () => {
 
   it("verwijzen naar react2u.nl met een pad dat daar bestaat", () => {
     for (const s of LOSSE_SITES) {
-      expect(s.react2u.kop.length, s.slug).toBeGreaterThan(10);
       for (const l of [s.react2u.knop, ...s.react2u.lees]) expect(l.pad, s.slug).toMatch(/^\/[a-z0-9\-/#]+$/);
     }
   });

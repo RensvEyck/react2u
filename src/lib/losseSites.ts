@@ -72,12 +72,11 @@ export type LosseSite = {
   /** Eén regel voor de kaart op de andere vier sites. */
   kort: string;
   /**
-   * "Zo helpt React2u": de verwijzing naar react2u.nl, met de dienst die erbij
-   * hoort en de gidsen. De teksten volgen wat react2u.nl zelf zegt.
+   * De verwijzing naar react2u.nl: de dienst bij het contactblok en de gidsen
+   * bij de vragen. De site is het hulpmiddel, de uitleg staat op react2u.nl;
+   * daarom geen eigen tekst over React2u hier die react2u.nl al heeft.
    */
   react2u: {
-    kop: string;
-    tekst: string;
     /** De hoofdknop op de kaart van de dienst. */
     knop: { label: string; pad: string };
     /** Verder lezen op react2u.nl. */
@@ -112,18 +111,18 @@ export const LOSSE_SITES: LosseSite[] = [
       tekst: "Bij ziekte betaal je twee jaar loon door. Vindt UWV dat er te weinig aan re-integratie is gedaan, dan komt daar tot 52 weken bij: de loonsanctie.",
     },
     foto: KOP_FOTO,
-    seoTitel: "Loonsanctie check: hoe groot is je risico? • loonsanctiecheck.nl",
+    seoTitel: "Loonsanctiecheck: test je dossier in 12 vragen • loonsanctiecheck.nl",
     seoOmschrijving:
-      "Twaalf vragen over het re-integratiedossier van je zieke medewerker, langs de punten waar UWV op let. Zie je risico op een loonsanctie en wat je nu nog herstelt.",
+      "Test je re-integratiedossier in twaalf vragen, langs de punten waar UWV op let. Zie je risico op een loonsanctie en per ontbrekend stuk wat je nog herstelt.",
     eyebrow: "Voor werkgevers met een zieke medewerker",
-    h1: "Hoe groot is jouw risico op een loonsanctie?",
+    h1: "Loop je risico op een loonsanctie? Check je dossier.",
     intro:
       "Twaalf vragen over het re-integratiedossier, langs de punten waar UWV naar kijkt als je medewerker de WIA aanvraagt. Je ziet meteen waar het dossier zwak is en wat je nu nog kunt herstellen.",
     belofte: ["Gratis en zonder account", "Je antwoorden blijven in je browser", "Gemaakt door casemanagers van een gecertificeerde arbodienst"],
     hulpmiddel: {
       kop: "De check",
-      titel: "Twaalf vragen over je re-integratiedossier",
-      tekst: "Beantwoord elke vraag met ja, nee of weet ik niet. Weet je het niet, dan telt het als een risico: een stap die je niet kunt laten zien, bestaat voor UWV niet.",
+      titel: "Twaalf stukken in je dossier, en wat je doet als er een ontbreekt",
+      tekst: "Dit zijn de punten waar de check naar vraagt, in de volgorde waarin ze spelen. Bij elk stuk staat wat er in het dossier hoort, wie het levert en wat je nog kunt doen als het ontbreekt.",
     },
     stappen: [
       { titel: "Beantwoord twaalf vragen", tekst: "Over de probleemanalyse, het plan van aanpak, de evaluaties, het tweede spoor en de rest van het dossier." },
@@ -182,10 +181,8 @@ export const LOSSE_SITES: LosseSite[] = [
       punten: ["Een casemanager die dagelijks dossiers voor UWV opbouwt", "Ook als je nu bij een andere arbodienst zit", "Vrijblijvend"],
       knop: "Vraag een casemanager",
     },
-    kort: "Hoe groot is je risico op een loonsanctie?",
+    kort: "Test je re-integratiedossier in twaalf vragen",
     react2u: {
-      kop: "Liever iemand die het dossier voor je bewaakt?",
-      tekst: "Een vaste casemanager van React2u houdt elke termijn in de gaten, de bedrijfsarts doet de beoordeling en het dossier is altijd compleet voor UWV. Ook als je nu nog bij een andere arbodienst zit.",
       knop: { label: "Meer over React2u Recover", pad: "/recover" },
       lees: [
         { label: "Gids: wat is een loonsanctie en hoe voorkom je hem?", pad: "/loonsanctie" },
@@ -208,13 +205,13 @@ export const LOSSE_SITES: LosseSite[] = [
       tekst: "De Wet verbetering poortwachter legt vast wie wanneer wat doet. Vul de eerste ziektedag in en elk moment krijgt een datum.",
     },
     foto: KOP_FOTO,
-    seoTitel: "Poortwachter termijnen op datum • poortwachterwijzer.nl",
+    seoTitel: "Poortwachter: welke termijn is nu aan de beurt? • poortwachterwijzer.nl",
     seoOmschrijving:
-      "Vul de eerste ziektedag in en zie elke termijn uit de Wet verbetering poortwachter als datum: probleemanalyse, plan van aanpak, evaluaties, ziekmelding bij UWV en de WIA-aanvraag.",
+      "Zie welke termijn uit de Wet verbetering poortwachter nu aan de beurt is, hoeveel dagen je nog hebt en wat erin moet. Met een mail een week vooraf, als je wilt.",
     eyebrow: "Wet verbetering poortwachter, op datum",
-    h1: "Welke poortwachtertermijn komt eraan, en wanneer?",
+    h1: "Welke poortwachtertermijn is nu aan de beurt?",
     intro:
-      "Vul de eerste ziektedag in en zie elke stap uit de Wet verbetering poortwachter als datum, van de probleemanalyse in week 6 tot de WIA-aanvraag. Met één klik in je agenda.",
+      "Vul de eerste ziektedag in en zie welke stap uit de Wet verbetering poortwachter nu speelt en hoeveel dagen je nog hebt. Wil je niets missen, dan krijg je een mail een week voor elke termijn.",
     belofte: ["Alle termijnen, ook de evaluaties tussendoor", "In je agenda met één klik", "Geen website van UWV, maar van de casemanagers van React2u"],
     hulpmiddel: {
       kop: "De planner",
@@ -276,10 +273,8 @@ export const LOSSE_SITES: LosseSite[] = [
       punten: ["Eén vaste casemanager die je bedrijf kent", "Elk dossier volgens de Wet verbetering poortwachter", "Vrijblijvend"],
       knop: "Vraag een casemanager",
     },
-    kort: "Welke poortwachtertermijn komt eraan, en wanneer?",
+    kort: "Welke poortwachtertermijn is nu aan de beurt?",
     react2u: {
-      kop: "Liever dat iemand de termijnen voor je bewaakt?",
-      tekst: "Een vaste casemanager van React2u houdt elke termijn in de gaten, de bedrijfsarts doet de beoordeling en het dossier is altijd compleet voor UWV. Ook als je nu nog bij een andere arbodienst zit.",
       knop: { label: "Meer over React2u Recover", pad: "/recover" },
       lees: [
         { label: "Gids: de stappen van de Wet verbetering poortwachter", pad: "/wet-verbetering-poortwachter" },
@@ -311,7 +306,7 @@ export const LOSSE_SITES: LosseSite[] = [
       "Ruim negentig vragen die werkgevers ons stellen, op één plek en doorzoekbaar, elk met de gids waar het antwoord staat. Staat je vraag er niet bij? Stel hem, en een casemanager antwoordt binnen één werkdag.",
     belofte: ["Doorzoekbaar per onderwerp", "Antwoord van een casemanager, niet van een chatbot", "Over de werkgeverskant, niets medisch"],
     hulpmiddel: {
-      kop: "Alle vragen",
+      kop: "Zoek je vraag",
       titel: "Ruim negentig verzuimvragen, met antwoord",
       tekst: "Zoek op een woord of kies een onderwerp. Bij elke vraag staat de gids met het hele antwoord.",
     },
@@ -360,8 +355,6 @@ export const LOSSE_SITES: LosseSite[] = [
     },
     kort: "Ruim negentig verzuimvragen van werkgevers, met antwoord",
     react2u: {
-      kop: "Liever een casemanager die je organisatie kent?",
-      tekst: "Bij React2u krijg je geen keuzemenu, maar een vaste casemanager die jouw organisatie en je mensen kent. Van de eerste ziektedag tot volledig herstel.",
       knop: { label: "Meer over React2u Recover", pad: "/recover" },
       lees: [
         { label: "De kennisbank van React2u: verzuim, re-integratie en de regels", pad: "/kennis" },
@@ -455,8 +448,6 @@ export const LOSSE_SITES: LosseSite[] = [
     },
     kort: "Zet arbodiensten naast elkaar op service en kosten",
     react2u: {
-      kop: "Ook React2u bekijken?",
-      tekst: "React2u maakte deze vergelijker en staat er zelf in, met eigen antwoorden en de prijzen uit de openbare prijslijst. Bij React2u heb je één vaste casemanager die je organisatie en je mensen kent.",
       knop: { label: "Bekijk de tarieven van React2u", pad: "/verzuimabonnementen" },
       lees: [
         { label: "Gids: wat doet een arbodienst en hoe kies je er een?", pad: "/arbodienst" },
@@ -548,8 +539,6 @@ export const LOSSE_SITES: LosseSite[] = [
     },
     kort: "Op tijd opzeggen en zonder gat overstappen",
     react2u: {
-      kop: "Overstappen naar React2u?",
-      tekst: "Al een arbodienst? Overstappen is minder werk dan je denkt. Lopende verzuimdossiers nemen we over, zodat er geen termijn wordt gemist.",
       knop: { label: "Zo start je bij React2u", pad: "/werkgevers#starten" },
       lees: [
         { label: "Gids: wat doet een arbodienst en hoe kies je er een?", pad: "/arbodienst" },

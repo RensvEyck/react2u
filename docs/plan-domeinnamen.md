@@ -17,9 +17,9 @@ niet geholpen, dus gaan we ze zoals het eerste plan los lanceren".
 
 | Domein | Hulpmiddel | Belofte |
 |---|---|---|
-| loonsanctiecheck.nl | De check, twaalf vragen | Hoe groot is je risico op een loonsanctie? |
-| poortwachterwijzer.nl | De planner met agendabestand | Welke termijn komt eraan, en wanneer? |
-| verzuimvragen.nl | 92 vragen met antwoord, doorzoekbaar | Welke vraag over verzuim heb jij? |
+| loonsanctiecheck.nl | De check, twaalf vragen, en de twaalf stukken op volgorde van de week | Loop je risico op een loonsanctie? Check je dossier. |
+| poortwachterwijzer.nl | De planner met agendabestand en herinnering per mail | Welke poortwachtertermijn is nu aan de beurt? |
+| verzuimvragen.nl | 92 vragen, doorzoekbaar; het antwoord bij openklappen, met de link naar de gids | Welke vraag over verzuim heb jij? |
 | arbodienstvergelijken.nl | Drie arbodiensten naast elkaar, op service en kosten | Wat kost een arbodienst echt? |
 | arbodienstoverstappen.nl | Uiterste opzegdatum, zeven stappen, opzegbrief als Word | Wanneer moet je opzeggen? |
 

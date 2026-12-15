@@ -204,7 +204,7 @@ export default function CheckKaart({ gids }: { gids: string }) {
   const zwakToon = u.zwak.slice(0, alles ? undefined : 3);
   const vlak = klaar ? (
     <section aria-label="Uitkomst" className={`ls-in flex min-w-0 flex-col gap-7 ${RUIMTE}`}>
-      <h2 ref={kopRef} tabIndex={-1} className="sr-only">Uitkomst</h2>
+      <h3 ref={kopRef} tabIndex={-1} className="sr-only">Uitkomst</h3>
       <div className="flex flex-col gap-3">
         <span className={LABEL} style={{ color: "var(--ls-kleur)" }}>
           {u.zwak.length === 0 ? "Niets ontbreekt" : `${u.zwak.length} van ${vragen.length} ${u.zwak.length === 1 ? "punt ontbreekt" : "punten ontbreken"} of ${u.zwak.length === 1 ? "is" : "zijn"} onzeker`}
@@ -213,7 +213,7 @@ export default function CheckKaart({ gids }: { gids: string }) {
       </div>
       {u.zwak.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h3 className="ls-kop m-0 text-[22px] leading-[1.2] md:text-[24px]" style={{ color: "var(--ls-inkt)" }}>Wat ontbreekt, zwaarste eerst</h3>
+          <h4 className="ls-kop m-0 text-[22px] leading-[1.2] md:text-[24px]" style={{ color: "var(--ls-inkt)" }}>Wat ontbreekt, zwaarste eerst</h4>
           <ol className="m-0 mt-3 flex list-none flex-col p-0">
             {zwakToon.map((v, i) => (
               <li key={v.id} className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3 border-t py-4" style={{ borderColor: "var(--ls-lijn)" }}>
@@ -251,7 +251,7 @@ export default function CheckKaart({ gids }: { gids: string }) {
       </div>
       <fieldset key={vraag!.id} className="ls-in m-0 mt-6 flex min-w-0 flex-col border-0 p-0 lg:mt-8" aria-describedby={`${id}-waarom`}>
         <legend className="contents">
-          <h2 ref={kopRef} tabIndex={-1} className="ls-kop m-0 max-w-[620px] text-[26px] leading-[1.18] outline-none md:text-[32px] md:leading-[1.14] xl:text-[36px]" style={{ color: "var(--ls-inkt)" }}>{vraag!.vraag}</h2>
+          <h3 ref={kopRef} tabIndex={-1} className="ls-kop m-0 max-w-[620px] text-[26px] leading-[1.18] outline-none md:text-[32px] md:leading-[1.14] xl:text-[36px]" style={{ color: "var(--ls-inkt)" }}>{vraag!.vraag}</h3>
         </legend>
         <p id={`${id}-waarom`} className="m-0 mt-4 max-w-[560px] text-[16.5px] leading-[1.55] md:text-[17px]" style={{ color: "var(--ls-grijs)" }}>{vraag!.waarom}</p>
         <div className="mt-7 grid grid-cols-[1fr_1fr_1.5fr] gap-2 md:mt-8 md:grid-cols-[1fr_1fr_1.35fr] md:gap-3">

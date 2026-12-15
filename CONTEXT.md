@@ -3605,6 +3605,15 @@ Vercel-project als react2u.nl.
   de telefoon staat het invullen boven de uitkomst. Een nieuw hulpmiddel
   bouw je met `Werkblad`, `Zij`, `Uitkomst`, `Getal` en `ZijVoet`, niet met
   een eigen indeling.
+- **Aanvullend op react2u.nl.** Rens op 15 december 2026: "maak het
+  perfecte sites complementair aan React2u.nl". De site is het hulpmiddel,
+  de uitleg staat in de gidsen op react2u.nl, en elke site linkt daarheen
+  (*Verder lezen*, en in llms.txt). Geen tekst overnemen die react2u.nl al
+  heeft: de antwoorden van verzuimvragen.nl staan alleen in de gids, op de
+  site verschijnen ze pas bij openklappen. Titel en kop van een site wijken
+  af van de hulpmiddelpagina op react2u.nl over hetzelfde onderwerp.
+  Controleren kan met een vergelijking zin voor zin van de HTML van beide
+  (lokaal, alleen lezen).
 - **Hoe een verzoek loopt.** De middleware ziet de host
   (`siteVoorHost`) en herschrijft naar `/sites/<slug>/…`. robots.txt,
   sitemap.xml, llms.txt, de pictogrammen, og.png en agenda.ics gaan naar

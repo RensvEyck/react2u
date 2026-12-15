@@ -89,9 +89,17 @@ Resend-koppeling vragen, voor vijf pagina's.
   `docs/plan-domeinnamen.md`). Daarna volgt een controle met het paneel
   *Losse sites* op /admin/seo.
 - **Google** ziet vijf nieuwe, kleine sites met elk een eigen onderwerp. Ze
-  linken naar react2u.nl, maar zijn geen kopie ervan: de teksten zijn eigen,
-  en de vragen op verzuimvragen.nl zijn korte antwoorden met een link naar de
-  gids.
+  vullen react2u.nl aan in plaats van ermee te concurreren (Rens, 15 december
+  2026: "maak het perfecte sites complementair aan React2u.nl"): de site is
+  het hulpmiddel, de uitleg staat in de gidsen op react2u.nl. Een controle
+  zin voor zin vond daarna nog één gedeelde zin (de eerste vraag van de
+  check). De antwoorden op verzuimvragen.nl komen letterlijk uit de gidsen;
+  daarom staan in de HTML alleen de vragen en de links naar de gids, en
+  verschijnt het antwoord pas als de bezoeker de vraag openklapt. Titels en
+  koppen wijken af van de hulpmiddelpagina's op react2u.nl
+  (/kennis/loonsanctie-check, /kennis/poortwachter-planner): de losse sites
+  richten zich op het dossier testen en op wat nu aan de beurt is, met de
+  herinnering per mail die react2u.nl niet heeft.
 - **Nieuwe pagina's** op een site horen in de route group en in
   `sitemap` (`bestanden/kaart`). Een nieuwe site komt in `LOSSE_SITES` en in
   `LOSSE_SITE_HOSTS_PATROON`; een test bewaakt dat middleware en

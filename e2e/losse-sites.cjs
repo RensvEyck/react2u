@@ -26,8 +26,8 @@ async function totDat(cond, ms = 20000) {
 
 const POORT = new URL(BASIS).port || "80";
 const SITES = {
-  loonsanctiecheck: { kleur: "#B3121F", h1: "Hoe groot is jouw risico op een loonsanctie?" },
-  poortwachterwijzer: { kleur: "#007A6D", h1: "Welke poortwachtertermijn komt eraan, en wanneer?" },
+  loonsanctiecheck: { kleur: "#B3121F", h1: "Loop je risico op een loonsanctie? Check je dossier." },
+  poortwachterwijzer: { kleur: "#007A6D", h1: "Welke poortwachtertermijn is nu aan de beurt?" },
   verzuimvragen: { kleur: "#C2105E", h1: "Welke vraag over verzuim heb jij?" },
   arbodienstvergelijken: { kleur: "#1C6A93", h1: "Welke arbodienst past bij jouw bedrijf, en wat kost hij echt?" },
   arbodienstoverstappen: { kleur: "#A35700", h1: "Wanneer moet je je arbodienst opzeggen om op tijd over te stappen?" },
@@ -242,6 +242,10 @@ let huidige = null;
   check(await totDat(async () => (await treffers.nth(0).getAttribute("aria-current")) === "true", 5000), "klikken kiest een vraag");
   const id = await page.locator("#vragen details").first().getAttribute("id");
   check(/^vv-/.test(id || "") && (await page.locator("#vragen details").count()) >= 12, "alle vragen staan ook als lijst in de HTML, voor zoekmachines");
+  const eersteVraag = page.locator("#vragen details").first();
+  check(await eersteVraag.locator("p").count() === 0 && await eersteVraag.locator('a[href^="https://react2u.nl/"]').count() === 1, "dicht: alleen de vraag en de link naar de gids, het antwoord staat op react2u.nl");
+  await eersteVraag.locator("summary").click();
+  check(await totDat(async () => (await eersteVraag.locator("p").count()) === 1, 5000), "opengeklapt: het antwoord verschijnt");
   const telTekst = () => page.locator("#vragen p[aria-live]").innerText();
   await page.getByLabel("Zoek in de vragen").fill("");
   await totDat(async () => /^\d+ vragen/.test(await telTekst()), 5000);
