@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  LuArrowLeft, LuChevronLeft, LuChevronRight, LuCircleDashed, LuDownload, LuLink2, LuMessageSquareText, LuPlus, LuTarget, LuTrash2,
+  LuArrowLeft, LuCheck, LuChevronLeft, LuChevronRight, LuCircleDashed, LuDownload, LuLink2, LuMessageSquareText, LuPlus, LuTarget, LuTrash2,
   LuMegaphone, LuSend, LuTrendingDown, LuTrendingUp, LuTriangleAlert, LuUserPlus,
 } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
@@ -120,6 +120,8 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
             <Kerncijfer label="Kennis" waarde={cijferTekst(o.team.kennis.gem)} achter={o.team.kennis.n ? "gemiddeld" : undefined} sub={verschil("kennis")} />
           </div>
 
+          <Invullen collegas={o.collegas} weken={o.verstreken} k={k} />
+
           <section className="acard p-6" aria-labelledby="team-kop">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
               <h2 id="team-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Het team per week</h2>
@@ -168,6 +170,85 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
       )}
     </div>
   );
+}
+
+/**
+ * Wie welke week invulde (15 dec 2026), in één oogopslag: per collega een rij,
+ * per verstreken week een stip. Dezelfde telling als "x van y weken ingevuld"
+ * op de kaart van de collega; een week van vóór iemands komst blijft leeg.
+ */
+function Invullen({ collegas, weken, k }: { collegas: Collega[]; weken: string[]; k: Kwartaal }) {
+  if (weken.length === 0) return null;
+  return (
+    <section className="acard p-6" id="invullen" aria-labelledby="invullen-kop">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="invullen-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Wie vulde in</h2>
+        <p className="text-[12.5px] text-black/40">Per week van {kwartaalLabel(k)}. Een week is te wijzigen tot en met de zondag erna.</p>
+      </div>
+      {/* relative: anders ontsnappen de sr-only-labels in de cellen aan de scroll en wordt de pagina breder.
+          flex-row-reverse: op een smal scherm begint de scroll rechts, bij de laatste weken; de namen blijven links staan. */}
+      <div className="relative flex flex-row-reverse overflow-x-auto">
+        <table className="w-full min-w-max shrink-0 border-separate border-spacing-y-1 text-[13px]">
+          <caption className="sr-only">Wie de weekevaluatie invulde, per collega en per week van {kwartaalLabel(k)}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="sticky left-0 z-[1] bg-white pr-4 text-left text-[11.5px] font-bold uppercase tracking-[0.07em] text-black/35">Collega</th>
+              {weken.map((w) => (
+                <th key={w} scope="col" title={weekTitel(w)} className="min-w-[30px] px-0.5 text-center text-[11.5px] font-semibold tabular-nums text-black/40">
+                  <span className="sr-only">Week </span>{weekKort(w).replace("wk ", "")}
+                </th>
+              ))}
+              <th scope="col" className="pl-3 text-right text-[11.5px] font-bold uppercase tracking-[0.07em] text-black/35">Ingevuld</th>
+            </tr>
+          </thead>
+          <tbody>
+            {collegas.map((c) => {
+              const ingevuld = new Set(c.deelname.ingevuld);
+              const gemist = new Set(c.deelname.gemist);
+              const open = new Set(c.deelname.open);
+              return (
+                <tr key={c.d.user_id}>
+                  <th scope="row" className="sticky left-0 z-[1] max-w-[200px] truncate bg-white pr-4 text-left font-semibold">
+                    <a href={`#collega-${c.d.user_id}`} className="text-[#1c1a4e] hover:text-[#312e82] hover:underline">{c.naam}</a>
+                  </th>
+                  {weken.map((w) => {
+                    const stand = ingevuld.has(w) ? "ingevuld" : gemist.has(w) ? "gemist" : open.has(w) ? "open" : "geen";
+                    return (
+                      <td key={w} className="px-0.5 text-center" title={`${weekTitel(w)}: ${STIP[stand].label}`}>
+                        <Stip stand={stand} />
+                        <span className="sr-only">{STIP[stand].label}</span>
+                      </td>
+                    );
+                  })}
+                  <td className="whitespace-nowrap pl-3 text-right tabular-nums text-black/55">{c.deelname.ingevuld.length} van {c.deelname.verwacht}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-black/45" aria-hidden>
+        {(["ingevuld", "gemist", "open", "geen"] as const).map((s) => (
+          <li key={s} className="flex items-center gap-1.5"><Stip stand={s} /> {STIP[s].label}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+type StipStand = "ingevuld" | "gemist" | "open" | "geen";
+const STIP: Record<StipStand, { label: string }> = {
+  ingevuld: { label: "ingevuld" },
+  gemist: { label: "gemist" },
+  open: { label: "nog te doen" },
+  geen: { label: "telde nog niet mee" },
+};
+
+function Stip({ stand }: { stand: StipStand }) {
+  if (stand === "ingevuld") return <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#0e9f8a] text-[11px] text-white" aria-hidden><LuCheck /></span>;
+  if (stand === "gemist") return <span className="inline-block h-[18px] w-[18px] rounded-full bg-[#fff1dc] ring-1 ring-inset ring-[#c77700]/45" aria-hidden />;
+  if (stand === "open") return <span className="inline-block h-[18px] w-[18px] rounded-full border-[1.5px] border-dashed border-black/25" aria-hidden />;
+  return <span className="inline-block h-[2px] w-[10px] rounded-full bg-black/15 align-middle" aria-hidden />;
 }
 
 function plusWeek(week: string, n: number): string {

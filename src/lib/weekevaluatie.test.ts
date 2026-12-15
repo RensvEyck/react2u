@@ -5,7 +5,7 @@ import {
   maandenInKwartaal, maandOverzicht, magWijzigen, meldingen, meldingInhoud, meldingMail, momenten, normaliseerAntwoorden, openWeken, perWeek,
   plusKwartalen, SCHALEN, schalenZin, signaal, signaalMail, signalen, sluitOp, teksten, telKeuzes, TEKSTVRAGEN, teltVoor, trend, trendTekst, VRAGEN,
   verloop, VERLOOP_SCHALEN,
-  vragenVoorWeek, weekStand, weekTitel, wekenInKwartaal, wieHerinneren, zwaarsteWeken, type Antwoorden, type Deelnemer, type Doel, type Evaluatie,
+  vragenVoorWeek, weekStand, weekTitel, wekenInKwartaal, wieHerinneren, wieVuldeIn, zwaarsteWeken, type Antwoorden, type Deelnemer, type Doel, type Evaluatie,
 } from "./weekevaluatie";
 
 const ev = (user_id: string, week: string, antwoorden: Antwoorden = { cijfer: 7 }): Evaluatie => ({
@@ -370,6 +370,20 @@ describe("wie doet mee en wie miste", () => {
     expect(wieHerinneren([NOOR, SAM, RENS], evaluaties, "2026-11-16").map((d) => d.user_id)).toEqual(["noor"]);
     expect(wieHerinneren([NOOR, SAM, RENS], [...evaluaties, ev("rens", "2026-10-05")], "2026-11-16").map((d) => d.user_id)).toEqual(["noor", "rens"]);
     expect(wieHerinneren([{ ...SAM, sinds: "2026-11-23" }], [], "2026-11-16")).toEqual([]);
+  });
+
+  it("zet per week wie invulde op volgorde van invullen, en wie nog niet (niet wie pas later kwam)", () => {
+    const week = "2026-12-07";
+    const evaluaties = [
+      { ...ev("sam", week), created_at: "2026-12-11T17:08:00Z" },
+      { ...ev("noor", week), created_at: "2026-12-11T16:01:00Z" },
+      ev("noor", "2026-11-30"),
+    ];
+    const laat = { user_id: "kim", email: "kim@react2u.test", rol: "werknemer", sinds: "2026-12-14" };
+    const r = wieVuldeIn([NOOR, SAM, RENS, laat], evaluaties, week);
+    expect(r.ingevuld.map((d) => [d.user_id, d.op])).toEqual([["noor", "2026-12-11T16:01:00Z"], ["sam", "2026-12-11T17:08:00Z"]]);
+    expect(r.nogNiet.map((d) => d.user_id)).toEqual(["rens"]);
+    expect(wieVuldeIn([NOOR, SAM], evaluaties, "2026-12-14")).toEqual({ ingevuld: [], nogNiet: [NOOR, SAM] });
   });
 
   it("schrijft de herinnering, met de maandvragen en de terugblik in de weken waarin ze staan", () => {

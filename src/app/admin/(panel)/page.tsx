@@ -38,7 +38,8 @@ import { haalIdeeenKort } from "@/lib/ideeenDb";
 import WaarnemingKaart from "@/components/admin/waarneming/WaarnemingKaart";
 import { haalWaarnemingKort } from "@/lib/waarnemingDb";
 import { teLaat } from "@/lib/overleg";
-import { haalSignalen } from "@/lib/weekevaluatieDb";
+import { haalTeamKort } from "@/lib/weekevaluatieDb";
+import TeamWeekKaart from "@/components/admin/TeamWeekKaart";
 import { haalPrognose } from "@/lib/prognoseDb";
 import { fteTekst, maandLang } from "@/lib/prognose";
 import { weekNummer } from "@/lib/uren";
@@ -64,8 +65,9 @@ export default async function AdminDashboard() {
   const contentPerms = can("paginas") || can("blog") || can("vacatures") || can("instellingen") || can("seo");
   // Offertes, brochures en contracten: eigen zes query's, tegelijk met de rest gestart.
   const verkoopRes = can("bellijst") ? haalVerkoop(sb, now) : Promise.resolve(null);
-  // Twee zware weken bij een collega (0045): voor wie het kwartaaloverzicht van de weekevaluaties mag zien.
-  const signalenRes = can("omzet") ? haalSignalen(sb, datumOver(0, now)) : Promise.resolve([]);
+  // Het team in de weekevaluaties (0044, 0045): wie de open weken invulde en twee zware weken bij een collega,
+  // voor wie het kwartaaloverzicht mag zien. Een fout laat het dashboard staan.
+  const teamRes = can("omzet") ? haalTeamKort(sb, datumOver(0, now)).catch(() => null) : Promise.resolve(null);
   // De prognose (0049): alleen het advies, en alleen als er geworven moet worden. Een fout laat het dashboard staan.
   const prognoseRes = can("omzet") ? haalPrognose(sb, undefined, null, now).then((p) => p.advies).catch(() => null) : Promise.resolve(null);
   // De eigen weekevaluatie (0044): welke van de twee open weken nog niet ingevuld is. Vóór de migratie: een fout, en dan niets.
@@ -206,7 +208,8 @@ export default async function AdminDashboard() {
   // Zonder de tabel (vóór 0044) is er een fout en geen data; dan tonen we niets.
   const evalIngevuld = new Set((((evalRes as { data?: { week: string }[] | null }).data) || []).map((r) => r.week));
   const evalOpen = can("weekevaluatie") && !(evalRes as { error?: unknown }).error ? openEvalWeken.filter((w) => !evalIngevuld.has(w)) : [];
-  const zwareWeken = await signalenRes;
+  const team = await teamRes;
+  const zwareWeken = team?.signalen ?? [];
   const inwerk = await inwerkRes;
   const eigenReis = inwerk.ok && inwerk.data && inwerk.data.reis.aan && !inwerk.data.reis.afgerond_at ? inwerk.data : null;
   const eigenStand = eigenReis ? reisStand(eigenReis.reis, eigenReis.stappen, eigenReis.voortgang, datumOver(0, now)) : null;
@@ -333,6 +336,8 @@ export default async function AdminDashboard() {
           <span className="abtn-ghost !py-2 text-[13.5px]">Naar het bord</span>
         </Link>
       )}
+
+      {team && team.deelnemers > 0 && <TeamWeekKaart weken={team.weken} vandaag={datumOver(0, now)} />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {can("postvak") && (

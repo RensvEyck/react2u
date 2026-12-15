@@ -168,6 +168,7 @@ insert into public.weekevaluatie_doelen (id, user_id, jaar, kwartaal, titel, toe
   await w.keyboard.press("Escape");
   check((await w.locator("#mijn-verloop").innerText()).includes("Na je eerste weekevaluatie"), "Mijn verloop wacht op de eerste week van het kwartaal");
   check(!(await w.locator("#weekevaluatie-signalen").count()), "geen signalen over collega's voor een werknemer");
+  check(!(await w.locator("#weekevaluatie-team").count()), "en geen overzicht van wie invulde");
   for (const pad of ["/admin/omzet", "/admin/weekevaluatie/team", "/admin/bellijst"]) {
     await w.goto(`${BASIS}${pad}`);
     check(new URL(w.url()).pathname === "/admin", `${pad} stuurt de werknemer terug naar het dashboard`);
@@ -335,12 +336,28 @@ insert into public.weekevaluatie_doelen (id, user_id, jaar, kwartaal, titel, toe
   const dash = await b.locator("#weekevaluatie-signalen").innerText().catch(() => "");
   check((await b.locator("aside").first().innerText()).includes("SYSTEEMBEHEER") && await b.locator('button[aria-label="Zoeken (⌘K)"]').count() && !(await b.locator("#mijn-verloop").count()), "de super admin houdt het systeembeheer, met zoeken en zonder Mijn verloop");
   check(dash.includes("Twee zware weken") && dash.includes("Noor") && dash.includes(`wk ${weeknr(dezeWeek)}`), `dashboard van de beheerder: het signaal over Noor (${dash.split("\n").slice(0, 2).join(" ")})`);
+  // Wie invulde (15 dec 2026): per open week, vorige week eerst; de super admin vulde nooit in en telt niet mee.
+  const teamKaart = b.locator("#weekevaluatie-team");
+  const rijVorige = await teamKaart.locator(`[data-week="${vorigeWeek}"]`).innerText().catch(() => "");
+  const rijDeze = await teamKaart.locator(`[data-week="${dezeWeek}"]`).innerText().catch(() => "");
+  check(/Vorige week/i.test(rijVorige) && rijVorige.includes(`Week ${weeknr(vorigeWeek)}`) && rijVorige.includes("1 van 1") && rijVorige.includes("Noor"), `dashboard: vorige week heeft Noor ingevuld, 1 van 1 (${rijVorige.replace(/\s+/g, " ")})`);
+  check(/Deze week/i.test(rijDeze) && rijDeze.includes("1 van 1") && rijDeze.includes("Noor"), `dashboard: deze week ook (${rijDeze.replace(/\s+/g, " ")})`);
+  check((await teamKaart.locator(`a[href$="#collega-${WERKNEMER.id}"]`).count()) === 2, "elke naam springt naar de collega in het kwartaaloverzicht");
+  check(!(await teamKaart.innerText()).includes("Rens"), "de super admin staat er niet tussen zolang hij zelf nooit invulde");
+  await teamKaart.screenshot({ path: path.join(SHOTS, "06-wie-vulde-in-1440.png") });
   await b.goto(`${BASIS}/admin/weekevaluatie/team`);
   await b.waitForSelector("h1:has-text('Weekevaluaties van het team')");
   tekst = await b.locator("body").innerText();
   check(tekst.includes(`Q${kwartaal.kwartaal} ${kwartaal.jaar}`) && tekst.includes("dit kwartaal"), "het lopende kwartaal staat open");
   check(/Twee zware weken achter elkaar[\s\S]*Noor/.test(tekst), "bovenaan het signaal");
   check((await b.locator("article[id^=collega-]").count()) === 1, "één collega doet mee (de super admin vulde nooit in)");
+  const rooster = b.locator("#invullen");
+  check((await rooster.locator("tbody tr").count()) === 1, "het rooster Wie vulde in heeft één rij");
+  const roosterTekst = await rooster.innerText();
+  const verwachtRooster = openInKwartaal.length + geslotenDitKwartaal.length;
+  const ingevuldRooster = openInKwartaal.length + ingevuldSeed.length;
+  check(roosterTekst.includes("Noor") && roosterTekst.includes(`${ingevuldRooster} van ${verwachtRooster}`), `rooster: Noor met ${ingevuldRooster} van ${verwachtRooster} (${roosterTekst.replace(/\s+/g, " ").slice(0, 160)})`);
+  check((await rooster.locator('tbody td[title$=": ingevuld"]').count()) === ingevuldRooster, "een vinkje per ingevulde week");
   check(tekst.includes("Waar het team tegenaan liep") && /Werkdruk\s*\d+×/.test(tekst) && /Re-integratie spoor 1 en 2\s*1×/.test(tekst), "de thema's van het team, het begin van het opleidingsplan");
   const kaart = b.locator(`#collega-${WERKNEMER.id}`);
   let kaartTekst = await kaart.innerText();
