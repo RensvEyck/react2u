@@ -131,7 +131,7 @@ describe("het format van het team", () => {
         p({ titel: "Check in", vast: true, sort: 1 }),
         p({ titel: "Dossiers", vast: true, sort: 2, notulen: "Bij een vraag over een VSO verwijzen we naar een jurist." }),
         p({ titel: "Caseload", doorgeschoven: true, notulen: "Definitieve verdeling in januari." }),
-        p({ titel: "Spoor 2 op tijd aanmelden", door_email: "jasper@x.nl" }),
+        p({ titel: "Spoor 2 op tijd aanmelden", door_email: "jasper@x.nl", doorzetten: true }),
         p({ titel: "Wie doet de aanmeldingen?", voor_volgend: true, door_email: "fleur@x.nl" }),
       ],
       [
@@ -152,19 +152,53 @@ describe("het format van het team", () => {
     expect(n.delen.map((d) => `${d.soort}:${d.titel}`)).toEqual(["vast:Check in", "vorig:Caseload", "nieuw:Spoor 2 op tijd aanmelden", "vast:Dossiers"]);
     // Per persoon met de voornaam, zoals "Fleur: …" in de opzet.
     expect(n.delen[0]).toMatchObject({ checkin: true, regels: [{ wie: "Fleur", tekst: "Gaat goed." }, { wie: "Jasper", tekst: "Ervaart werkdruk." }, { wie: "Gast van een partner", tekst: "Even meegekeken." }] });
-    // Dossiers per persoon, en wat er als één tekst stond erachter.
+    // Dossiers is sinds 0076 algemeen; wat er eerder per persoon stond, komt erachter.
     expect(n.delen[3]).toMatchObject({
       dossiers: true,
-      regels: [{ wie: "Jasper", tekst: "Bij twijfel over spoor 2 eerst de werkgever bellen." }, { wie: null, tekst: "Bij een vraag over een VSO verwijzen we naar een jurist." }],
+      regels: [{ wie: null, tekst: "Bij een vraag over een VSO verwijzen we naar een jurist." }, { wie: "Jasper", tekst: "Bij twijfel over spoor 2 eerst de werkgever bellen." }],
     });
+    expect(n.delen[2]).toMatchObject({ titel: "Spoor 2 op tijd aanmelden", doorgezet: true });
+    expect(n.delen[1].doorgezet).toBeUndefined();
     expect(n.acties.map((a) => `${a.wat}:${a.door}:${a.status}`)).toEqual(["Overleg plannen:Fleur:Lopend", "Mailen:Jasper:Gedaan"]);
-    expect(n.volgend).toEqual([{ titel: "Wie doet de aanmeldingen?", inbrenger: "fleur" }]);
+    // Eerst wat in dit overleg is doorgezet (0076), dan wat voor het volgende overleg was ingebracht.
+    expect(n.volgend).toEqual([{ titel: "Spoor 2 op tijd aanmelden", inbrenger: "jasper", doorgezet: true }, { titel: "Wie doet de aanmeldingen?", inbrenger: "fleur" }]);
     // De overige aantekeningen (0065) gaan mee naar archief en mail, zonder witruimte eromheen.
     expect(n.overig).toBe("Volgende keer de prijslijst erbij.");
     expect(isBesproken({ besproken: false, notulen: " " })).toBe(false);
     expect(isBesproken({ besproken: false, notulen: "iets" })).toBe(true);
     expect(isDossiers("Dossier")).toBe(true);
   });
+  it("bij afronden (0076): alleen doorgezette punten en punten voor het volgende overleg gaan mee", async () => {
+    const { bijAfronden } = await import("./overleg");
+    const q = (titel: string, o: { vast?: boolean; voor_volgend?: boolean; doorzetten?: boolean; besproken?: boolean; notulen?: string | null } = {}) =>
+      ({ titel, vast: false, voor_volgend: false, doorzetten: false, besproken: false, notulen: null, ...o });
+    expect(bijAfronden([
+      q("Check in", { vast: true }),
+      q("Al besproken", { besproken: true }),
+      q("Genotuleerd", { notulen: "Afgesproken." }),
+      q("Over twee weken weer", { doorzetten: true, besproken: true }),
+      q("Voor de volgende keer", { voor_volgend: true }),
+      q("Niet aan toegekomen"),
+    ])).toEqual({ mee: 2, blijft: ["Niet aan toegekomen"] });
+  });
+
+  it("de casemanagers vooraan bij de check-in, op voornaam gekoppeld (0076)", async () => {
+    const { teamEerst } = await import("./overleg");
+    const c = (naam: string, i: number) => ({ user_id: `u${i}`, naam });
+    const collegas = [c("Cindy", 1), c("Danique", 2), c("Ida", 3), c("Nadja", 4), c("Rens", 5), c("Robinroos", 6)];
+    const team = [{ naam: "Ida" }, { naam: "Robin Roos" }, { naam: "Danique" }, { naam: "Nadja" }];
+    const { vooraan, anderen } = teamEerst(collegas, team, new Set(["u5"]));
+    // De naam uit het e-mailadres wordt de voornaam van de casemanager.
+    expect(vooraan.map((x) => x.naam)).toEqual(["Danique", "Ida", "Nadja", "Rens", "Robin"]);
+    expect(anderen.map((x) => x.naam)).toEqual(["Cindy"]);
+    // Zonder team uit Medewerkers staat iedereen vooraan.
+    expect(teamEerst(collegas, [], new Set()).anderen).toEqual([]);
+    const { teamNaam } = await import("./overleg");
+    expect(teamNaam("Robinroos", team)).toBe("Robin");
+    expect(teamNaam("Ida", team)).toBe("Ida");
+    expect(teamNaam("Lotte Visser", [{ naam: "Lotte Visser" }])).toBe("Lotte Visser");
+  });
+
   it("korte namen: de voornaam, of de hele naam als twee dezelfde voornaam hebben", async () => {
     const { korteNamen } = await import("./overleg");
     expect(korteNamen(["Fleur Jansen", "Jasper", "Fleur de Vries", " Sanne  Bos "])).toEqual(["Fleur Jansen", "Jasper", "Fleur de Vries", "Sanne"]);

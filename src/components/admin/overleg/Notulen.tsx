@@ -1,13 +1,17 @@
-import { LuShieldAlert } from "react-icons/lu";
-import { notulenVeldBewaren, overlegNotulenBewaren } from "@/app/admin/overlegActions";
-import { DOSSIERS_REGEL, isCheckIn, isDossiers, MAX_NOTULEN, notulenVolgorde, type Aanwezige, type Agendapunt, type DeelSoort, type Notulen } from "@/lib/overleg";
+import { LuArrowRight, LuShieldAlert } from "react-icons/lu";
+import { aanwezigeZetten, agendapuntDoorzetten, notulenVeldBewaren, overlegNotulenBewaren } from "@/app/admin/overlegActions";
+import {
+  DOSSIERS_REGEL, isCheckIn, isDossiers, MAX_NOTULEN, notulenVolgorde, teamEerst, type Aanwezige, type Agendapunt, type Collega, type DeelSoort, type Notulen,
+} from "@/lib/overleg";
+import AanwezigKiezer from "@/components/admin/overleg/AanwezigKiezer";
+import DoorzetKnop from "@/components/admin/overleg/DoorzetKnop";
 import NotulenVeld from "@/components/admin/overleg/NotulenVeld";
 
 /**
  * De notulen van het CM-overleg in de vorm van het team (de opzetten "CM
  * overleg 18-11" en "02-12"): gegevens, agenda, per punt wat er besproken is
  * (eerst de check-in, dan wat ter tafel komt, dan Dossiers en de rest; bij de
- * check-in en Dossiers per aanwezige), de overige aantekeningen, actie en
+ * check-in per aanwezige, Dossiers sinds 0076 algemeen), de overige aantekeningen, actie en
  * gemaakte afspraken, en de punten voor het volgende overleg. NotulenWeergave
  * leest (archief, na afloop), NotulenDelen alleen wat er genoteerd is (om mee
  * te lezen tijdens het overleg); NotulenFormulier is voor de notulist en het
@@ -63,6 +67,7 @@ export function NotulenDelen({ n }: { n: Notulen }) {
       <p className={binnen ? "text-[14px] font-semibold text-[#1c1a4e]" : deelTitel}>
         {d.titel}
         {d.inbrenger && <span className="ml-2 text-[12px] font-normal text-black/40">ingebracht door {d.inbrenger}</span>}
+        {d.doorgezet && <span className="ml-2 inline-flex items-center gap-1 text-[12px] font-semibold text-[#312e82]"><LuArrowRight aria-hidden /> gaat door naar het volgende overleg</span>}
       </p>
       {d.regels.length === 0 ? (
         <p className="text-[13.5px] text-black/40">Niets genoteerd.</p>
@@ -154,7 +159,7 @@ export function NotulenWeergave({ n }: { n: Notulen }) {
           <p className="mt-2 text-[13.5px] text-black/45">Geen.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-[14px] text-[#1c1a4e]">
-            {n.volgend.map((v) => <li key={v.titel}>{v.titel}{v.inbrenger && <span className="text-black/45"> · {v.inbrenger}</span>}</li>)}
+            {n.volgend.map((v) => <li key={v.titel}>{v.titel}{v.inbrenger && <span className="text-black/45"> · {v.inbrenger}</span>}{v.doorgezet && <span className="text-black/45"> · doorgezet</span>}</li>)}
           </ul>
         )}
       </section>
@@ -163,35 +168,57 @@ export function NotulenWeergave({ n }: { n: Notulen }) {
 }
 
 /**
- * Het formulier van de notulist, in de volgorde van de opzet: per agendapunt
- * een veld, bij de check-in en bij Dossiers een veld per aanwezige, en onderaan
- * de overige aantekeningen. Elk veld bewaart zichzelf (NotulenVeld); de knop
- * bewaart alles nog eens in één keer.
+ * Het formulier van de notulist, in de volgorde van de opzet: bij de check-in kies je
+ * met één klik wie er is en staat er per aanwezige een veld (0076), dan per agendapunt
+ * een veld, Dossiers als één algemeen veld (0076; "kan gewoon algemeen"), en onderaan
+ * de overige aantekeningen. Bij wat ter tafel komt zet je een punt door naar het
+ * volgende overleg. Elk veld bewaart zichzelf (NotulenVeld); de knop bewaart alles nog
+ * eens in één keer. Zonder `live` (achteraf aanvullen in het archief) geen keuze van
+ * aanwezigen en geen doorzetten: dan is het overleg al afgerond.
  */
-export function NotulenFormulier({ overlegId, agenda, aanwezigen, overig, naar }: { overlegId: string; agenda: Agendapunt[]; aanwezigen: Aanwezige[]; overig?: string | null; naar?: "archief" }) {
+export function NotulenFormulier({
+  overlegId, agenda, aanwezigen, overig, naar, live,
+}: {
+  overlegId: string; agenda: Agendapunt[]; aanwezigen: Aanwezige[]; overig?: string | null; naar?: "archief";
+  live?: { collegas: Collega[]; team: { naam: string }[]; notulist: string | null };
+}) {
   const punten = notulenVolgorde(agenda);
   const veld = "ainput min-h-[72px] resize-y text-[14.5px]";
   const bewaar = notulenVeldBewaren.bind(null, overlegId);
   const soortVan = (p: Agendapunt): DeelSoort => (p.vast ? "vast" : p.doorgeschoven ? "vorig" : "nieuw");
-  const perPersoon = (soort: "checkin" | "dossiers") =>
-    aanwezigen.length === 0 ? (
-      <p className="rounded-[12px] bg-black/[0.03] px-3.5 py-2.5 text-[13px] text-black/50">
-        Kies eerst wie er aanwezig is; dan staat hier per persoon een veld{soort === "checkin" ? " voor de check-in" : ""}.
-      </p>
-    ) : (
-      <div className="space-y-2">
-        {aanwezigen.map((a) => (
-          <label key={a.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)] sm:items-start sm:gap-3">
-            <span className="pt-2 text-[13px] font-semibold text-black/55">{a.naam}</span>
-            {soort === "checkin" ? (
-              <NotulenVeld naam={`checkin:${a.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.checkin} defaultValue={a.checkin} placeholder="Hoe zit je erbij?" className={veld} aria-label={`Check in van ${a.naam}`} />
-            ) : (
-              <NotulenVeld naam={`dossiers:${a.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.dossiers} defaultValue={a.dossiers} placeholder="Werkwijze of afspraak, zonder namen of diagnoses" className={veld} aria-label={`Dossiers van ${a.naam}`} />
-            )}
-          </label>
-        ))}
-      </div>
+  const aanwezigIds = aanwezigen.map((a) => a.user_id).filter((x): x is string => Boolean(x));
+  const kiezer = live ? (() => {
+    const { vooraan, anderen } = teamEerst(live.collegas, live.team, new Set(aanwezigIds));
+    return (
+      <AanwezigKiezer
+        vooraan={vooraan.map(({ user_id, naam }) => ({ user_id, naam }))}
+        anderen={anderen.map(({ user_id, naam }) => ({ user_id, naam }))}
+        aanwezig={aanwezigIds}
+        notulist={live.notulist}
+        metCheckin={aanwezigen.filter((a) => a.user_id && a.checkin?.trim()).map((a) => a.user_id!)}
+        zet={aanwezigeZetten.bind(null, overlegId)}
+      />
     );
+  })() : null;
+  const checkins = (
+    <>
+      {kiezer}
+      {aanwezigen.length === 0 ? (
+        !kiezer && <p className="rounded-[12px] bg-black/[0.03] px-3.5 py-2.5 text-[13px] text-black/50">Er stond niemand bij de aanwezigen.</p>
+      ) : (
+        <div className="space-y-2">
+          {aanwezigen.map((a) => (
+            <label key={a.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)] sm:items-start sm:gap-3" data-checkin={a.naam}>
+              <span className="pt-2 text-[13px] font-semibold text-black/55">{a.naam}</span>
+              <NotulenVeld naam={`checkin:${a.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.checkin} defaultValue={a.checkin} placeholder={`Hoe zit ${a.naam.split(" ")[0]} erbij?`} className={veld} aria-label={`Check in van ${a.naam}`} />
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  // Van 0056 tot 0076 stond Dossiers per persoon; wat daar al staat, blijft hier te bewerken.
+  const oudeDossiers = aanwezigen.filter((a) => a.dossiers?.trim());
   return (
     <form action={overlegNotulenBewaren} className="space-y-5" id="notulen-formulier">
       <input type="hidden" name="id" value={overlegId} />
@@ -200,15 +227,27 @@ export function NotulenFormulier({ overlegId, agenda, aanwezigen, overig, naar }
         const stukken = inStukken(punten, soortVan, (p) => isCheckIn(p.titel));
         const punt = (p: Agendapunt, binnen = false) => (
           <div key={p.id} data-notulen-punt={p.titel}>
-            <p className={`mb-1.5 ${binnen ? "text-[13.5px]" : "text-[14px]"} font-semibold text-[#1c1a4e]`}>{p.titel}</p>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              <p className={`${binnen ? "text-[13.5px]" : "text-[14px]"} min-w-0 font-semibold text-[#1c1a4e]`}>{p.titel}</p>
+              {live && !p.vast && <DoorzetKnop aan={Boolean(p.doorzetten)} zet={agendapuntDoorzetten.bind(null, p.id)} titel={p.titel} />}
+            </div>
             {p.vast && isCheckIn(p.titel) ? (
-              perPersoon("checkin")
+              checkins
             ) : p.vast && isDossiers(p.titel) ? (
               <>
                 <p className="mb-1.5 flex items-start gap-1.5 rounded-[10px] bg-[#fff4e5] px-3 py-2 text-[12.5px] text-[#7a4206]"><LuShieldAlert className="mt-0.5 shrink-0" /> {DOSSIERS_REGEL}</p>
-                {perPersoon("dossiers")}
-                {/* Wat er vóór 0056 als één tekst bij Dossiers stond, blijft te bewerken. */}
-                {p.notulen?.trim() && <NotulenVeld naam={`punt:${p.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.punt} defaultValue={p.notulen} className={`${veld} mt-2`} aria-label={`Notulen bij ${p.titel}`} />}
+                <NotulenVeld naam={`punt:${p.id}`} bewaar={bewaar} rows={3} maxLength={MAX_NOTULEN.punt} defaultValue={p.notulen} placeholder="Werkwijze en afspraken, zonder namen of diagnoses" className={veld} aria-label={`Notulen bij ${p.titel}`} />
+                {oudeDossiers.length > 0 && (
+                  <div className="mt-2 space-y-2" data-oude-dossiers>
+                    <p className="text-[12px] text-black/45">Eerder per persoon genoteerd; staat zo ook in de notulen.</p>
+                    {oudeDossiers.map((a) => (
+                      <label key={a.id} className="grid gap-1 sm:grid-cols-[120px_minmax(0,1fr)] sm:items-start sm:gap-3">
+                        <span className="pt-2 text-[13px] font-semibold text-black/55">{a.naam}</span>
+                        <NotulenVeld naam={`dossiers:${a.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.dossiers} defaultValue={a.dossiers} className={veld} aria-label={`Dossiers van ${a.naam}`} />
+                      </label>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <NotulenVeld naam={`punt:${p.id}`} bewaar={bewaar} rows={2} maxLength={MAX_NOTULEN.punt} defaultValue={p.notulen} className={veld} aria-label={`Notulen bij ${p.titel}`} />
@@ -221,6 +260,7 @@ export function NotulenFormulier({ overlegId, agenda, aanwezigen, overig, naar }
             {stukken.vorig.length + stukken.nieuw.length > 0 && (
               <div data-notulen-punt="Wat ter tafel komt">
                 <p className="mb-1.5 text-[14px] font-semibold text-[#1c1a4e]">Wat ter tafel komt</p>
+                {live && <p className="mb-2 text-[12.5px] text-black/45">Wil je een punt over twee weken nog eens bespreken? Zet het door; de rest blijft bij dit overleg.</p>}
                 <div className="space-y-4 border-l-2 border-[#e51673]/20 pl-4">
                   {stukken.vorig.length > 0 && (
                     <div className="space-y-3"><p className={tussenkop}>Punten uit vorig overleg</p>{stukken.vorig.map((p) => punt(p, true))}</div>

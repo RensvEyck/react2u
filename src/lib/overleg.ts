@@ -20,8 +20,14 @@ export type Agendapunt = {
   id: string; overleg_id: string; titel: string; toelichting: string | null; vast: boolean; door: string | null; door_email: string | null; besproken: boolean; sort: number; created_at: string;
   // Sinds 0054: notulen per punt, uit het vorige overleg, of ingebracht voor het volgende.
   notulen?: string | null; doorgeschoven?: boolean; voor_volgend?: boolean;
+  /** Sinds 0076: het team zet het punt door naar het volgende overleg; anders blijft het bij dit overleg. */
+  doorzetten?: boolean;
 };
-export type Aanwezige = { id: string; overleg_id: string; user_id: string | null; naam: string; checkin: string | null; /** Sinds 0056: wat deze aanwezige bij Dossiers vertelde (werkwijze, geen casus). */ dossiers?: string | null; sort: number };
+export type Aanwezige = {
+  id: string; overleg_id: string; user_id: string | null; naam: string; checkin: string | null;
+  /** 0056 tot 0076: Dossiers per aanwezige. Sinds 0076 is Dossiers één algemeen veld (de notulen van het punt); wat hier al stond, blijft. */
+  dossiers?: string | null; sort: number;
+};
 export type Collega = { user_id: string; email: string; naam: string };
 export type Actiepunt = { id: string; overleg_id: string; wat: string; wie: string | null; wie_naam: string; wanneer: string | null; gedaan_at: string | null; gedaan_door: string | null; created_at: string };
 
@@ -220,6 +226,51 @@ export const DOSSIERS_REGEL = "Alleen werkwijze en afspraken, geen casus: geen n
 /** Besproken: afgevinkt, of er staat iets in de notulen. */
 export const isBesproken = (p: Pick<Agendapunt, "besproken" | "notulen">) => p.besproken || Boolean(p.notulen?.trim());
 
+/**
+ * Bij het afronden (0076): wat naar het volgende overleg gaat (doorgezet, of voor het
+ * volgende overleg ingebracht) en welke ingebrachte punten nog niet besproken zijn en ook
+ * niet doorgaan. Die blijven bij dit overleg; de melding bij Overleg afronden noemt ze.
+ */
+export function bijAfronden(agenda: Pick<Agendapunt, "vast" | "voor_volgend" | "doorzetten" | "besproken" | "notulen" | "titel">[]) {
+  const ingebracht = agenda.filter((p) => !p.vast);
+  return {
+    mee: ingebracht.filter((p) => p.doorzetten || p.voor_volgend).length,
+    blijft: ingebracht.filter((p) => !p.doorzetten && !p.voor_volgend && !isBesproken(p)).map((p) => p.titel),
+  };
+}
+
+/**
+ * Wie er bij de check-in als eerste in beeld staat (0076): de casemanagers uit Medewerkers
+ * (cm_team, 0057) en wie al aanwezig is; de andere collega's met het recht overleg staan
+ * achter "Andere collega's". Een teamlid hoort bij een collega als de voornaam het begin van
+ * de naam is ("Robin Roos" en "Robinroos" uit het e-mailadres). Zonder team: iedereen vooraan.
+ */
+export function teamEerst<C extends Pick<Collega, "user_id" | "naam">>(collegas: C[], team: { naam: string }[], aanwezig: Set<string>): { vooraan: C[]; anderen: C[] } {
+  const voornamen = team.map((t) => schoon(t.naam.trim().split(/\s+/)[0] || "")).filter((v) => v.length >= 2);
+  if (!voornamen.length) return { vooraan: collegas, anderen: [] };
+  const hoortErbij = (c: C) => aanwezig.has(c.user_id) || voornamen.some((v) => schoon(c.naam).startsWith(v));
+  const metNaam = (c: C) => ({ ...c, naam: teamNaam(c.naam, team) });
+  return { vooraan: collegas.filter(hoortErbij).map(metNaam), anderen: collegas.filter((c) => !hoortErbij(c)) };
+}
+
+const schoon = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
+
+/**
+ * De naam van een collega zoals het team die kent: zonder gekoppelde medewerker komt de
+ * naam uit het e-mailadres ("Robinroos"); begint die met de voornaam van een casemanager
+ * ("Robin Roos van Engelbert"), dan is het die voornaam. Een gewone naam blijft staan.
+ */
+export function teamNaam(naam: string, team: { naam: string }[]): string {
+  if (/\s/.test(naam.trim())) return naam;
+  const eigen = schoon(naam);
+  for (const t of team) {
+    const voornaam = t.naam.trim().split(/\s+/)[0] || "";
+    const v = schoon(voornaam);
+    if (v.length >= 2 && v.length < eigen.length && eigen.startsWith(v)) return voornaam;
+  }
+  return naam;
+}
+
 /** Wie er bij is en wie notuleert, uit het formulier; alleen collega's uit de lijst, plus losse namen. */
 export function leesBezetting(f: FormData, collegas: Collega[]): { aanwezig: { user_id: string | null; naam: string }[]; notulist: string | null } | { fout: string } {
   const ids = [...new Set(f.getAll("aanwezig").map(String))].filter((id) => collegas.some((c) => c.user_id === id));
@@ -235,7 +286,11 @@ export function leesBezetting(f: FormData, collegas: Collega[]): { aanwezig: { u
 
 /** vast: structureel punt; vorig/nieuw: wat ter tafel komt (uit het vorige overleg, of nieuw ingebracht). */
 export type DeelSoort = "vast" | "vorig" | "nieuw";
-export type NotulenDeel = { titel: string; soort: DeelSoort; checkin: boolean; dossiers: boolean; toelichting: string | null; inbrenger: string | null; regels: { wie: string | null; tekst: string }[] };
+export type NotulenDeel = {
+  titel: string; soort: DeelSoort; checkin: boolean; dossiers: boolean; toelichting: string | null; inbrenger: string | null; regels: { wie: string | null; tekst: string }[];
+  /** Doorgezet naar het volgende overleg (0076). */
+  doorgezet?: boolean;
+};
 export type Notulen = {
   titel: string;
   gegevens: { datum: string; tijd: string; locatie: string | null; aanwezig: string[]; notulist: string | null };
@@ -244,7 +299,8 @@ export type Notulen = {
   nieuw: { titel: string; inbrenger: string | null }[];
   delen: NotulenDeel[];
   acties: { wat: string; door: string; wanneer: string | null; status: "Lopend" | "Gedaan" }[];
-  volgend: { titel: string; inbrenger: string | null }[];
+  /** Wat naar het volgende overleg gaat: doorgezette punten (doorgezet) en punten die voor het volgende overleg zijn ingebracht. */
+  volgend: { titel: string; inbrenger: string | null; doorgezet?: boolean }[];
   /** De overige aantekeningen van het overleg (cm_overleggen.notulen): wat niet bij een agendapunt hoort. */
   overig: string | null;
 };
@@ -266,7 +322,8 @@ export function notulenVan(
   const vast = lijst.filter((p) => p.vast);
   const uitVorig = lijst.filter((p) => !p.vast && p.doorgeschoven && !p.voor_volgend);
   const nieuw = lijst.filter((p) => !p.vast && !p.doorgeschoven && !p.voor_volgend);
-  const volgend = lijst.filter((p) => !p.vast && p.voor_volgend);
+  // Eerst wat in dit overleg besproken is en doorgaat, dan wat al voor het volgende overleg was ingebracht.
+  const volgend = [...lijst.filter((p) => !p.vast && !p.voor_volgend && p.doorzetten), ...lijst.filter((p) => !p.vast && p.voor_volgend)];
   const mensen = [...aanwezigen].sort((a, b) => a.sort - b.sort);
   const wie = korteNamen(mensen.map((m) => m.naam), mensen.map((m) => Boolean(m.user_id)));
   const perPersoon = (veld: "checkin" | "dossiers") =>
@@ -282,7 +339,9 @@ export function notulenVan(
       dossiers,
       toelichting: p.toelichting,
       inbrenger: p.vast ? null : inbrengerVan(p),
-      regels: checkin ? perPersoon("checkin") : dossiers ? [...perPersoon("dossiers"), ...algemeen(p)] : algemeen(p),
+      // Dossiers is sinds 0076 één algemeen veld; wat er eerder per persoon stond, komt erachter.
+      regels: checkin ? perPersoon("checkin") : dossiers ? [...algemeen(p), ...perPersoon("dossiers")] : algemeen(p),
+      ...(!p.vast && p.doorzetten ? { doorgezet: true } : {}),
     };
   };
   return {
@@ -293,7 +352,7 @@ export function notulenVan(
     nieuw: nieuw.map((p) => ({ titel: p.titel, inbrenger: inbrengerVan(p) })),
     delen: notulenVolgorde(lijst).map(deel),
     acties: acties.map((a) => ({ wat: a.wat, door: a.wie_naam, wanneer: a.wanneer, status: a.gedaan_at ? "Gedaan" : "Lopend" })),
-    volgend: volgend.map((p) => ({ titel: p.titel, inbrenger: inbrengerVan(p) })),
+    volgend: volgend.map((p) => ({ titel: p.titel, inbrenger: inbrengerVan(p), ...(p.voor_volgend ? {} : { doorgezet: true }) })),
     overig: overleg.notulen?.trim() || null,
   };
 }

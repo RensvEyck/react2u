@@ -5,15 +5,16 @@ import {
 import { requirePerm } from "@/lib/admin";
 import { datumOver } from "@/lib/offertes";
 import {
-  NIETS_MEDISCH, nlDelen, notulenVan, overlegDag, overlegTitel, sorteerAgenda, teLaat, tijdVanTot, volgendeDatum, wanneerTekst, WEEKDAGEN, type Agendapunt,
+  bijAfronden, NIETS_MEDISCH, nlDelen, notulenVan, overlegDag, overlegTitel, sorteerAgenda, teLaat, tijdVanTot, volgendeDatum, wanneerTekst, WEEKDAGEN, type Agendapunt,
 } from "@/lib/overleg";
 import { haalKaart, haalOverleg, haalTeam, inbrengerNaam } from "@/lib/overlegDb";
 import { inMijnReact2u } from "@/lib/weergave";
 import {
-  actiepuntMaken, actiepuntWeg, actiepuntZetten, agendapuntBesproken, agendapuntInbrengen, agendapuntWeg, notulistKiezen, notulistOvernemen,
+  actiepuntMaken, actiepuntWeg, actiepuntZetten, agendapuntBesproken, agendapuntDoorzetten, agendapuntInbrengen, agendapuntWeg, notulistKiezen, notulistOvernemen,
   overlegAfronden, overlegBezetting, overlegPlannen, overlegVerwijderen, overlegVerzetten, ritmeOpslaan,
 } from "@/app/admin/overlegActions";
 import ConfirmButton from "@/components/admin/ConfirmButton";
+import DoorzetKnop from "@/components/admin/overleg/DoorzetKnop";
 import StapVink from "@/components/admin/inwerk/StapVink";
 import Meelezen from "@/components/admin/overleg/Meelezen";
 import { NotulenDelen, NotulenFormulier } from "@/components/admin/overleg/Notulen";
@@ -28,9 +29,10 @@ import WaarnemingBlok from "@/components/admin/waarneming/WaarnemingBlok";
  * notulen per punt met de check-in per aanwezige, actie en gemaakte
  * afspraken, de punten voor het volgende overleg, de kaart met de verdeling
  * van de klanten, en het archief. Het team kiest zelf wie notuleert (Ik
- * notuleer, 0065); de notulist schrijft de notulen, die zichzelf bewaren, en
- * de anderen lezen mee. Het beheer plant, kiest desgewenst een andere notulist,
- * rondt af (de notulen gaan dan per mail naar de aanwezigen) en stelt het ritme in.
+ * notuleer, 0065); de notulist houdt bij wie er is, schrijft de notulen, die
+ * zichzelf bewaren, zet punten door naar het volgende overleg en rondt af (de
+ * notulen gaan dan per mail naar de aanwezigen; 0076). De anderen lezen mee.
+ * Het beheer plant, kiest desgewenst een andere notulist en stelt het ritme in.
  */
 
 const DATUM_KORT = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -68,6 +70,9 @@ export default async function CmOverleg() {
   const uitVorig = punten.filter((p) => !p.vast && p.doorgeschoven && !p.voor_volgend);
   const nieuw = punten.filter((p) => !p.vast && !p.doorgeschoven && !p.voor_volgend);
   const voorVolgend = punten.filter((p) => !p.vast && p.voor_volgend);
+  // Wat het team in dit overleg doorzette (0076): gaat bij het afronden mee, net als de punten voor het volgende overleg.
+  const doorgezet = punten.filter((p) => !p.vast && !p.voor_volgend && p.doorzetten);
+  const afronden = bijAfronden(agenda);
   const open = acties.filter((a) => !a.gedaan_at);
   const gedaan = acties.filter((a) => a.gedaan_at);
   const voorstel = ritme ? volgendeDatum(ritme, vandaag, laatste) : { datum: datumOver(7), tijd: "09:30" };
@@ -82,13 +87,17 @@ export default async function CmOverleg() {
 
   const puntRegel = (p: Agendapunt, nummer: number | null) => {
     const eigen = p.door === admin.userId;
+    // Doorzetten (0076): de notulist, wie het punt inbracht, of het beheer; de anderen zien alleen dat het doorgaat.
+    const magDoorzetten = !p.vast && !p.voor_volgend && (notuleert || eigen);
     const inhoud = (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={`text-[14.5px] font-semibold ${p.besproken ? "text-black/40 line-through decoration-black/25" : "text-[#1c1a4e]"}`}>{p.titel}</span>
           {!p.vast && <span className="apill bg-[#fdecf4] !py-0 text-[11px] text-[#c2185b]">{eigen ? "jouw punt" : `van ${inbrenger(p) || "een collega"}`}</span>}
+          {!p.vast && p.doorzetten && !magDoorzetten && <span className="apill bg-[#eef0ff] !py-0 text-[11px] text-[#312e82]">gaat door naar volgend overleg</span>}
         </div>
         {p.toelichting && <p className="mt-0.5 whitespace-pre-line text-[13.5px] leading-[1.55] text-black/55">{p.toelichting}</p>}
+        {magDoorzetten && <div className="mt-1.5"><DoorzetKnop aan={Boolean(p.doorzetten)} zet={agendapuntDoorzetten.bind(null, p.id)} titel={p.titel} /></div>}
       </div>
     );
     return (
@@ -404,8 +413,8 @@ export default async function CmOverleg() {
           </div>
           {notuleert ? (
             <>
-              <p className="mb-4 mt-0.5 text-[12.5px] text-black/45">Per agendapunt wat er besproken is; bij de check-in en bij Dossiers per persoon. Alles wordt vanzelf bewaard. {NIETS_MEDISCH}</p>
-              <NotulenFormulier overlegId={volgend.id} agenda={agenda} aanwezigen={aanwezigen} overig={volgend.notulen} />
+              <p className="mb-4 mt-0.5 text-[12.5px] text-black/45">Per agendapunt wat er besproken is, bij de check-in per persoon. Alles wordt vanzelf bewaard. {NIETS_MEDISCH}</p>
+              <NotulenFormulier overlegId={volgend.id} agenda={agenda} aanwezigen={aanwezigen} overig={volgend.notulen} live={{ collegas, team, notulist: volgend.notulist ?? null }} />
             </>
           ) : (
             <>
@@ -453,12 +462,21 @@ export default async function CmOverleg() {
         <section className="acard overflow-hidden" id="volgend-overleg" aria-labelledby="volgend-overleg-kop">
           <div className="border-b border-black/[0.06] px-6 py-4">
             <h2 id="volgend-overleg-kop" className={sectieKop}><LuMessagesSquare /> Punten voor het volgende overleg</h2>
-            <p className="mt-0.5 text-[12.5px] text-black/45">Vink bij het inbrengen &quot;Voor het volgende overleg&quot; aan; bij het afronden schuiven ze door.</p>
+            <p className="mt-0.5 text-[12.5px] text-black/45">Wat het team doorzet, en wat je inbrengt met &quot;Voor het volgende overleg&quot; aangevinkt. Bij het afronden komen ze op de nieuwe agenda; wat niet doorgaat, blijft bij dit overleg.</p>
           </div>
-          {voorVolgend.length === 0 ? (
+          {voorVolgend.length + doorgezet.length === 0 ? (
             <p className="px-6 py-5 text-[13.5px] text-black/45">Nog geen.</p>
           ) : (
             <ul className="divide-y divide-black/[0.05]">
+              {doorgezet.map((p) => (
+                <li key={p.id} className="flex items-start justify-between gap-3 px-6 py-3" data-volgend={p.titel} data-doorgezet>
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-semibold text-[#1c1a4e]">{p.titel}</p>
+                    <p className="text-[12.5px] text-black/45">Doorgezet uit dit overleg · inbrenger: {p.door === admin.userId ? "jij" : inbrenger(p) || "een collega"}</p>
+                  </div>
+                  {(notuleert || p.door === admin.userId) && <DoorzetKnop aan zet={agendapuntDoorzetten.bind(null, p.id)} titel={p.titel} />}
+                </li>
+              ))}
               {voorVolgend.map((p) => (
                 <li key={p.id} className="flex items-start justify-between gap-3 px-6 py-3" data-volgend={p.titel}>
                   <div className="min-w-0">
@@ -489,18 +507,22 @@ export default async function CmOverleg() {
         {kaart === null ? <p className="text-[13.5px] text-black/45">De kaart kon niet geladen worden.</p> : <Verdeling klanten={kaart} team={team} magStamkaart={magStamkaart} />}
       </section>
 
-      {/* ---------- afronden (beheer) ---------- */}
-      {beheer && volgend && (
-        <section className="acard flex flex-wrap items-center gap-3 p-6" id="afronden">
+      {/* ---------- afronden: de notulist aan het eind van het overleg, of het beheer (0076) ---------- */}
+      {notuleert && volgend && (
+        <section className="acard flex flex-wrap items-center gap-x-4 gap-y-3 p-6" id="afronden">
           <ConfirmButton
             action={overlegAfronden.bind(null, volgend.id)}
-            message={`Het overleg afronden? De notulen gaan per mail naar de aanwezigen en het overleg naar het archief${naAfronden ? `; het volgende komt op ${naAfronden.datum.split("-").reverse().join("-")} om ${naAfronden.tijd}` : ""}.`}
+            message={[
+              "Het overleg afronden? De notulen gaan per mail naar de aanwezigen en het overleg naar het archief.",
+              naAfronden ? `Het volgende komt op ${naAfronden.datum.split("-").reverse().join("-")} om ${naAfronden.tijd}${afronden.mee ? `, met ${afronden.mee} ${afronden.mee === 1 ? "punt" : "punten"} uit dit overleg` : ""}.` : "",
+              afronden.blijft.length ? `Niet besproken en niet doorgezet, dus blijft bij dit overleg: ${afronden.blijft.join("; ")}.` : "",
+            ].filter(Boolean).join(" ")}
             className="abtn !py-2 text-[13.5px]"
           >
             <LuArchive /> Overleg afronden
           </ConfirmButton>
-          <p className="text-[12.5px] text-black/45">
-            De aanwezigen krijgen de notulen per mail. Het volgende overleg wordt gepland{naAfronden ? ` op ${overlegDag(`${naAfronden.datum}T12:00:00Z`).toLowerCase()} om ${naAfronden.tijd}` : ""}; niet besproken punten en de punten voor het volgende overleg schuiven door.
+          <p className="min-w-0 flex-1 basis-[280px] text-[12.5px] leading-[1.55] text-black/45">
+            Aan het eind van het overleg{notulist && !beheer ? ", door jou als notulist" : ""}. De aanwezigen krijgen de notulen per mail. Het volgende overleg wordt gepland{naAfronden ? ` op ${overlegDag(`${naAfronden.datum}T12:00:00Z`).toLowerCase()} om ${naAfronden.tijd}` : ""}, met {afronden.mee ? `de ${afronden.mee} ${afronden.mee === 1 ? "punt" : "punten"} die doorgaan` : "de vaste punten"}; de rest blijft bij dit overleg.
           </p>
         </section>
       )}
@@ -575,7 +597,7 @@ export default async function CmOverleg() {
       )}
 
       {!beheer && !notulist && (
-        <p className="flex items-center gap-2 text-[12.5px] text-black/40"><LuMessagesSquare className="shrink-0" /> Plannen en afronden doet het beheer. Notuleren kan iedereen: klik bij Notulen op Ik notuleer. Verder breng je punten in en vink je je eigen actiepunten af.</p>
+        <p className="flex items-center gap-2 text-[12.5px] text-black/40"><LuMessagesSquare className="shrink-0" /> Plannen doet het beheer. Notuleren kan iedereen: klik bij Notulen op Ik notuleer; de notulist rondt het overleg ook af. Verder breng je punten in, zet je je eigen punten door en vink je je eigen actiepunten af.</p>
       )}
     </div>
   );
