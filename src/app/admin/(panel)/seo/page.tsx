@@ -4,6 +4,7 @@ import { saveSeoSettings } from "@/app/admin/actions";
 import ImageField from "@/components/admin/ImageField";
 import SeoTabs from "@/components/admin/SeoTabs";
 import GidsControles, { type GidsBlok } from "@/components/admin/GidsControles";
+import Voordeuren from "@/components/admin/Voordeuren";
 import { GIDS_BLOKTYPES } from "@/lib/gidsSeo";
 import type { Page, Post, Vacancy } from "@/lib/types";
 import {
@@ -141,6 +142,8 @@ export default async function SeoAdmin() {
       </div>
 
       <GidsControles pages={(pagesRes.data as Page[]) || []} blocks={(gidsRes.data as GidsBlok[]) || []} />
+
+      <Voordeuren />
 
       <form action={saveSeoSettings} className="acard p-6">
         <h2 className="mb-1 font-heading text-[16px] font-bold text-[#312e82]">Standaardwaarden</h2>
