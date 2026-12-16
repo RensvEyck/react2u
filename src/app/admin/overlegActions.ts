@@ -7,28 +7,30 @@ import { sendOverlegNotulen, siteBasis } from "@/lib/mail";
 import { datumOver } from "@/lib/offertes";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 import {
-  eindeVan, leesActiepunt, leesAgendapunt, leesBezetting, leesMoment, leesNotulenVeld, leesRitme, nlNaarIso, notulenVan, volgendeDatum,
+  eindeVan, leesActiepunt, leesAgendapunt, leesBezetting, leesMoment, leesNotulenVeld, leesRitme, nlNaarIso, notulenVan, teamNaam, volgendeDatum,
   type Aanwezige, type NotulenVeld, type Ritme,
 } from "@/lib/overleg";
-import { haalCollegas, haalEenOverleg, inbrengerNaam } from "@/lib/overlegDb";
+import { haalCollegas, haalEenOverleg, haalTeam, inbrengerNaam } from "@/lib/overlegDb";
 
 /**
- * CM-overleg (0053, 0054, 0065). Inbrengen van agendapunten en de eigen
+ * CM-overleg (0053, 0054, 0065, 0076). Inbrengen van agendapunten en de eigen
  * actiepunten afvinken: iedereen met het recht overleg. Wie notuleert kiest het
  * team zelf (Ik notuleer; het beheer kiest ook een ander); de notulist van een
- * overleg schrijft de check-in, de dossiers, de notulen per punt, de overige
- * aantekeningen en de actiepunten, en elk veld bewaart zichzelf terwijl je
- * typt. Plannen, afronden en het ritme: het recht omzet. De database
- * controleert hetzelfde (de policies en de functies); dit geeft een nette melding.
+ * overleg houdt bij wie er is, schrijft de check-in, de notulen per punt, de
+ * overige aantekeningen en de actiepunten (elk veld bewaart zichzelf terwijl je
+ * typt), zet punten door naar het volgende overleg en rondt het overleg af.
+ * Plannen en het ritme: het recht omzet. De database controleert hetzelfde (de
+ * policies en de functies); dit geeft een nette melding.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const terug = (q: string, anker = "") => `/admin/overleg?${q}${anker ? `#${anker}` : ""}`;
-/** De functie uit 0065 bestaat nog niet: PostgREST zegt PGRST202, Postgres 42883. */
-const isMissingFunction = (error: { code?: string; message: string }) => (error.code === "PGRST202" || error.code === "42883") && /cm_notulist_kiezen|cm_aantekeningen_zetten/.test(error.message);
+/** Een functie uit 0065 of 0076 bestaat nog niet: PostgREST zegt PGRST202, Postgres 42883. */
+const isMissingFunction = (error: { code?: string; message: string }, namen: RegExp) => (error.code === "PGRST202" || error.code === "42883") && namen.test(error.message);
 const foutSleutel = (error: { code?: string; message: string }) =>
   isMissingTable(error) ? "migratie-0054"
-    : isMissingFunction(error) ? "migratie-0065"
+    : isMissingFunction(error, /cm_notulist_kiezen|cm_aantekeningen_zetten/) ? "migratie-0065"
+    : isMissingFunction(error, /cm_overleg_afronden|cm_overleg_gemaild/) || (/doorzetten/.test(error.message) && (error.code === "42703" || error.code === "PGRST204")) ? "migratie-0076"
     : /dossiers/.test(error.message) && (error.code === "42703" || error.code === "PGRST204") ? "migratie-0056"
     : "opslaan";
 
@@ -264,49 +266,37 @@ async function mailNotulen(sb: Sb, id: string): Promise<number> {
     if (res.ok) verstuurd++;
     else console.error("[overleg] notulen mailen mislukt:", collega.email, res.reden);
   }
-  if (verstuurd) await sb.from("cm_overleggen").update({ gemaild_at: new Date().toISOString() }).eq("id", id);
+  // Via de functie (0076): ook als de notulist afrondt, die mag cm_overleggen zelf niet wijzigen.
+  if (verstuurd) await sb.rpc("cm_overleg_gemaild", { overleg: id });
   return verstuurd;
 }
 
 /**
- * Na afloop: het overleg gaat het archief in, het volgende wordt volgens het
- * ritme gepland (met de vaste punten), wat collega's inbrachten maar niet
- * besproken is schuift door (als "uit vorig overleg"), net als de punten voor
- * het volgende overleg, en de aanwezigen krijgen de notulen per mail.
+ * Na afloop (0076): het overleg gaat het archief in, het volgende wordt volgens het
+ * ritme gepland (met de vaste punten en dezelfde collega's), de punten die het team
+ * doorzette en de punten voor het volgende overleg komen als "uit vorig overleg" op
+ * de nieuwe agenda, en de aanwezigen krijgen de notulen per mail. Wat niet is
+ * doorgezet, blijft bij dit overleg: zo komt een besproken onderwerp niet vanzelf
+ * terug. Het beheer rondt af, of de notulist aan het eind van het overleg
+ * (cm_overleg_afronden; de database zegt wie mag).
  */
 export async function overlegAfronden(id: string) {
-  const { sb } = await requirePerm("omzet");
+  const { sb } = await requirePerm("overleg");
   if (!UUID.test(id)) redirect(terug("fout=opslaan"));
   const [{ data: o }, { data: r }] = await Promise.all([
     sb.from("cm_overleggen").select("datum, afgerond_at").eq("id", id).maybeSingle(),
     sb.from("cm_ritme").select("*").maybeSingle(),
   ]);
-  if (!o || (o as { afgerond_at: string | null }).afgerond_at) redirect(terug("fout=opslaan"));
-  const { error } = await sb.from("cm_overleggen").update({ afgerond_at: new Date().toISOString() }).eq("id", id);
-  if (error) redirect(terug(`fout=${foutSleutel(error)}`));
+  if (!o || (o as { afgerond_at: string | null }).afgerond_at) redirect(terug("fout=overleg-gesloten"));
   const ritme = r as Ritme | null;
-  if (ritme) {
-    const volgende = volgendeDatum(ritme, datumOver(0), (o as { datum: string }).datum);
-    const nieuw = await maakOverleg(sb, volgende.datum, volgende.tijd, null, ritme.locatie);
-    if (nieuw.id) {
-      // De punten voor het volgende overleg horen bij de notulen van dit overleg (zoals in het
-      // format van het team): ze blijven hier staan en komen als kopie op de nieuwe agenda.
-      const { data: volgend } = await sb.from("cm_agendapunten").select("titel, toelichting, door, door_email").eq("overleg_id", id).eq("voor_volgend", true);
-      const kopieen = ((volgend as { titel: string; toelichting: string | null; door: string | null; door_email: string | null }[] | null) || [])
-        .map((p) => ({ ...p, overleg_id: nieuw.id, doorgeschoven: true, voor_volgend: false, sort: 100 }));
-      if (kopieen.length) await sb.from("cm_agendapunten").insert(kopieen);
-      // Wat niet besproken en niet genotuleerd is, schuift zelf door.
-      await sb
-        .from("cm_agendapunten")
-        .update({ overleg_id: nieuw.id, doorgeschoven: true })
-        .eq("overleg_id", id)
-        .eq("vast", false)
-        .eq("voor_volgend", false)
-        .eq("besproken", false)
-        // Lege notulen bewaren we als null (overlegNotulenBewaren), dus null is: niets genoteerd.
-        .is("notulen", null);
-    }
-  }
+  const volgende = ritme ? volgendeDatum(ritme, datumOver(0), (o as { datum: string }).datum) : null;
+  const { data: gelukt, error } = await sb.rpc("cm_overleg_afronden", {
+    overleg: id,
+    volgende: volgende ? nlNaarIso(volgende.datum, volgende.tijd) : null,
+    volgende_einde: volgende ? eindeVan(volgende.datum, volgende.tijd, null, ritme?.duur_minuten ?? 60) : null,
+  });
+  if (error) redirect(terug(`fout=${foutSleutel(error)}`, "afronden"));
+  if (!gelukt) redirect(terug("fout=overleg-afronden-recht", "afronden"));
   const gemaild = await mailNotulen(sb, id);
   ververs();
   redirect(terug(`opgeslagen=${gemaild ? "overleg-afgerond" : "overleg-afgerond-geen-mail"}`));
@@ -361,6 +351,58 @@ export async function agendapuntBesproken(id: string, besproken: boolean): Promi
   if (!UUID.test(id)) return { ok: false, fout: "Dat lukte niet." };
   const { data, error } = await sb.from("cm_agendapunten").update({ besproken }).eq("id", id).select("id");
   if (error || !data?.length) return { ok: false, fout: "Alleen de notulist vinkt af wat besproken is." };
+  ververs();
+  return { ok: true };
+}
+
+/**
+ * Een ingebracht punt doorzetten naar het volgende overleg (0076), of dat weer
+ * terugdraaien: de notulist, wie het punt inbracht, of het beheer (de policies
+ * van 0053 en 0054). Bij het afronden komt het als kopie op de nieuwe agenda.
+ */
+export async function agendapuntDoorzetten(id: string, aan: boolean): Promise<ZetUitkomst> {
+  const { sb } = await requirePerm("overleg");
+  if (!UUID.test(id)) return { ok: false, fout: "Dat lukte niet." };
+  const { data, error } = await sb.from("cm_agendapunten").update({ doorzetten: aan }).eq("id", id).eq("vast", false).eq("voor_volgend", false).select("id");
+  if (error) return { ok: false, fout: foutSleutel(error) === "migratie-0076" ? "Nog niet mogelijk: migratie 0076 moet eerst in Supabase worden uitgevoerd." : "Dat lukte niet. Probeer het nog eens." };
+  if (!data?.length) return { ok: false, fout: "Doorzetten doet de notulist, of wie het punt inbracht." };
+  ververs();
+  return { ok: true };
+}
+
+/**
+ * Wie er bij het overleg is, met één klik bij de check-in (0076): een collega erbij
+ * of weer eraf. De notulist of het beheer (policy cm_aanwezigen_notulist uit 0054).
+ * De notulist zelf is er altijd bij; wie eraf gaat, neemt de eigen check-in mee.
+ */
+export async function aanwezigeZetten(overlegId: string, userId: string, aanwezig: boolean): Promise<ZetUitkomst> {
+  const { sb } = await requirePerm("overleg");
+  if (!UUID.test(overlegId) || !UUID.test(userId)) return { ok: false, fout: "Dat lukte niet." };
+  const [{ data: o }, collegas, { data: rijen }, team] = await Promise.all([
+    sb.from("cm_overleggen").select("notulist, afgerond_at").eq("id", overlegId).maybeSingle(),
+    haalCollegas(sb),
+    sb.from("cm_aanwezigen").select("id, user_id, sort").eq("overleg_id", overlegId),
+    haalTeam(sb),
+  ]);
+  const overleg = o as { notulist: string | null; afgerond_at: string | null } | null;
+  if (!overleg || overleg.afgerond_at) return { ok: false, fout: "Dit overleg is al afgerond." };
+  const collega = collegas.find((c) => c.user_id === userId);
+  if (!collega) return { ok: false, fout: "Die collega hoort niet bij het overleg." };
+  const bestaand = (rijen as { id: string; user_id: string | null; sort: number }[] | null) || [];
+  const rij = bestaand.find((a) => a.user_id === userId);
+  const nietToegestaan = { ok: false as const, fout: "Wie er is, houdt de notulist bij." };
+  if (aanwezig) {
+    if (rij) return { ok: true };
+    const sort = Math.max(0, ...bestaand.map((a) => a.sort)) + 1;
+    const { error } = await sb.from("cm_aanwezigen").insert({ overleg_id: overlegId, user_id: userId, naam: teamNaam(collega.naam, team), sort });
+    if (error) return /row-level security|policy/i.test(error.message) ? nietToegestaan : { ok: false, fout: "Dat lukte niet. Probeer het nog eens." };
+  } else {
+    if (!rij) return { ok: true };
+    if (overleg.notulist === userId) return { ok: false, fout: "De notulist is er altijd bij." };
+    const { data, error } = await sb.from("cm_aanwezigen").delete().eq("id", rij.id).select("id");
+    if (error) return { ok: false, fout: "Dat lukte niet. Probeer het nog eens." };
+    if (!data?.length) return nietToegestaan;
+  }
   ververs();
   return { ok: true };
 }
