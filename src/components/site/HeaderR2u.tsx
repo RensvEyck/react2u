@@ -17,7 +17,7 @@ import { vul } from "@/lib/taal";
  * Bovenaan een dunne indigo balk met de tabs Werkgevers | Werknemers en rechts
  * Over ons, Werken bij, Contact en het telefoonnummer. Die balk scrolt weg.
  * Daaronder de witte header die blijft plakken:
- *  - neutraal (startpagina): logo, gecentreerd menu, Kennismaken;
+ *  - neutraal (startpagina): logo, menu (vanaf 1440 px gecentreerd), Kennismaken;
  *  - werkgever/werknemer: logo | doelgroep, eigen menu en eigen knop.
  * De hoogte van de witte header moet kloppen met `--hh` onder `.r2u-kop`.
  */
@@ -90,9 +90,15 @@ export function Go({ href, className, style, children }: {
   return <Link href={href} className={className} style={style}>{children}</Link>;
 }
 
-/** Uitklapmenu: opent bij hover, klik, Enter/Spatie; Escape of klik buiten sluit. */
-function Uitklap({ label, icoon, items, rechts = false }: {
-  label: string; icoon?: React.ReactNode; items: Link2[]; rechts?: boolean;
+/**
+ * Uitklapmenu: opent bij hover, klik, Enter/Spatie; Escape of klik buiten sluit.
+ *
+ * `compact`: onder 1360 px (85rem) alleen het icoon in een zacht rondje, met
+ * het label als toegankelijke naam; vanaf 1360 px icoon, label en pijltje. Rem
+ * en niet px: `min-[1360px]:` verliest in Tailwind v4 van `lg:`/`xl:`.
+ */
+function Uitklap({ label, icoon, items, rechts = false, compact = false }: {
+  label: string; icoon?: React.ReactNode; items: Link2[]; rechts?: boolean; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,8 +137,20 @@ function Uitklap({ label, icoon, items, rechts = false }: {
       onMouseEnter={openNu} onMouseLeave={sluitStraks}
       onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) setOpen(false); }}>
       <button ref={knop} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}
-        className={`rk-link flex h-full items-center gap-1.5 font-bold ${icoon ? "px-3" : ""}`}>
-        {icoon}{label}<Punt open={open} />
+        className={`rk-link flex items-center gap-1.5 font-bold ${compact
+          // #F3F1FA is K.zacht, het rondje van de bel- en menuknop op een smaller scherm.
+          // mr-3 houdt het rondje 24 px van de knop ernaast, net als het woord met px-3.
+          ? "mr-3 h-11 w-11 justify-center rounded-full bg-[#F3F1FA] min-[85rem]:mr-0 min-[85rem]:h-full min-[85rem]:w-auto min-[85rem]:rounded-none min-[85rem]:bg-transparent min-[85rem]:px-3"
+          : `h-full ${icoon ? "px-3" : ""}`}`}>
+        {compact ? (
+          <>
+            {icoon}
+            <span className="sr-only min-[85rem]:not-sr-only">{label}</span>
+            <span className="hidden min-[85rem]:inline-flex"><Punt open={open} /></span>
+          </>
+        ) : (
+          <>{icoon}{label}<Punt open={open} /></>
+        )}
       </button>
       {open && (
         <div id={id} className={`menu-panel absolute top-[calc(100%-12px)] ${items.some((l) => l.sub) ? "w-[300px]" : "w-[240px]"}`} style={rechts ? { right: -16 } : { left: -16 }}
@@ -301,10 +319,14 @@ export default function HeaderR2u({ contact }: { contact: ContactInfo }) {
             </Link>
           )}
 
-          {/* Menu op een breed scherm. Neutraal staat het precies in het midden. */}
+          {/* Menu op een breed scherm. Neutraal staat het vanaf 1440 px (90rem,
+              de breedte van het ontwerp) precies in het midden van de balk;
+              smaller staat het in de rij, met evenveel ruimte naar het logo als
+              naar Inloggen. Precies in het midden liep Contact daar tegen
+              Inloggen aan (1024-1330 px). */}
           <nav aria-label={groep ? vul(t.header.menuVoor, { naam: m.SITE[groep].naam }) : t.header.hoofdmenu}
-            className={`hidden h-full items-center text-[15px] font-bold ${B.toon} ${
-              neutraal ? "absolute left-1/2 -translate-x-1/2 gap-8" : "gap-[26px]"}`}>
+            className={`hidden h-full items-center whitespace-nowrap text-[15px] font-bold ${B.toon} ${
+              neutraal ? "gap-8 min-[90rem]:absolute min-[90rem]:left-1/2 min-[90rem]:-translate-x-1/2" : "gap-[26px]"}`}>
             {neutraal
               ? m.MENU_NEUTRAAL.map((l) => l.overOns
                 ? <Uitklap key={l.label} label={l.label} items={m.OVER_ONS} />
@@ -316,7 +338,9 @@ export default function HeaderR2u({ contact }: { contact: ContactInfo }) {
 
           <div className="flex h-full items-center gap-2 text-[15px] font-bold">
             <div className={`hidden h-full items-center gap-3 ${B.toon}`}>
-              {portalen.length > 0 && <Uitklap label={t.header.inloggen} icoon={<Slot />} items={portalen} rechts />}
+              {/* Werkgever/werknemer: tussen 1280 en 1360 px is er voor het
+                  woord Inloggen geen ruimte naast menu en knop; dan alleen het slotje. */}
+              {portalen.length > 0 && <Uitklap label={t.header.inloggen} icoon={<Slot />} items={portalen} rechts compact={!neutraal} />}
               <HoofdKnop href={knopHref} className="h-14 px-7 text-[16px]">{knop.label}<Pijl /></HoofdKnop>
             </div>
             <a href={telHref} aria-label={vul(t.algemeen.belOns, { tel })}
