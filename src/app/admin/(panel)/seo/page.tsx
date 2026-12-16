@@ -4,6 +4,9 @@ import { saveSeoSettings } from "@/app/admin/actions";
 import ImageField from "@/components/admin/ImageField";
 import SeoTabs from "@/components/admin/SeoTabs";
 import GidsControles, { type GidsBlok } from "@/components/admin/GidsControles";
+import LosseSites, { type SiteCijfers } from "@/components/admin/LosseSites";
+import { LOSSE_SITES } from "@/lib/losseSites";
+import { isHerinneringSite } from "@/lib/siteHerinnering";
 import { GIDS_BLOKTYPES } from "@/lib/gidsSeo";
 import type { Page, Post, Vacancy } from "@/lib/types";
 import {
@@ -63,6 +66,31 @@ function Row({ r }: { r: SeoRow }) {
   );
 }
 
+/**
+ * Bezoek en berichten per losse site over de laatste dertig dagen (ADR 0009),
+ * en op de twee sites met een herinnering per mail hoeveel er aan staan.
+ * page_views en conversions vragen het recht Bezoek; zonder dat recht blijft
+ * het een streepje in plaats van een misleidende nul.
+ */
+async function losseSiteCijfers(sb: Awaited<ReturnType<typeof requirePerm>>["sb"]): Promise<SiteCijfers> {
+  const sinds = new Date(Date.now() - 30 * 86400000).toISOString();
+  // Herinneringen per mail (migratie 0074): alleen het aantal dat aan staat.
+  // Adressen en datums komen niet in het beheer; de functie geeft ze niet.
+  const telling = await sb.rpc("site_herinneringen_telling");
+  const herinneringen: Record<string, number> = {};
+  for (const r of (telling.error ? [] : telling.data || []) as { site: string; actief: number }[]) herinneringen[r.site] = Number(r.actief) || 0;
+  const telt = !telling.error;
+  const paren = await Promise.all(LOSSE_SITES.map(async (s) => {
+    const pad = `/sites/${s.slug}`;
+    const [bezoek, berichten] = await Promise.all([
+      sb.from("page_views").select("id", { count: "exact", head: true }).or(`path.eq.${pad},path.like.${pad}/*`).gte("created_at", sinds),
+      sb.from("conversions").select("id", { count: "exact", head: true }).eq("kind", "contact").eq("path", pad).gte("created_at", sinds),
+    ]);
+    return [s.slug, { bezoek: bezoek.error ? null : bezoek.count ?? 0, berichten: berichten.error ? null : berichten.count ?? 0, herinneringen: isHerinneringSite(s.slug) && telt ? herinneringen[s.slug] ?? 0 : null }] as const;
+  }));
+  return Object.fromEntries(paren);
+}
+
 export default async function SeoAdmin() {
   const { sb } = await requirePerm("seo");
   const [pagesRes, postsRes, vacanciesRes, seoRes, missingRes, gidsRes] = await Promise.all([
@@ -75,6 +103,7 @@ export default async function SeoAdmin() {
     sb.from("blocks").select("page_id,type,sort,data").in("type", GIDS_BLOKTYPES),
   ]);
 
+  const cijfers = await losseSiteCijfers(sb);
   const seo = normalizeSeoSettings(seoRes.data?.value);
   const rows: SeoRow[] = [
     ...((pagesRes.data as Page[]) || []).map((p) => analysePage(p, seo.description)),
@@ -141,6 +170,8 @@ export default async function SeoAdmin() {
       </div>
 
       <GidsControles pages={(pagesRes.data as Page[]) || []} blocks={(gidsRes.data as GidsBlok[]) || []} />
+
+      <LosseSites cijfers={cijfers} />
 
       <form action={saveSeoSettings} className="acard p-6">
         <h2 className="mb-1 font-heading text-[16px] font-bold text-[#312e82]">Standaardwaarden</h2>

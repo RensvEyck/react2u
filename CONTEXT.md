@@ -74,6 +74,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Declarabiliteit** | Declarabele uren gedeeld door de beschikbare uren (contracturen min afwezig), in procenten, tegenover de norm van de medewerker. |
 | **Concern** (`klanten.hoofd_id`) | Eén werkgever die met meerdere bv's is aangesloten (migratie 0066). Elke bv houdt zijn eigen kaart op het klantenbord en zijn eigen stamkaart, maar wijst naar de kaart van het **hoofdbedrijf**. Eén laag diep. Regels in [`src/lib/concern.ts`](src/lib/concern.ts). Zie *Werkgevers koppelen* onder Klantenbord. |
 | **Werkgever** (op het bord) | Wat het klantenbord en de klantenlijst tellen: een losse kaart, of een concern als geheel. Drie bv's van één concern zijn drie kaarten en één werkgever. |
+| **Losse site** | Een van de vijf sites op een eigen domein (loonsanctiecheck.nl, poortwachterwijzer.nl, verzuimvragen.nl, arbodienstvergelijken.nl, arbodienstoverstappen.nl), elk met één hulpmiddel, uit dezelfde app als react2u.nl. Intern `/sites/<slug>`. Zie *Losse sites* en ADR 0009. Niet te verwarren met de *voordeuren* uit PR #132: dat waren doorverwijzingen, en die zijn nooit live gegaan. |
 | **Los opgevoerd** (`losse_opdrachten`) | Een klant met een abonnement of een losse opdracht die buiten de offertes om is afgesproken (migratie 0036, `/admin/verkoop/los`). Telt mee als getekend in verkoop en omzet. |
 
 ## Architectuur
@@ -3640,6 +3641,143 @@ een link én bij navigeren via het commandopalet
   gerechtvaardigd belang, dan moet onderdeel B van die aanvulling mee (de
   afweging staat als voorstel onder *Bewaartermijnen en privacy*).
 
+## Losse sites
+
+Vijf domeinnamen, elk met een eigen site en één hulpmiddel (ADR 0009, besluit
+van Rens op 12 december 2026). Ze draaien in dezelfde app en hetzelfde
+Vercel-project als react2u.nl.
+
+| Domein | Hulpmiddel | Code |
+|---|---|---|
+| loonsanctiecheck.nl | De check: twaalf vragen over het dossier | `components/kennis/LoonsanctieCheck.tsx` (gedeeld met /kennis) |
+| poortwachterwijzer.nl | De planner: elke termijn op datum, met agendabestand | `components/kennis/PoortwachterPlanner.tsx` (gedeeld) |
+| verzuimvragen.nl | 92 vragen uit de gidsen, doorzoekbaar, met link naar de gids | `lib/verzuimvragen.ts`, `components/losse-sites/Vragenlijst.tsx` |
+| arbodienstvergelijken.nl | Drie arbodiensten naast elkaar, negen vragen en een jaarbedrag | `lib/vergelijker.ts`, `components/losse-sites/Vergelijker.tsx` |
+| arbodienstoverstappen.nl | Uiterste opzegdatum, zeven stappen en een opzegbrief (Word) | `lib/overstap.ts`, `components/losse-sites/OverstapPlanner.tsx` |
+
+- **Waar wat staat.** `lib/losseSites.ts` is de enige lijst: host, kleuren,
+  teksten, vragen en formuliertekst. De pagina's staan in
+  `app/(sites)/sites/[site]/` met een eigen root layout. De opbouw van de
+  pagina zit in `components/losse-sites/SitePagina.tsx`: held, hulpmiddel,
+  uitleg met vragen, en het formulier. De andere vier sites staan in de voet.
+- **Rust.** Rens op 15 december 2026: "veel te druk", "header heel rommelig".
+  Sindsdien geldt: de kop is één witte regel (woordmerk, "een hulpmiddel van
+  React2u", één knop), zonder balk erboven. Elk scherm heeft één ding en
+  niets overlapt. Het hulpmiddel is wit met een licht zijvlak (`.ls-zij`).
+  Het contactblok is het enige donkere vlak en heeft de enige roze knop. Geen
+  bovenregels in kapitalen en geen extra blokken tussen hulpmiddel en uitleg.
+- **Eén indeling.** Rens op 15 december 2026: "de interface hetzelfde
+  indelen waar het kan en enkel in de informatievoorziening afwijken per
+  pagina". Elke site heeft daarom dezelfde volgorde en dezelfde maten: de
+  kop (één lettergrootte, één hoogte), het werkblad, het hulpmiddel voluit
+  (kop en één alinea, daaronder wat de site eigen heeft; de check heeft dit
+  deel niet), *Goed om te weten* (links de kop, rechts de tekst, op de
+  kolommen van de vragen eronder) en het contactblok. Het werkblad komt uit
+  `components/losse-sites/Werkblad.tsx`: links op wit wat de bezoeker
+  invult, rechts op het zijvlak wat eruit komt, altijd als titel met stand,
+  de uitkomst (label, groot, één zin), een lijst en onderaan de knoppen. Op
+  de telefoon staat het invullen boven de uitkomst. Een nieuw hulpmiddel
+  bouw je met `Werkblad`, `Zij`, `Uitkomst`, `Getal` en `ZijVoet`, niet met
+  een eigen indeling.
+- **Aanvullend op react2u.nl.** Rens op 15 december 2026: "maak het
+  perfecte sites complementair aan React2u.nl". De site is het hulpmiddel,
+  de uitleg staat in de gidsen op react2u.nl, en elke site linkt daarheen
+  (*Verder lezen*, en in llms.txt). Geen tekst overnemen die react2u.nl al
+  heeft: de antwoorden van verzuimvragen.nl staan alleen in de gids, op de
+  site verschijnen ze pas bij openklappen. Titel en kop van een site wijken
+  af van de hulpmiddelpagina op react2u.nl over hetzelfde onderwerp.
+  Controleren kan met een vergelijking zin voor zin van de HTML van beide
+  (lokaal, alleen lezen).
+- **Hoe een verzoek loopt.** De middleware ziet de host
+  (`siteVoorHost`) en herschrijft naar `/sites/<slug>/…`. robots.txt,
+  sitemap.xml, llms.txt, de pictogrammen, og.png en agenda.ics gaan naar
+  `/sites/<slug>/bestanden/<neutrale naam>` (`SITE_BESTANDEN`). www stuurt
+  door naar het kale domein. De omleidingen van react2u.nl gelden er niet
+  (`OP_REACT2U` in `next.config.ts`).
+- **Bekijken zonder domein.** Lokaal kan dat op
+  `http://<slug>.localhost:<poort>`. Op een preview kan het op
+  `/sites/<slug>`. Op productie geeft `/sites/…` op react2u.nl een 404.
+- **Kleur.** Elke site zet `--ls-kleur`, `--ls-diep` en `--ls-tint` op de
+  wrapper `.ls`. De gedeelde hulpmiddelen lezen die variabelen, met de
+  react2u-kleuren als terugval. Een test bewaakt het contrast: de kleur
+  minstens 4,5:1 op wit, de diepe kleur minstens 7:1.
+- **Formulier.** `submitSiteVraag` (in `app/(site)/actions.ts`) gebruikt
+  dezelfde limiet en honeypot als het contactformulier, maar geen Turnstile.
+  Het bericht komt in `contact_messages` met "… via <host>" in het onderwerp
+  en de host in de bron. De conversie telt op `/sites/<slug>`.
+- **Meting.** Geen cookies en geen cookiemelding. VisitTracker en KlikTracker
+  krijgen `voorvoegsel` en `consent={false}`: een bezoek telt in Bezoek als
+  `/sites/<slug>`, nooit met een bedrijf erbij.
+- **Vergelijker.** De React2u-kolom rekent alleen met de prijslijst
+  (`tarieven.json`, Verrichtingenbasis: abonnement per werknemer,
+  casemanager per uur, bedrijfsarts per uur, probleemanalyse per stuk). De
+  voorbeeldwaarden (25 medewerkers, 10 uur casemanager, 6 uur bedrijfsarts,
+  2 analyses) zijn een voorbeeld en geen bewering. Leid nooit een prijs af
+  die niet in de prijslijst staat.
+- **Beheer.** Het paneel *Losse sites* op /admin/seo controleert per domein
+  live of apex en www werken, en toont bezoek en berichten van de laatste
+  dertig dagen. Op de twee sites met een herinnering per mail staat er ook
+  hoeveel er aan staan: alleen het aantal.
+- **Test.** `e2e/losse-sites.cjs` (in `npm run e2e`) controleert elk domein,
+  de bestanden, de vijf hulpmiddelen, de breedte op 390, 1024 en 1440, het
+  formulier tot en met de mail, en de herinnering van aanmelden tot stoppen.
+
+### React2u reist mee
+
+De sites zijn openlijk van React2u: "een hulpmiddel van React2u" in de kop,
+het contactblok met de weg naar de dienst, de voet met het logo, en de kolom
+React2u in de vergelijker ("onze eigen antwoorden").
+Daarbovenop komt React2u op drie plekken mee met wat de bezoeker zelf doet.
+Geen van de drie verstopt de afzender.
+
+- **De uitkomst in het formulier.** Onder elk hulpmiddel staat bij het
+  formulier *Stuur mijn uitkomst mee*, met eronder letterlijk wat er meegaat
+  (`lib/siteUitkomst.ts`: het risico en wat ontbreekt, de eerstvolgende
+  termijn, de score van de vergelijker, de opzegdatum, de zoekvraag). Het
+  vinkje staat uit; de sites beloven dat antwoorden in de browser blijven, dus
+  meesturen is een keuze. `submitSiteVraag` zet de regels onder het bericht,
+  na "Door de bezoeker meegestuurd uit het hulpmiddel op de site:".
+  `schoonUitkomst` begrenst wat binnenkomt (acht regels, 900 tekens).
+- **In de agenda en op papier.** Elke afspraak uit het agendabestand van
+  poortwachterwijzer.nl en arbodienstoverstappen.nl eindigt met "Hulp bij deze
+  stap? React2u, <telefoon>." (`agendaHulp`; de parameter `hulp` van `naarIcs`
+  en `overstapIcs`). Het agendabestand van react2u.nl zelf
+  (/kennis/poortwachter-planner/agenda.ics) geeft die parameter niet mee en
+  blijft zoals het was. De afdruk van een site krijgt een kopregel met de
+  host en een slotregel met telefoon en mail; op arbodienstvergelijken.nl
+  staat erbij dat de kolom React2u van React2u zelf komt.
+- **De herinnering per mail** (migratie 0074, `lib/siteHerinnering.ts`). Op
+  poortwachterwijzer.nl een mail een week voor elke termijn, op
+  arbodienstoverstappen.nl een maand en een week voor de uiterste opzegdatum.
+  In elke mail staat de termijn, een knop terug naar de site en een blok over
+  hoe React2u bij die stap helpt.
+  - *Aanmelden* (`app/(sites)/herinneringActions.ts`): honeypot, limiet per
+    IP, een geldig adres en een datum waar nog iets voor te melden is. De
+    server maakt de rij en het token met de service-role-sleutel
+    (`lib/siteHerinneringDb.ts`), zodat niemand van buiten een aanmelding kan
+    maken en zelf bevestigen. Het antwoord is altijd "Kijk in je mail", ook
+    als het adres al een herinnering had. Hoogstens vijf per adres.
+  - *Bevestigen en stoppen* gebeuren op `/herinnering/<token>` met een knop,
+    niet door het openen van de link: een mailprogramma dat links vooraf
+    bekijkt, zet zo niets aan of uit. De pagina leest en schrijft met de
+    publieke sleutel via functies met het token als sleutel
+    (`site_herinnering_bekijken`, `_bevestigen`, `_stoppen`). Stoppen haalt de
+    rij weg. De pagina telt niet mee in Bezoek (`isTrackablePath`).
+  - *Versturen*: `api/cron/herinneringen`, elke dag om 06:10 UTC
+    (`vercel.json`). Alleen bevestigde aanmeldingen. Wat weg is, staat in
+    `verstuurd`; een gemiste ochtend haalt zichzelf de volgende dag in, en wie
+    zich binnen de week voor een termijn aanmeldt, krijgt de mail de
+    eerstvolgende ochtend. Horen twee mails bij dezelfde termijn, dan gaat
+    alleen de laatste. De evaluatie elke zes weken krijgt geen eigen mail; hij
+    staat als zin in de mails vanaf het plan van aanpak.
+  - *Wat er bewaard wordt*: het e-mailadres, de datum (eerste ziektedag of
+    einddatum contract) en bij de overstap de opzegtermijn. Geen naam, geen
+    bedrijf, niets over een medewerker. Een pg_cron-taak haalt een aanmelding
+    weg zodra de laatste termijn voorbij is, en na een week als hij niet
+    bevestigd is. In het beheer staat alleen de telling per site
+    (`site_herinneringen_telling`); adressen en datums zijn daar niet te zien.
+    De privacypagina van de twee sites legt dit uit.
+
 ## SEO
 
 De basis staat: elke route heeft eigen metadata en een canonical, er is een
@@ -3895,6 +4033,13 @@ zijn tijdlijn en code. Een getekende offerte is onderdeel van de overeenkomst en
 blijft; zeven jaar na het einde van de overeenkomst is dat handwerk (de trigger
 `offerte_bewaken` laat hem via de API ook niet verwijderen). De tekst voor de
 privacyverklaring staat in `docs/privacyverklaring/aanvulling-h-offertes.md`.
+
+**Herinneringen van de losse sites** (migratie 0074, job
+`opruimen-site-herinneringen` om 03:50): een aanmelding gaat weg zodra de
+laatste termijn voorbij is (`eindigt_op`), en na zeven dagen als hij niet
+bevestigd is. Stopt iemand via de link in de mail, dan is de rij meteen weg.
+De privacypagina van poortwachterwijzer.nl en arbodienstoverstappen.nl legt dit
+uit; in de pdf van React2u staat het nog niet.
 
 **Sollicitaties staan er bewust niet in**, want daar hangt een cv-bestand aan,
 en dat moet via de Storage-API weg. Alleen de databaserij verwijderen laat de

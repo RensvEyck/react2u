@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 import { DIENST_REDIRECTS, DOCUMENT_REDIRECTS, GIDS_REDIRECTS, INDEX_REDIRECTS, KENNIS_REDIRECTS, WORDPRESS_REDIRECTS, metSlash } from "./src/lib/redirects";
+import { LOSSE_SITE_HOSTS_PATROON } from "./src/lib/losseSites";
+
+/**
+ * De doorverwijzingen hieronder gaan over adressen op react2u.nl. Op de vijf
+ * losse sites (lib/losseSites.ts) gelden ze niet: daar zou /privacy anders
+ * naar de pdf van react2u.nl springen in plaats van naar de eigen pagina.
+ */
+const OP_REACT2U = { missing: [{ type: "host" as const, value: LOSSE_SITE_HOSTS_PATROON }] };
 
 // Uit de omgeving, zodat een lokale stack (`supabase start`) ook door de CSP
 // komt; op Vercel is dat de vaste project-URL. Als origin geparst, zodat een
@@ -105,6 +113,8 @@ const nextConfig: NextConfig = {
   // regel ontbreken ze op Vercel. De pdf ontstaat op de klantpagina (bij het
   // tekenen), de downloadroute en het voorbeeld in het beheer.
   outputFileTracingIncludes: {
+    // De deelafbeelding van de losse sites (app/(sites)/sites/[site]/bestanden/deelbeeld) tekent in Outfit.
+    "/sites/**": ["./src/lib/pdf/fonts/outfit-latin-*.woff"],
     // De handtekening van de bestuurder (lib/offerteOndertekenaar.ts) staat sinds 3 nov 2026 ook in de pdf.
     "/offerte/**": ["./src/lib/pdf/fonts/*.woff", "./public/beeld/keurmerken/*", "./public/beeld/handtekening-rens.png"],
     "/brochure/**": ["./src/lib/pdf/fonts/*.woff", "./public/beeld/keurmerken/*"],
@@ -146,17 +156,17 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       WWW_REDIRECT,
-      ...WORDPRESS_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), permanent: true })),
+      ...WORDPRESS_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), permanent: true })),
       // De juridische documenten: een klassieke 301 naar de PDF.
-      ...DOCUMENT_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), statusCode: 301 })),
+      ...DOCUMENT_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), statusCode: 301 })),
       // De zes oude dienstpagina's: een 301 naar hun label.
-      ...DIENST_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), statusCode: 301 })),
+      ...DIENST_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), statusCode: 301 })),
       // /index is de homepage onder een tweede adres: een 301 naar /.
-      ...INDEX_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), statusCode: 301 })),
+      ...INDEX_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), statusCode: 301 })),
       // Een blogartikel dat een gids is geworden: een 301 naar de gids.
-      ...GIDS_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), statusCode: 301 })),
+      ...GIDS_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), statusCode: 301 })),
       // Het blogoverzicht is de kennisbank geworden: een 301 naar /kennis.
-      ...KENNIS_REDIRECTS.map((r) => ({ ...r, source: metSlash(r.source), statusCode: 301 })),
+      ...KENNIS_REDIRECTS.map((r) => ({ ...r, ...OP_REACT2U, source: metSlash(r.source), statusCode: 301 })),
     ];
   },
   async headers() {
