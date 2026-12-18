@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  LuArrowLeft, LuBriefcaseBusiness, LuChevronLeft, LuChevronRight, LuCircleCheck, LuCircleDashed, LuInfo, LuStamp, LuTarget, LuTrendingDown, LuTrendingUp,
+  LuArrowLeft, LuBriefcaseBusiness, LuChevronLeft, LuChevronRight, LuCircleCheck, LuCircleDashed, LuInfo, LuTarget, LuTrendingDown, LuTrendingUp,
   LuTriangleAlert, LuUserCog,
 } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
@@ -19,9 +19,9 @@ import { KLEUR, Staven } from "@/components/admin/Grafiek";
 
 /**
  * De directie in de weekevaluatie (0077, recht `omzet`): de algemeen en de
- * commercieel directeur naast elkaar, als de agenda van het overleg met de
- * bestuurder. Bovenaan wat er op tafel hoort (lib/weekevaluatieDirectie.ts,
- * `opTafel`), met eerst wat de bestuurder moet weten of beslissen; dan de
+ * commercieel directeur naast elkaar, als de agenda van het directieoverleg.
+ * Bovenaan wat er op tafel hoort (lib/weekevaluatieDirectie.ts, `opTafel`),
+ * met eerst wat aandacht vraagt; dan de
  * laatste week naast elkaar, de twee spiegels (het team volgens de algemeen
  * directeur naast het team zelf; de verwachting in nieuwe klanten naast wat
  * het team kan starten en wat er werkelijk tekende), de weekdoelen, het
@@ -67,7 +67,7 @@ export default async function Directie({ searchParams }: { searchParams: Promise
           <h2 className="mt-4 font-heading text-[20px] font-bold text-[#312e82]">Wie is de directie?</h2>
           <p className="mt-1.5 max-w-[520px] text-[14.5px] text-black/50">
             Kies wie de algemeen en wie de commercieel directeur is. Zij krijgen vanaf de open weken hun eigen vragen: over hun rol, een schatting in
-            nieuwe klanten en een weekdoel, met ernaast wat het systeem van de week weet. Hier zie je ze daarna naast elkaar, met wat de bestuurder moet weten bovenaan.
+            nieuwe klanten en een weekdoel, met ernaast wat het systeem van de week weet. Hier zie je ze daarna naast elkaar, met bovenaan wat er op tafel hoort.
           </p>
           <div className="mt-6 w-full max-w-[560px] text-left"><Rollen d={d} scherm={scherm} /></div>
         </section>
@@ -203,7 +203,6 @@ function Kop({ k, nu }: { k: Kwartaal; nu: Kwartaal }) {
 /* ---------- op tafel ---------- */
 
 const TOON = {
-  actie: { icoon: LuStamp, kleur: "text-[#c23a6b]", achter: "bg-[#fdeef3]" },
   "let-op": { icoon: LuTriangleAlert, kleur: "text-[#b25e09]", achter: "bg-[#fff4e5]" },
   info: { icoon: LuInfo, kleur: "text-[#312e82]", achter: "bg-[#eef0ff]" },
   goed: { icoon: LuCircleCheck, kleur: "text-[#0a7a4b]", achter: "bg-[#e3f6ed]" },
@@ -211,11 +210,7 @@ const TOON = {
 
 function OpTafel({ punten, k }: { punten: Tafelpunt[]; k: Kwartaal }) {
   const letOp = punten.filter((p) => p.toon === "let-op").length;
-  const actie = punten.filter((p) => p.toon === "actie").length;
-  const delen = [
-    actie ? `${actie} voor de bestuurder` : null,
-    letOp ? `${letOp} ${letOp === 1 ? "punt vraagt" : "punten vragen"} aandacht` : null,
-  ].filter(Boolean);
+  const delen = [letOp ? `${letOp} ${letOp === 1 ? "punt vraagt" : "punten vragen"} aandacht` : null].filter(Boolean);
   return (
     <section className="acard p-6" aria-labelledby="tafel-kop" id="op-tafel">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -254,8 +249,8 @@ function OpTafel({ punten, k }: { punten: Tafelpunt[]; k: Kwartaal }) {
 
 /** De open vragen die per rol het meest zeggen, in deze volgorde. */
 const KERN: Record<DirectieRol, Tekstvraag[]> = {
-  algemeen_directeur: ["bestuurder", "besluit", "teamsignaal", "grip_wat", "focus_brandjes"],
-  commercieel_directeur: ["bestuurder", "besluit", "markt", "aansluiting_wat", "focus_brandjes"],
+  algemeen_directeur: ["besluit", "teamsignaal", "grip_wat", "focus_brandjes"],
+  commercieel_directeur: ["besluit", "markt", "aansluiting_wat", "focus_brandjes"],
 };
 
 function LidWeek({ rol, c, week }: { rol: DirectieRol; c: Collega | null; week: string }) {
@@ -510,8 +505,8 @@ function Weekdoelen({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirect
 /* ---------- logboek ---------- */
 
 const LOG: Record<DirectieRol, Tekstvraag[]> = {
-  algemeen_directeur: ["bestuurder", "besluit", "teamsignaal", "grip_wat", "focus_brandjes", "cijfers_toelichting"],
-  commercieel_directeur: ["bestuurder", "besluit", "markt", "aansluiting_wat", "focus_brandjes", "cijfers_toelichting"],
+  algemeen_directeur: ["besluit", "teamsignaal", "grip_wat", "focus_brandjes", "cijfers_toelichting"],
+  commercieel_directeur: ["besluit", "markt", "aansluiting_wat", "focus_brandjes", "cijfers_toelichting"],
 };
 
 function Logboek({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>>> }) {
@@ -559,7 +554,7 @@ function Logboek({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>
     <section className="acard overflow-hidden" aria-labelledby="log-kop" id="logboek">
       <div className="border-b border-black/[0.06] px-6 py-4">
         <h2 id="log-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Logboek</h2>
-        <p className="text-[12.5px] text-black/40">Wat de bestuurder moest weten, besluiten die lagen en wat ze zagen, per week naast elkaar, nieuwste eerst.</p>
+        <p className="text-[12.5px] text-black/40">Besluiten die lagen, wat ze zagen en wat er speelde, per week naast elkaar, nieuwste eerst.</p>
       </div>
       <ol className="divide-y divide-black/[0.05]">{zichtbaar.map(rij)}</ol>
       {rest.length > 0 && (

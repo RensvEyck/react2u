@@ -133,13 +133,12 @@ describe("op tafel", () => {
   const leeg = { beeld: [], prognose: [] as PrognosePunt[] };
   const punt = (week: string, verwacht: number | null, kan: number | null, getekend: number, compleet = true): PrognosePunt => ({ week, verwacht, kan, getekend, compleet });
 
-  it("zet wat de bestuurder moet weten bovenaan, alleen uit de laatste twee weken", () => {
-    const ad = lid("algemeen_directeur", "Susanne Linders", { [W45]: { bestuurder: "Oud" }, [W46]: { focus: 7 }, [W47]: { focus: 7, bestuurder: "Akkoord nodig op een tweede casemanager" } });
-    const cd = lid("commercieel_directeur", "Cindy Faro", { [W45]: { bestuurder: "Te oud om nog te tellen" }, [W46]: { focus: 7 }, [W47]: { focus: 8 } });
+  it("zet wat aandacht vraagt bovenaan, zonder aparte punten voor de bestuurder", () => {
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W46]: { focus: 7 }, [W47]: { focus: 7 } });
+    const cd = lid("commercieel_directeur", "Cindy Faro", { [W46]: { focus: 7 }, [W47]: { focus: 8 } });
     const p = opTafel({ ...leeg, ad, cd, beeld: [{ week: W47, beeld: 8, team: 5, n: 3 }] });
-    expect(p[0]).toMatchObject({ toon: "actie", titel: "Voor de bestuurder, van Susanne", tekst: "Akkoord nodig op een tweede casemanager", wie: "algemeen_directeur", week: W47 });
-    expect(p.filter((x) => x.toon === "actie")).toHaveLength(1);
-    expect(p[1].titel).toBe("Beeld van het team wijkt af");
+    expect(p[0]).toMatchObject({ toon: "let-op", titel: "Beeld van het team wijkt af", wie: "algemeen_directeur", week: W47 });
+    expect(p.some((x) => x.titel.startsWith("Voor de bestuurder"))).toBe(false);
   });
 
   it("zegt wanneer het beeld van het team afwijkt, met naam, week en cijfers", () => {
@@ -231,7 +230,7 @@ describe("op tafel", () => {
     expect(p.map((x) => x.titel)).not.toContain("Twee zware weken");
     expect(p.find((x) => x.titel === "Susanne schuift een besluit voor zich uit")!.tekst).toBe("Vacature wel of niet openzetten");
     expect(p.find((x) => x.titel === "Susanne miste een week")!.tekst).toBe("Niet ingevuld: wk 45.");
-    const orde = ["actie", "let-op", "info", "goed"];
+    const orde = ["let-op", "info", "goed"];
     const tonen = p.map((x) => x.toon);
     expect(tonen).toEqual([...tonen].sort((a, b) => orde.indexOf(a) - orde.indexOf(b)));
   });
@@ -248,12 +247,12 @@ describe("op tafel", () => {
 describe("logboek, markt en terugblik", () => {
   it("zet per week de teksten van beide directeuren naast elkaar, nieuwste eerst, zonder lege weken", () => {
     const ad = lid("algemeen_directeur", "Susanne", { [W45]: { besluit: "Planning per regio" }, [W46]: { focus: 6 } });
-    const cd = lid("commercieel_directeur", "Cindy", { [W47]: { bestuurder: "Korting Bouwbedrijf?", markt: "Prijs" }, [W48]: { weekdoel: "Alleen een weekdoel" } });
+    const cd = lid("commercieel_directeur", "Cindy", { [W47]: { besluit: "Korting Bouwbedrijf?", markt: "Prijs" }, [W48]: { weekdoel: "Alleen een weekdoel" } });
     const log = logboek(ad, cd, WEKEN);
     // Een weekdoel alleen staat bij de weekdoelen, niet in het logboek.
     expect(log.map((w) => w.week)).toEqual([W47, W45]);
     expect(log[0].ad).toBeNull();
-    expect(log[0].cd?.bestuurder).toBe("Korting Bouwbedrijf?");
+    expect(log[0].cd?.besluit).toBe("Korting Bouwbedrijf?");
   });
 
   it("telt wat er in de markt gehoord is", () => {

@@ -2595,8 +2595,8 @@ Sinds migratie [0077](supabase/migrations/0077_weekevaluatie_directie.sql)
 (Rens, 18 dec 2026: "welke vragen kunnen we stellen in de weekevaluatie aan de
 algemeen en commercieel directeur", en op het voorstel: "moet echt s tier").
 De algemeen en de commercieel directeur vullen dezelfde weekevaluatie in, met
-vragen over hun rol. Het overzicht is de agenda van het overleg met de
-bestuurder. Daarna (Rens, 18 dec: "vragen moeten echt s tier") herschreven
+vragen over hun rol. Het overzicht is de agenda van het directieoverleg.
+Daarna (Rens, 18 dec: "vragen moeten echt s tier") herschreven
 volgens vijf regels: één ding per vraag; niet vragen wat het systeem weet;
 een oordeel dat te toetsen is, wordt getoetst (het team naast het team zelf,
 de verwachting naast wat er tekende); een 5 of lager krijgt een doorvraag; en
@@ -2632,10 +2632,11 @@ elke week één weekdoel dat de week erna terugkomt.
     verplicht (`weekdoel_stand`, `alleenMetWeekdoel`); het doel zelf gaat mee
     in `weekdoel_was`, zodat een gesloten week leesbaar blijft.
   - **Open vragen**: wat je in het team ziet (geen namen van zieken, niets
-    medisch) of wat je van werkgevers hoorde (met vaste marktthema's), *welk
-    besluit schuif je voor je uit*, en *wat moet de bestuurder weten, of voor
-    je beslissen*. Hoogtepunt, knelpunt, nodig en volgende week blijven voor
-    het team.
+    medisch) of wat je van werkgevers hoorde (met vaste marktthema's), en
+    *welk besluit schuif je voor je uit*. **Geen vraag voor de bestuurder**
+    (Rens, 18 dec: "niet voor de bestuurder"), dus ook geen punten *voor de
+    bestuurder* op tafel. Hoogtepunt, knelpunt, nodig en volgende week
+    blijven voor het team.
   - **Maandstellingen** over de directie samen: één lijn, *als ik het oneens
     ben met mijn mededirecteur, zeg ik dat ook*, afspraken nakomen, mandaat,
     aan het bedrijf werken, plus *zicht op iedere collega* (algemeen) of *het
@@ -2659,8 +2660,7 @@ elke week één weekdoel dat de week erna terugkomt.
   (`bellijst`, `overleg`); zonder die rechten staat er niets in plaats van
   nullen die niet kloppen.
 - **De directiepagina** (`/admin/weekevaluatie/directie`, recht `omzet`):
-  *Op tafel* (`opTafel`), met bovenaan wat de bestuurder moet weten of
-  beslissen (uit de laatste twee weken), dan wat aandacht vraagt: het beeld
+  *Op tafel* (`opTafel`), met bovenaan wat aandacht vraagt: het beeld
   van het team wijkt twee punten of meer af, de verkoop verwacht meer dan het
   team kan starten, de verwachting ligt twee keer op rij twee of meer te hoog
   (pas als de vier weken erna om zijn), twee weken brandjes, grip of

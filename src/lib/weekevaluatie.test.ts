@@ -80,9 +80,10 @@ describe("de vragen", () => {
   it("geeft per rol de open vragen die erbij horen", () => {
     const blok = (set: Parameters<typeof tekstvragenVoor>[0], b: Parameters<typeof tekstvragenVoor>[1]) => tekstvragenVoor(set, b).map((t) => t.sleutel);
     expect(blok("team", "woorden")).toEqual(["hoogtepunt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week"]);
-    // De directie: wat ze ziet, het besluit dat ligt en een rechte lijn naar de bestuurder.
-    expect(blok("algemeen_directeur", "woorden")).toEqual(["teamsignaal", "besluit", "bestuurder"]);
-    expect(blok("commercieel_directeur", "woorden")).toEqual(["markt", "besluit", "bestuurder"]);
+    // De directie: wat ze ziet en het besluit dat ligt; geen aparte vraag voor de bestuurder.
+    expect(blok("algemeen_directeur", "woorden")).toEqual(["teamsignaal", "besluit"]);
+    expect(blok("commercieel_directeur", "woorden")).toEqual(["markt", "besluit"]);
+    expect(VRAGEN.some((v) => (v.sleutel as string) === "bestuurder")).toBe(false);
     // Een doorvraag per lage score, en een weekdoel dat de week erna terugkomt.
     expect(blok("algemeen_directeur", "doorvraag")).toEqual(["focus_brandjes", "grip_wat"]);
     expect(blok("commercieel_directeur", "doorvraag")).toEqual(["focus_brandjes", "aansluiting_wat"]);
@@ -596,7 +597,7 @@ describe("export", () => {
       deelnemers: [CINDY],
       evaluaties: [
         ev("cindy", "2026-11-09", {
-          vragenset: "commercieel_directeur", prognose: 4, bestuurder: "Korting voor Bouwbedrijf?", markt: "Prijs", markt_themas: ["prijs"],
+          vragenset: "commercieel_directeur", prognose: 4, besluit: "Korting voor Bouwbedrijf?", markt: "Prijs", markt_themas: ["prijs"],
           weekdoel_was: "Drie offertes nabellen", weekdoel_stand: ["deels"], weekdoel: "Bouwbedrijf tekent",
         }),
       ],
@@ -610,7 +611,8 @@ describe("export", () => {
     const kol = (rij: string[], naam: string) => rij[EXPORT_KOP.indexOf(naam)];
     expect(kol(rijen[1], "Vragen")).toBe("Commercieel directeur");
     expect(kol(rijen[1], "Verwacht (nieuwe klanten, vier weken)")).toBe("4");
-    expect(kol(rijen[1], "Voor de bestuurder")).toBe("Korting voor Bouwbedrijf?");
+    expect(kol(rijen[1], "Besluit dat ligt")).toBe("Korting voor Bouwbedrijf?");
+    expect(EXPORT_KOP).not.toContain("Voor de bestuurder");
     expect(kol(rijen[1], "Weekdoel van vorige week")).toBe("Drie offertes nabellen");
     expect(kol(rijen[1], "Weekdoel gehaald")).toBe("Deels");
     expect(kol(rijen[1], "Weekdoel")).toBe("Bouwbedrijf tekent");

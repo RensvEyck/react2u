@@ -26,10 +26,10 @@ export type Moment = "week" | "maand" | "kwartaal";
  * collega's) krijgt de vragen over werkgeluk en werkdruk, kennis en het
  * dossierwerk. De twee directeuren delen met het team alleen het weekcijfer
  * en het veld om iets te melden; de rest gaat over hun rol: focus, grip of
- * aansluiting, een schatting, een weekdoel, besluiten en wat de bestuurder
- * moet weten. Geen vragen over gevoel of werkdruk voor de directie (Rens,
- * 18 dec 2026: "de emotionele kant en werkdruk vragen weghalen bij directie
- * vragen"). Welke set iemand heeft
+ * aansluiting, een schatting, een weekdoel en het besluit dat ligt. Geen
+ * vragen over gevoel of werkdruk voor de directie (Rens, 18 dec 2026: "de
+ * emotionele kant en werkdruk vragen weghalen bij directie vragen"), en geen
+ * vraag voor de bestuurder ("niet voor de bestuurder"). Welke set iemand heeft
  * legt het beheer vast in weekevaluatie_rollen; de set van een ingevulde week
  * staat in de antwoorden zelf (`vragenset`), zodat een oude week leesbaar
  * blijft als iemand van rol wisselt.
@@ -91,7 +91,7 @@ export const MAX_GETAL = 50;
 
 export const TEKST_SLEUTELS = [
   "cijfers_toelichting", "focus_brandjes", "grip_wat", "aansluiting_wat", "weekdoel_terug", "weekdoel",
-  "hoogtepunt", "teamsignaal", "markt", "besluit", "bestuurder", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
+  "hoogtepunt", "teamsignaal", "markt", "besluit", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
   "maand_toelichting", "blijven_waarom", "risico", "stoppen", "teamgroei", "marktkeuze", "doelen_voorstel", "kwartaal_hoogtepunt", "kwartaal_anders",
 ] as const;
 export type Tekstvraag = (typeof TEKST_SLEUTELS)[number];
@@ -255,7 +255,6 @@ export const VRAGEN: Vraag[] = [
   { sleutel: "teamsignaal", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat zie je in het team dat nog niet in de cijfers staat?", kort: "Wat je ziet in het team", hint: "Spanning, groei, iemand die opbloeit of stilvalt. Geen namen van zieke werknemers en geen medische details.", voorbeeld: "Bijvoorbeeld: de intakes gaan steeds zelfstandiger; de planning op dinsdag loopt telkens vast.", bespreekbaar: true },
   { sleutel: "markt", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat hoorde je deze week van werkgevers?", kort: "Uit de markt", hint: "Bezwaren, vragen, wat concurrenten doen, en wat juist aanspreekt. Per kwartaal geteld is dit de basis voor aanbod en prijzen.", voorbeeld: "Bijvoorbeeld: twee werkgevers vonden de opzegtermijn bij hun arbodienst een drempel om over te stappen.", keuzes: "markt_themas", bespreekbaar: true },
   { sleutel: "besluit", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Welk besluit schuif je voor je uit, en waarom?", kort: "Besluit dat ligt", hint: "Wat blijft liggen, komt op tafel in het overleg. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: hoe we de klanten in het zuiden verdelen; ik wacht op de cijfers van januari.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: of we kleine werkgevers een vaste prijs bieden; ik wil eerst nog drie gesprekken voeren." }, bespreekbaar: true },
-  { sleutel: "bestuurder", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat moet de bestuurder weten, of voor je beslissen?", kort: "Voor de bestuurder", hint: "Een besluit, een handtekening, een zorg. Wat hier staat, komt bovenaan in het overleg.", voorbeeld: "Bijvoorbeeld: akkoord op een extra casemanager per 1 februari.", bespreekbaar: true },
   { sleutel: "knelpunt", voor: TEAM, soort: "tekst", moment: "week", thema: "druk", blok: "woorden", label: "Waar liep je tegenaan?", kort: "Knelpunt", hint: "Kies wat erbij past en schrijf er een zin bij. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: de bedrijfsarts was pas donderdag beschikbaar, de werkgever belde drie keer.", keuzes: "knelpunt_themas", bespreekbaar: true },
   { sleutel: "kennis_mist", voor: TEAM, soort: "tekst", moment: "week", thema: "kennis", blok: "woorden", label: "Welke kennis miste je?", kort: "Kennis gemist", hint: "Omdat je kennis een 6 of lager kreeg: waar zat het?", voorbeeld: "Bijvoorbeeld: wanneer een loonsanctie dreigt bij een te late eerstejaarsevaluatie.", keuzes: "kennis_themas", alleenAls: { schaal: "kennis", max: 6 }, bespreekbaar: true },
   { sleutel: "beter", voor: TEAM, soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat kon beter?", kort: "Kon beter", hint: "Bij jezelf, in het team of in hoe we werken.", voorbeeld: "Bijvoorbeeld: ik heb te lang gewacht met terugbellen.", bespreekbaar: true },
@@ -1071,7 +1070,7 @@ const WEEK_GETALLEN = GETALVRAGEN.filter((g) => g.moment === "week");
 /** De open vragen van de week in de volgorde van de export, na de toelichting bij de cijfers. */
 const WEEK_TEKSTEN: Tekstvraag[] = [
   "focus_brandjes", "grip_wat", "aansluiting_wat",
-  "hoogtepunt", "teamsignaal", "markt", "besluit", "bestuurder",
+  "hoogtepunt", "teamsignaal", "markt", "besluit",
 ];
 
 export const EXPORT_KOP = [

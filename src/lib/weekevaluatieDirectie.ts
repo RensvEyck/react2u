@@ -1,7 +1,7 @@
 /**
  * De directielaag van de weekevaluatie (0077): wat de algemeen en de
  * commercieel directeur elke week invullen, naast elkaar gezet voor het
- * overleg met de bestuurder. Rens, 18 dec 2026: "welke vragen kunnen we
+ * directieoverleg. Rens, 18 dec 2026: "welke vragen kunnen we
  * stellen in de weekevaluatie aan de algemeen en commercieel directeur", en
  * op het voorstel: "moet echt s tier".
  *
@@ -19,10 +19,11 @@
  *   is. Een 5 of lager roept één doorvraag op (welk brandje, wat ligt er,
  *   waar botst het), zodat een slechte week meteen een onderwerp heeft.
  * - **Op tafel**: een korte agenda die zegt wat er opvalt, met namen en
- *   cijfers, en bovenaan wat de bestuurder moet weten of beslissen.
+ *   cijfers, en bovenaan wat aandacht vraagt.
  * - **Over de rol, niet over het gevoel**: de vragen over energie, plezier,
  *   werkdruk, loskomen, trots en blijven zijn voor het team; de directie
- *   krijgt ze niet (Rens, 18 dec 2026).
+ *   krijgt ze niet (Rens, 18 dec 2026). Er is ook geen aparte vraag voor de
+ *   bestuurder ("niet voor de bestuurder").
  *
  * Puur, zonder database: lib/weekevaluatieDb.ts haalt op, dit rekent.
  */
@@ -218,7 +219,7 @@ export const standLabel = (s: string) => keuzeLabel("weekdoel_stand", s);
 
 /* ---------- op tafel ---------- */
 
-export type Toon = "actie" | "let-op" | "info" | "goed";
+export type Toon = "let-op" | "info" | "goed";
 export type Tafelpunt = { toon: Toon; titel: string; tekst: string; wie?: DirectieRol; week?: string };
 
 /** Vanaf hoeveel punten verschil het beeld van het team een gespreksonderwerp is. */
@@ -232,7 +233,7 @@ export const ONEENS = 5;
 /** Een schatting die er zoveel naast zit, is een gespreksonderwerp. */
 export const PROGNOSE_MARGE = 2;
 
-const VOLGORDE: Record<Toon, number> = { actie: 0, "let-op": 1, info: 2, goed: 3 };
+const VOLGORDE: Record<Toon, number> = { "let-op": 0, info: 1, goed: 2 };
 
 /** Het laatste ingevulde cijfer voor een schaal, met de week. */
 function laatste(l: Lid | null, s: Schaal): { week: string; waarde: number; a: Antwoorden } | null {
@@ -258,9 +259,8 @@ const klanten = (n: number) => `${n} nieuwe ${n === 1 ? "klant" : "klanten"}`;
 const citaat = (t: string) => `"${t.replace(/\s+/g, " ").trim()}"`;
 
 /**
- * Wat er deze weken op tafel hoort, belangrijkste eerst: wat de bestuurder
- * moet weten of beslissen, dan wat aandacht vraagt, dan ter info en wat goed
- * gaat. Elke regel noemt wie, welke week en welke cijfers, zodat niemand eerst
+ * Wat er deze weken op tafel hoort, belangrijkste eerst: wat aandacht vraagt,
+ * dan ter info en wat goed gaat. Elke regel noemt wie, welke week en welke cijfers, zodat niemand eerst
  * hoeft te zoeken. Zonder iets dat opvalt één rustige regel.
  */
 export function opTafel(i: {
@@ -272,12 +272,6 @@ export function opTafel(i: {
   const uit: Tafelpunt[] = [];
   const { ad, cd } = i;
   const leden = [ad, cd].filter((l): l is Lid => Boolean(l));
-
-  // 0. Wat de bestuurder moet weten of beslissen, uit de laatste twee weken.
-  for (const l of leden) {
-    const b = recenteTekst(l, "bestuurder");
-    if (b) uit.push({ toon: "actie", wie: l.rol, week: b.week, titel: `Voor de bestuurder, van ${voornaam(l)}`, tekst: b.tekst });
-  }
 
   // 1. Het beeld van het team.
   if (ad) {
@@ -414,7 +408,7 @@ export function opTafel(i: {
     if (l.gemist.length) uit.push({ toon: "info", wie: l.rol, titel: `${voornaam(l)} miste ${l.gemist.length === 1 ? "een week" : `${l.gemist.length} weken`}`, tekst: `Niet ingevuld: ${l.gemist.map(weekKort).join(", ")}.` });
   }
 
-  if (!uit.some((p) => p.toon === "let-op" || p.toon === "actie") && leden.some((l) => l.evaluaties.length)) {
+  if (!uit.some((p) => p.toon === "let-op") && leden.some((l) => l.evaluaties.length)) {
     uit.push({ toon: "goed", titel: "Niets wat opvalt", tekst: "De cijfers van de directie geven deze weken geen reden om iets op tafel te leggen." });
   }
   return uit.sort((a, b) => VOLGORDE[a.toon] - VOLGORDE[b.toon]);
@@ -426,7 +420,7 @@ export type LogWeek = { week: string; ad: Antwoorden | null; cd: Antwoorden | nu
 
 /** Wat het logboek per week toont, in deze volgorde. */
 export const LOG_SLEUTELS = [
-  "bestuurder", "besluit", "teamsignaal", "markt", "grip_wat", "focus_brandjes", "aansluiting_wat", "cijfers_toelichting",
+  "besluit", "teamsignaal", "markt", "grip_wat", "focus_brandjes", "aansluiting_wat", "cijfers_toelichting",
 ] as const satisfies readonly Tekstvraag[];
 
 /** Per week wat de directeuren schreven, nieuwste eerst; weken zonder tekst vallen weg. */
