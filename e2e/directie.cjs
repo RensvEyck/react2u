@@ -1,10 +1,11 @@
 // De directie in de weekevaluatie (0077) van begin tot eind: de tabel met rollen en wie hem mag lezen, de super
 // admin die op de directiepagina kiest wie de algemeen en wie de commercieel directeur is (niet twee keer dezelfde),
-// beide directeuren die inloggen en hun eigen vragen krijgen (cijfers over hun rol, een schatting in nieuwe
-// klanten, een doorvraag bij een 5 of lager, het weekdoel van vorige week en een nieuw, ernaast wat het systeem
-// van de week weet; geen vragen over gevoel of werkdruk en geen vraag voor de bestuurder), het bewaren met de set
-// erbij, en dan de directiepagina als agenda: wat op tafel hoort, de week naast elkaar, het team volgens
-// de algemeen directeur naast het team zelf, de verwachting naast wat het team kan en wat er tekende, de
+// beide directeuren die inloggen en de vragen van een directieteam krijgen (een prognose in nieuwe klanten, hoe
+// zeker ze zijn van levering en omzet of van pijplijn, klantbehoud en aansluiting, bij een 5 of lager de
+// maatregel, het besluit dat de directie moet nemen, het weekdoel van vorige week en een nieuw, ernaast wat het
+// systeem van de week weet; geen vragen over gevoel of werkdruk en geen vraag voor de bestuurder), het bewaren met
+// de set erbij, en dan de directiepagina als agenda: wat op tafel hoort, de week naast elkaar, het team volgens
+// de algemeen directeur naast het team zelf, de prognose naast de startcapaciteit en wat er tekende, de
 // weekdoelen, het logboek en de markt. Ook: het team zonder de directie in het kwartaaloverzicht, de export, de
 // vrijdagmail en rollen wisselen. Elke collega werkt in een eigen browsercontext.
 // Draaien via e2e/run.mjs (E2E_ALLEEN=directie), na weekevaluatie.cjs.
@@ -104,13 +105,15 @@ const ingevuld = (u, week, a) => sql(`insert into public.weekevaluaties (user_id
 /** Vult de lagen die deze week extra gevraagd worden, voor een directeur. */
 async function vulExtra(page, rol, week) {
   if (isMaandEinde(week)) {
-    for (const [naam, waarde] of Object.entries({ eenlijn: rol === "ad" ? 8 : 4, openheid: 7, mandaat: 7, aanhetbedrijf: 6, afspraken: 7 })) await schaal(page, naam, waarde);
-    await schaal(page, rol === "ad" ? "zicht" : "aanbod", rol === "ad" ? 5 : 8);
+    for (const [naam, waarde] of Object.entries({ eenlijn: rol === "ad" ? 8 : 4, openheid: 7, mandaat: 7, onderbouwd: 7, aanhetbedrijf: 6, afspraken: 7 })) await schaal(page, naam, waarde);
+    await schaal(page, rol === "ad" ? "borging" : "onderscheid", rol === "ad" ? 5 : 8);
+    await page.fill(rol === "ad" ? "#we-verspilling" : "#we-winverlies", rol === "ad" ? "Intakes worden twee keer ingevoerd." : "Verloren: de zorginstelling, op prijs.");
   }
   if (isKwartaalEinde(week)) {
     await schaal(page, "koers", rol === "ad" ? 6 : 8);
     await keuze(page, "risico_themas", "bezetting");
     await page.fill("#we-risico", "Te veel nieuwe klanten tegelijk.");
+    await page.fill("#we-doelen_terug", "Inrichting binnen drie weken: gehaald.");
   }
 }
 
@@ -147,15 +150,15 @@ ${gebruiker(SAM, "werknemer", sinds)}`);
   if (inKwartaal(vorigeWeek)) ingevuld(SAM, vorigeWeek, { energie: 6, plezier: 6, tijd: 6, emotie: 6, herstel: 6, kennis: 7, cijfer: 6 });
   // De eerdere weken van de directeuren. Vijf weken terug een schatting die nu te toetsen is; twee weken terug en
   // vorige week een weekdoel, dat bij de algemeen directeur niet gehaald werd en bij de commercieel directeur wel.
-  // Vorige week winnen bij de algemeen directeur de brandjes al (een 4).
+  // Vorige week was de omzet bij de algemeen directeur al krap (een 5), deze week nog steeds.
   const DOEL_AD = "Intake-rooster januari klaar";
   const DOEL_CD = "De bouwgroep uit Venlo tekent";
   for (const [wk, a, c] of [
-    [vijfTerug, { focus: 7, grip: 7, teambeeld: 7, capaciteit: 3 }, { focus: 7, aansluiting: 7, prognose: 4 }],
-    [tweeTerug, { focus: 7, grip: 7, teambeeld: 7, capaciteit: 3, weekdoel: "Planning januari rond" }, { focus: 7, aansluiting: 7, prognose: 5, weekdoel: "Drie offertes nabellen" }],
+    [vijfTerug, { levering: 7, omzet: 7, teambeeld: 7, capaciteit: 3 }, { pijplijn: 7, klantbehoud: 7, aansluiting: 7, prognose: 4 }],
+    [tweeTerug, { levering: 7, omzet: 7, teambeeld: 7, capaciteit: 3, weekdoel: "Planning januari rond" }, { pijplijn: 7, klantbehoud: 7, aansluiting: 7, prognose: 5, weekdoel: "Drie offertes nabellen" }],
     [vorigeWeek,
-      { focus: 4, grip: 6, teambeeld: 7, capaciteit: 3, weekdoel_was: "Planning januari rond", weekdoel_stand: ["niet"], weekdoel: DOEL_AD },
-      { focus: 6, aansluiting: 7, prognose: 5, weekdoel_was: "Drie offertes nabellen", weekdoel_stand: ["gehaald"], weekdoel_terug: "Alle drie gebeld.", weekdoel: DOEL_CD }],
+      { levering: 6, omzet: 5, omzet_wat: "Facturatie november nog niet de deur uit.", teambeeld: 7, capaciteit: 3, weekdoel_was: "Planning januari rond", weekdoel_stand: ["niet"], weekdoel: DOEL_AD },
+      { pijplijn: 6, klantbehoud: 7, aansluiting: 7, prognose: 5, weekdoel_was: "Drie offertes nabellen", weekdoel_stand: ["gehaald"], weekdoel_terug: "Alle drie gebeld.", weekdoel: DOEL_CD }],
   ]) {
     if (!inKwartaal(wk)) continue;
     const basis = { cijfer: 7 };
@@ -201,7 +204,7 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   await b.goto(`${BASIS}/admin/weekevaluatie/directie`);
   await b.waitForSelector("h1:has-text('De directie')");
   let tekst = await b.locator("body").innerText();
-  check(tekst.includes("Wie is de directie?") && tekst.includes("een schatting in nieuwe klanten en een weekdoel"), "zonder rollen: uitleg en de keuze wie wie is");
+  check(tekst.includes("Wie is de directie?") && tekst.includes("een prognose in nieuwe klanten") && tekst.includes("het besluit dat de directie moet nemen"), "zonder rollen: uitleg en de keuze wie wie is");
   check(!/\bRens\b/.test(await zonderKeuzes(b)), "geen naam van de bestuurder op de pagina");
   await b.screenshot({ path: path.join(SHOTS, "01-leeg-1440.png"), fullPage: true });
   await b.selectOption('select[name="algemeen_directeur"]', AD.id);
@@ -228,19 +231,21 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   await a.waitForSelector("h1:has-text('Mijn weekevaluatie')");
   tekst = await a.locator("body").innerText();
   check(tekst.includes("Vier cijfers, een schatting en zoveel woorden als je wilt") && tekst.toLowerCase().includes("vragen voor de algemeen directeur"), "de kop zegt wat er gevraagd wordt en voor welke rol");
-  const schalenA = 4 + (isMaandEinde(dezeWeek) ? 6 : 0) + (isKwartaalEinde(dezeWeek) ? 1 : 0);
+  const schalenA = 4 + (isMaandEinde(dezeWeek) ? 7 : 0) + (isKwartaalEinde(dezeWeek) ? 1 : 0);
   check((await a.locator('input[type="radio"]:not([name="melding_soort"]):not([name="weekdoel_stand"])').count()) === schalenA * 10, `${schalenA} vragen met cijfers`);
-  for (const naam of ["focus", "grip", "teambeeld"]) check(await a.locator(`input[name="${naam}"]`).count(), `vraag ${naam} staat erin`);
-  for (const naam of ["energie", "plezier", "tijd", "herstel", "emotie", "kennis", "aansluiting", "trots", "blijven"]) check(!(await a.locator(`input[name="${naam}"]`).count()), `vraag ${naam} niet`);
+  for (const naam of ["levering", "omzet", "teambeeld"]) check(await a.locator(`input[name="${naam}"]`).count(), `vraag ${naam} staat erin`);
+  for (const naam of ["energie", "plezier", "tijd", "herstel", "emotie", "kennis", "pijplijn", "klantbehoud", "aansluiting", "trots", "blijven"]) check(!(await a.locator(`input[name="${naam}"]`).count()), `vraag ${naam} niet`);
   const kopjesA = await a.locator("p.uppercase").allTextContents();
-  check(kopjesA.includes("Als directeur") && !kopjesA.includes("Werkgeluk") && !kopjesA.includes("Druk"), `geen kopjes over werkgeluk of druk in het formulier (${kopjesA.join(", ")})`);
+  check(kopjesA.includes("Sturing") && !kopjesA.includes("Werkgeluk") && !kopjesA.includes("Druk"), `geen kopjes over werkgeluk of druk in het formulier (${kopjesA.join(", ")})`);
   const getalA = a.locator("#we-capaciteit");
-  check(await getalA.count() && (await getalA.getAttribute("type")) === "number" && (await getalA.getAttribute("min")) === "0" && (await getalA.getAttribute("required")) !== null && !(await a.locator("#we-prognose").count()), "de schatting: hoeveel nieuwe klanten het team kan starten, verplicht, vanaf 0");
-  check(await a.locator("#we-besluit").count() && await a.locator("#we-teamsignaal").count(), "open vragen: het besluit dat ligt en wat ze in het team ziet");
+  check(await getalA.count() && (await getalA.getAttribute("type")) === "number" && (await getalA.getAttribute("min")) === "0" && (await getalA.getAttribute("required")) !== null && !(await a.locator("#we-prognose").count()), "de startcapaciteit: hoeveel nieuwe klanten de uitvoering verantwoord kan starten, verplicht, vanaf 0");
+  check(await a.locator("#we-besluit").count() && await a.locator("#we-organisatie").count(), "open vragen: het besluit dat de directie moet nemen en wat er speelt in de organisatie");
+  check(tekst.includes("Welk besluit moet de directie nemen, en wat stel je voor?") && tekst.includes("Hoe zeker ben je dat de omzet deze maand op koers ligt?"), "de vragen van een directieteam");
   check(!(await a.locator("#we-bestuurder").count()) && !(await a.locator("form").first().innerText()).includes("bestuurder"), "geen vraag voor de bestuurder");
   check(!(await a.locator("#we-hoogtepunt").count()) && !(await a.locator("#we-nodig").count()) && !(await a.locator("#we-markt").count()), "niet de open vragen van het team of de verkoop");
-  check(tekst.includes("Koers, mensen en besluiten"), "de uitleg bij 'toe aan je eigen werk' is die van de algemeen directeur");
-  check(tekst.includes("Geen namen van zieke werknemers"), "bij wat je in het team ziet: geen medische details");
+  check(tekst.includes("Wettelijke termijnen, terugkoppelingen") && tekst.includes("Declarabele uren, gefactureerd werk"), "de uitleg bij levering en omzet");
+  check(tekst.includes("De week van React2u, alles bij elkaar"), "het weekcijfer gaat voor de directie over de week van React2u");
+  check(tekst.includes("Geen namen van zieke werknemers"), "bij wat er speelt in de organisatie: geen medische details");
   // Het weekdoel van vorige week komt terug, met de vraag of het gehaald is.
   if (inKwartaal(vorigeWeek)) {
     check((await a.locator("#we-weekdoel-vorig").innerText()).includes(DOEL_AD), "het weekdoel van vorige week staat erboven");
@@ -259,28 +264,28 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   check(Number(sql("select count(*) from public.klanten where status = 'klant'")) > Number(verwachtA.live), "een bv onder een hoofdbedrijf telt niet als eigen klant");
   check(new RegExp(`${verwachtA.inrichten}\\s+klant(en)? in inrichting`).test(feitenA) && new RegExp(`${verwachtA.live}\\s+klant(en)? live`).test(feitenA) && new RegExp(`${verwachtA.acties}\\s+open actiepunt`).test(feitenA) && new RegExp(`${verwachtA.nieuw}\\s+nieuwe klant`).test(feitenA), `de feiten kloppen met de database (${feitenA.replace(/\n/g, " | ")})`);
   // De doorvraag verschijnt bij een 5 of lager, en verdwijnt weer bij een hoger cijfer.
-  check(!(await a.locator("#we-grip_wat").count()) && !(await a.locator("#we-focus_brandjes").count()), "zonder cijfer nog geen doorvraag");
-  await schaal(a, "grip", 4);
-  check(await a.locator("#we-grip_wat").isVisible(), "grip een 4: de vraag wat er ligt verschijnt");
-  await schaal(a, "grip", 7);
-  check(!(await a.locator("#we-grip_wat").count()), "grip een 7: de doorvraag verdwijnt");
-  for (const [naam, waarde] of [["focus", 3], ["grip", 4], ["teambeeld", 8], ["cijfer", 6]]) await schaal(a, naam, waarde);
+  check(!(await a.locator("#we-levering_wat").count()) && !(await a.locator("#we-omzet_wat").count()), "zonder cijfer nog geen doorvraag");
+  await schaal(a, "levering", 4);
+  check(await a.locator("#we-levering_wat").isVisible() && (await a.locator("body").innerText()).includes("Wat dreigt er mis te gaan, wat is de maatregel en wie is eigenaar?"), "levering een 4: de vraag naar de maatregel en de eigenaar verschijnt");
+  await schaal(a, "levering", 7);
+  check(!(await a.locator("#we-levering_wat").count()), "levering een 7: de doorvraag verdwijnt");
+  for (const [naam, waarde] of [["levering", 4], ["omzet", 5], ["teambeeld", 8], ["cijfer", 6]]) await schaal(a, naam, waarde);
   await a.fill("#we-capaciteit", "2");
-  await a.fill("#we-focus_brandjes", "De telefoon van de servicedesk; de planner vangt die vanaf maandag op.");
-  await a.fill("#we-grip_wat", "Twee intakes zonder casemanager; ik plan ze vandaag in.");
+  await a.fill("#we-levering_wat", "Twee probleemanalyses lopen tegen de termijn; de casemanager rondt ze maandag af.");
+  await a.fill("#we-omzet_wat", "De facturatie van november gaat pas deze week de deur uit.");
   await vulExtra(a, "ad", dezeWeek);
   if (inKwartaal(vorigeWeek)) {
     await keuze(a, "weekdoel_stand", "niet");
     await a.fill("#we-weekdoel_terug", "Twee collega's afwezig; het rooster schoof door.");
   }
   await a.fill("#we-weekdoel", "Vacaturetekst voor de tweede casemanager staat online.");
-  await a.fill("#we-besluit", "Of we in januari nog nieuwe klanten aannemen: ik wacht op de vacature.");
-  await a.fill("#we-teamsignaal", "Het team draait door, maar de rek is eruit. Er wordt minder gelachen.");
+  await a.fill("#we-besluit", "Een vierde casemanager. Voorstel: de vacature in januari openzetten.");
+  await a.fill("#we-organisatie", "De intakes lopen op dinsdag vast door het CM-overleg; de rek is eruit.");
   await a.screenshot({ path: path.join(SHOTS, "02-formulier-ad-1440.png"), fullPage: true });
   await a.click("button.abtn:has-text('Weekevaluatie bewaren')");
   await a.waitForURL(/opgeslagen=weekevaluatie/, { timeout: 20000 });
-  check(antwoord(AD, dezeWeek, "(antwoorden->>'vragenset') || '/' || (antwoorden->>'grip') || '/' || (antwoorden->>'teambeeld') || '/' || (antwoorden->>'capaciteit')") === "algemeen_directeur/4/8/2", "bewaard met de set: grip 4, het team volgens haar een 8, ruimte voor 2 nieuwe klanten");
-  check(antwoord(AD, dezeWeek, "(antwoorden ? 'grip_wat') and (antwoorden ? 'focus_brandjes') and not (antwoorden ? 'bestuurder')") === "t", "de doorvragen bewaard, niets voor de bestuurder");
+  check(antwoord(AD, dezeWeek, "(antwoorden->>'vragenset') || '/' || (antwoorden->>'levering') || '/' || (antwoorden->>'omzet') || '/' || (antwoorden->>'teambeeld') || '/' || (antwoorden->>'capaciteit')") === "algemeen_directeur/4/5/8/2", "bewaard met de set: levering 4, omzet 5, het team volgens haar een 8, startcapaciteit 2");
+  check(antwoord(AD, dezeWeek, "(antwoorden ? 'levering_wat') and (antwoorden ? 'omzet_wat') and (antwoorden ? 'organisatie') and not (antwoorden ? 'bestuurder')") === "t", "de maatregelen bewaard, niets voor de bestuurder");
   if (inKwartaal(vorigeWeek)) check(antwoord(AD, dezeWeek, "(antwoorden->>'weekdoel_was') || '/' || (antwoorden->'weekdoel_stand')::text") === `${DOEL_AD}/["niet"]`, "het weekdoel van vorige week en dat het niet gehaald is");
   check(antwoord(AD, dezeWeek, "not antwoorden ? 'emotie' and not antwoorden ? 'energie' and not antwoorden ? 'tijd' and not antwoorden ? 'prognose'") === "t", "zonder de vragen van een andere set en zonder energie of werkdruk");
 
@@ -289,11 +294,11 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   await c.goto(`${BASIS}/admin/weekevaluatie`);
   await c.waitForSelector("h1:has-text('Mijn weekevaluatie')");
   tekst = await c.locator("body").innerText();
-  check(tekst.toLowerCase().includes("vragen voor de commercieel directeur") && tekst.includes("Werkgevers spreken, offertes nabellen"), "de vragen en de uitleg van de commercieel directeur");
-  for (const naam of ["aansluiting", "focus"]) check(await c.locator(`input[name="${naam}"]`).count(), `vraag ${naam} staat erin`);
+  check(tekst.toLowerCase().includes("vragen voor de commercieel directeur") && tekst.includes("Gesprekken, open offertes en partners"), "de vragen en de uitleg van de commercieel directeur");
+  for (const naam of ["pijplijn", "klantbehoud", "aansluiting"]) check(await c.locator(`input[name="${naam}"]`).count(), `vraag ${naam} staat erin`);
   for (const naam of ["energie", "plezier", "tijd", "herstel"]) check(!(await c.locator(`input[name="${naam}"]`).count()), `vraag ${naam} niet`);
-  check(await c.locator("#we-prognose").count() && !(await c.locator("#we-capaciteit").count()), "de schatting: hoeveel nieuwe klanten er tekenen");
-  check(!(await c.locator('input[name="grip"]').count()) && await c.locator("#we-markt").count() && !(await c.locator("#we-bestuurder").count()), "geen grip en geen vraag voor de bestuurder, wel de markt");
+  check(await c.locator("#we-prognose").count() && !(await c.locator("#we-capaciteit").count()), "de prognose: hoeveel nieuwe klanten er tekenen");
+  check(!(await c.locator('input[name="levering"]').count()) && !(await c.locator('input[name="omzet"]').count()) && await c.locator("#we-markt").count() && !(await c.locator("#we-bestuurder").count()), "geen levering of omzet en geen vraag voor de bestuurder, wel de markt");
   check((await c.locator('input[name="markt_themas"]').count()) === 7, "zeven marktthema's om aan te kruisen");
   if (inKwartaal(vorigeWeek)) check((await c.locator("#we-weekdoel-vorig").innerText()).includes(DOEL_CD), "haar weekdoel van vorige week staat erboven");
   const feitenC = await c.locator("#we-feiten").innerText();
@@ -307,9 +312,10 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   const metReseller = sql(`select count(*) from public.contracten where status = 'getekend' and ${inDezeWeek("getekend_at")}`);
   check(Number(metReseller) > Number(basis) && new RegExp(`${basis}\\s+basiscontract(en)? getekend`).test(feitenC), `de resellerovereenkomst telt niet als basiscontract (${basis} van ${metReseller})`);
   check(new RegExp(`${verwachtC.verstuurd}\\s+offertes? verstuurd`).test(feitenC) && new RegExp(`${verwachtC.getekend}\\s+offertes? getekend`).test(feitenC) && new RegExp(`${verwachtC.open}\\s+offertes? sta(at|an) open`).test(feitenC), `de verkoop van de week klopt met de database (${feitenC.replace(/\n/g, " | ")})`);
-  for (const [naam, waarde] of [["focus", 8], ["aansluiting", 4], ["cijfer", 7]]) await schaal(c, naam, waarde);
-  check(!(await c.locator("#we-focus_brandjes").count()) && await c.locator("#we-aansluiting_wat").isVisible(), "focus een 8: geen doorvraag; aansluiting een 4: waar het botst");
+  for (const [naam, waarde] of [["pijplijn", 8], ["klantbehoud", 4], ["aansluiting", 4], ["cijfer", 7]]) await schaal(c, naam, waarde);
+  check(!(await c.locator("#we-pijplijn_wat").count()) && await c.locator("#we-klantbehoud_wat").isVisible() && await c.locator("#we-aansluiting_wat").isVisible(), "pijplijn een 8: geen doorvraag; klantbehoud en aansluiting een 4: welke klant, en waar het botst");
   await c.fill("#we-prognose", "6");
+  await c.fill("#we-klantbehoud_wat", "De transportgroep twijfelt over verlengen per 1 maart; ik plan een evaluatie.");
   await c.fill("#we-aansluiting_wat", "Verkocht met een start binnen een week; dat redt het team in januari niet.");
   await vulExtra(c, "cd", dezeWeek);
   if (inKwartaal(vorigeWeek)) {
@@ -317,13 +323,13 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
     await c.fill("#we-weekdoel_terug", "Getekend op donderdag, na de rekenhulp.");
   }
   await c.fill("#we-weekdoel", "Twee kennismakingen bij werkgevers in Limburg.");
-  await c.fill("#we-besluit", "Of we de prijs voor de bouwgroep drie maanden vastzetten.");
+  await c.fill("#we-besluit", "De prijs voor de bouwgroep. Voorstel: drie maanden vastzetten.");
   await keuze(c, "markt_themas", "prijs");
   await keuze(c, "markt_themas", "concurrent");
   await c.fill("#we-markt", "Twee werkgevers vergelijken ons met de prijs van hun huidige arbodienst.");
   await c.click("button.abtn:has-text('Weekevaluatie bewaren')");
   await c.waitForURL(/opgeslagen=weekevaluatie/, { timeout: 20000 });
-  check(antwoord(CD, dezeWeek, "(antwoorden->>'vragenset') || '/' || (antwoorden->>'prognose') || '/' || (antwoorden->'markt_themas')::text") === 'commercieel_directeur/6/["prijs", "concurrent"]', "bewaard: de set, de verwachting en de marktthema's");
+  check(antwoord(CD, dezeWeek, "(antwoorden->>'vragenset') || '/' || (antwoorden->>'prognose') || '/' || (antwoorden->>'klantbehoud') || '/' || (antwoorden->'markt_themas')::text") === 'commercieel_directeur/6/4/["prijs", "concurrent"]', "bewaard: de set, de prognose, klantbehoud en de marktthema's");
   await c.screenshot({ path: path.join(SHOTS, "02-formulier-cd-1440.png"), fullPage: true });
 
   stap("De directiepagina");
@@ -334,14 +340,14 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   check(!tafel.includes("bestuurder") && !punten.some((p) => p.startsWith("Voor de bestuurder")), "geen punten voor de bestuurder op tafel");
   check(/\d+ punten vragen aandacht in/.test(tafel), "de kop telt de punten die aandacht vragen");
   check(tafel.includes("Beeld van het team wijkt af") && tafel.includes(`Susanne schatte het team in wk ${weeknr(dezeWeek)} op een 8`) && tafel.includes("gemiddeld een 5"), "op tafel: het beeld van het team wijkt af");
-  check(tafel.includes("Verkoop verwacht meer dan het team kan starten") && tafel.includes(`Cindy verwacht in de vier weken na wk ${weeknr(dezeWeek)} 6 nieuwe klanten; volgens Susanne kan het team er 2 goed starten.`), "op tafel: de verwachting is groter dan wat het team kan starten");
-  check(tafel.includes("Zorgen over de uitvoering") && tafel.includes('"Twee intakes zonder casemanager; ik plan ze vandaag in."'), "op tafel: zorgen over de uitvoering, met wat er ligt");
+  check(tafel.includes("De prognose ligt boven de startcapaciteit") && tafel.includes(`Cindy verwacht in de vier weken na wk ${weeknr(dezeWeek)} 6 nieuwe klanten; volgens Susanne kan de uitvoering er 2 verantwoord starten.`), "op tafel: de prognose ligt boven de startcapaciteit");
+  check(tafel.includes("Afspraken met klanten in gevaar") && tafel.includes(`Susanne gaf in wk ${weeknr(dezeWeek)} een 4 voor "afspraken met klanten nagekomen".`) && tafel.includes("de casemanager rondt ze maandag af"), "op tafel: afspraken met klanten in gevaar, met de maatregel");
+  check(tafel.includes("Omzet niet op koers") && tafel.includes("De facturatie van november gaat pas deze week de deur uit."), "op tafel: de omzet niet op koers, met wat hem drukt");
+  check(tafel.includes("Een klant staat op het spel") && tafel.includes("De transportgroep twijfelt"), "op tafel: een klant op het spel, met het plan");
   check(tafel.includes("Verkoop en uitvoering lopen uit de pas") && tafel.includes("start binnen een week"), "op tafel: verkoop en uitvoering lopen uit de pas, met waar het botst");
-  if (inKwartaal(vorigeWeek)) {
-    check(tafel.includes("De brandjes winnen") && tafel.includes("de planner vangt die vanaf maandag op"), "op tafel: twee weken nauwelijks aan het eigen werk, met het brandje");
-    if (inKwartaal(tweeTerug)) check(tafel.includes("Twee weekdoelen op rij niet gehaald") && tafel.includes("Planning januari rond") && tafel.includes(DOEL_AD), "op tafel: twee weekdoelen op rij niet gehaald");
-  }
-  check(tafel.includes("Susanne schuift een besluit voor zich uit") && tafel.includes("ik wacht op de vacature"), "op tafel: het besluit dat ligt");
+  check(!tafel.includes("Te weinig in de pijplijn"), "een 8 voor de pijplijn komt niet op tafel");
+  if (inKwartaal(vorigeWeek) && inKwartaal(tweeTerug)) check(tafel.includes("Twee weekdoelen op rij niet gehaald") && tafel.includes("Planning januari rond") && tafel.includes(DOEL_AD), "op tafel: twee weekdoelen op rij niet gehaald");
+  check(tafel.includes("Susanne vraagt een besluit") && tafel.includes("Voorstel: de vacature in januari openzetten.") && tafel.includes("Cindy vraagt een besluit"), "op tafel: de besluiten die de directie moet nemen, met het voorstel");
   let getekendNa = null;
   if (inKwartaal(vijfTerug)) {
     const na = [1, 2, 3, 4].map((i) => plusWeken(vijfTerug, i));
@@ -353,17 +359,19 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   // Eerst de aandachtspunten, dan ter info (zoals een gemiste week).
   const plek = (t) => punten.findIndex((p) => p.startsWith(t));
   const gemist = punten.findIndex((p) => /^Susanne miste/.test(p));
-  check(plek("Beeld van het team wijkt af") === 0 && plek("Zorgen over de uitvoering") > 0 && (gemist === -1 || gemist > plek("Zorgen over de uitvoering")), `de aandachtspunten bovenaan en vóór wat ter info is (${punten.map((p) => p.split("\n")[0]).join(" | ")})`);
+  check(plek("Beeld van het team wijkt af") === 0 && plek("Afspraken met klanten in gevaar") > 0 && plek("Susanne vraagt een besluit") > plek("Afspraken met klanten in gevaar") && (gemist === -1 || gemist > plek("Afspraken met klanten in gevaar")), `de aandachtspunten bovenaan en vóór wat ter info is (${punten.map((p) => p.split("\n")[0]).join(" | ")})`);
+  // De kopjes in de kaart staan in hoofdletters (CSS); innerText geeft ze zo terug, dus vergelijken zonder hoofdletters.
   const adKaart = await b.locator("#lid-algemeen_directeur").innerText();
   const cdKaart = await b.locator("#lid-commercieel_directeur").innerText();
-  check(adKaart.includes(AD.naam) && adKaart.includes("Grip op de uitvoering") && adKaart.includes("Kan het team starten") && adKaart.includes("ik wacht op de vacature"), "de week van de algemeen directeur: cijfers, de schatting en het besluit dat ligt");
+  const heeft = (kaart, ...woorden) => woorden.every((w) => kaart.toLowerCase().includes(w.toLowerCase()));
+  check(heeft(adKaart, AD.naam, "Afspraken met klanten nagekomen", "Omzet op koers", "Startcapaciteit", "Besluit gevraagd", "Voorstel: de vacature", "Achterstand en maatregel", "Wat de omzet drukt", "Uit de organisatie"), "de week van de algemeen directeur: cijfers, de startcapaciteit, het gevraagde besluit en de maatregel");
   check(adKaart.includes("Volgende week:") && adKaart.includes("Vacaturetekst voor de tweede casemanager"), "en haar weekdoel");
   if (inKwartaal(vorigeWeek)) check(adKaart.includes("Vorig weekdoel:") && adKaart.includes("Niet gehaald") && adKaart.includes(DOEL_AD), "met het vorige weekdoel en dat het niet gehaald is");
-  check(cdKaart.includes(CD.naam) && cdKaart.includes("Verwacht") && cdKaart.includes("Verkoop past bij uitvoering") && cdKaart.includes("prijs voor de bouwgroep") && cdKaart.includes("Prijs"), "de week van de commercieel directeur: cijfers, de verwachting, het besluit en de markt");
+  check(heeft(cdKaart, CD.naam, "Prognose", "Pijplijn volgend kwartaal", "Klanten blijven", "Verkoop past bij uitvoering", "prijs voor de bouwgroep", "Klant op het spel", "Uit de markt") && cdKaart.includes("Prijs"), "de week van de commercieel directeur: cijfers, de prognose, het besluit, de klant op het spel en de markt");
   if (inKwartaal(vorigeWeek)) check(cdKaart.includes("Gehaald") && cdKaart.includes(DOEL_CD), "met haar vorige weekdoel, gehaald");
   check(await b.locator('#spiegel-team [role="img"]').count() && (await b.locator("#spiegel-team").innerText()).includes("Het team zelf"), "het team volgens Susanne naast het team zelf");
   const prog = await b.locator("#spiegel-prognose").innerText();
-  check(await b.locator('#spiegel-prognose [role="img"]').count() && prog.includes("verwacht (Cindy)") && prog.includes("kan starten (Susanne)") && prog.includes("tot nu, nog niet om"), "de verwachting naast wat het team kan en wat er tekende");
+  check(await b.locator('#spiegel-prognose [role="img"]').count() && prog.includes("prognose (Cindy)") && prog.includes("startcapaciteit (Susanne)") && prog.includes("tot nu, nog niet om"), "de prognose naast de startcapaciteit en wat er tekende");
   if (getekendNa !== null) check((await b.locator("#prognose-getoetst").innerText()).includes(`Getoetst over 1 week: 4 verwacht, ${getekendNa} getekend.`), "onder de grafiek: de getoetste weken opgeteld");
   if (inKwartaal(tweeTerug) && inKwartaal(vorigeWeek)) {
     const dAd = await b.locator("#weekdoelen-algemeen_directeur").innerText();
@@ -372,7 +380,8 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
     check(dCd.includes("2 gehaald") && dCd.includes("Alle drie gebeld.") && dCd.includes("Getekend op donderdag"), "de weekdoelen van Cindy: 2 gehaald, met wat hielp");
   }
   const log = await b.locator("#logboek").innerText();
-  check(log.includes("de rek is eruit") && log.includes("prijs voor de bouwgroep") && log.includes("ik wacht op de vacature"), "het logboek met beider teksten");
+  check(log.includes("de rek is eruit") && log.includes("prijs voor de bouwgroep") && log.includes("Voorstel: de vacature") && log.includes("De transportgroep twijfelt"), "het logboek met beider teksten");
+  if (inKwartaal(vorigeWeek)) check(log.includes("Facturatie november nog niet de deur uit."), "met de maatregel van vorige week");
   if (inKwartaal(vorigeWeek)) check(log.includes(`Besluit van week ${weeknr(vorigeWeek)}`), "en die van eerdere weken");
   tekst = await b.locator("body").innerText();
   check(tekst.includes("Uit de markt") && /Prijs\s*\d+×/.test(tekst), "de markt geteld");
@@ -385,14 +394,14 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   await b.goto(`${BASIS}/admin/weekevaluatie/team`);
   check(await b.locator("#naar-directie").count(), "een kaart naar de directie");
   check((await b.locator(`#collega-${AD.id}`).innerText()).includes("Algemeen directeur"), "de algemeen directeur heeft een label bij haar naam");
-  check((await b.locator(`#collega-${CD.id}`).innerText()).includes("Verkoop past bij uitvoering"), "de kaart van de commercieel directeur toont haar eigen cijfers");
+  check((await b.locator(`#collega-${CD.id}`).innerText()).includes("Pijplijn volgend kwartaal"), "de kaart van de commercieel directeur toont haar eigen cijfers");
   tekst = await b.locator("body").innerText();
   check(tekst.includes("zonder de directie"), "de cijfers van het team gaan zonder de directie");
 
   stap("Export");
   const exp = await b.request.get(`${BASIS}/admin/weekevaluatie/team/export?kwartaal=${kwartaalSleutel}`);
   const xlsx = (await exp.body()).toString("utf8");
-  check(exp.status() === 200 && xlsx.includes("Algemeen directeur") && xlsx.includes("Commercieel directeur") && !xlsx.includes("Voor de bestuurder") && xlsx.includes("Kan het team starten") && xlsx.includes("Weekdoel gehaald") && xlsx.includes("prijs voor de bouwgroep") && xlsx.includes("ik wacht op de vacature"), "de export met de set en de antwoorden van de directie");
+  check(exp.status() === 200 && xlsx.includes("Algemeen directeur") && xlsx.includes("Commercieel directeur") && !xlsx.includes("Voor de bestuurder") && xlsx.includes("Startcapaciteit") && xlsx.includes("Klant op het spel") && xlsx.includes("Weekdoel gehaald") && xlsx.includes("prijs voor de bouwgroep") && xlsx.includes("Voorstel: de vacature"), "de export met de set en de antwoorden van de directie");
 
   stap("De vrijdagmail aan een directeur");
   sql(`delete from public.weekevaluaties where user_id = '${CD.id}' and week = '${dezeWeek}'`);
@@ -401,7 +410,7 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   check(cr.ok && cr.plannen.some((p) => p.aan === CD.email) && !cr.plannen.some((p) => p.aan === AD.email), "de commercieel directeur, die deze week nog niet invulde, krijgt een mail");
   check(await totDat(() => mails().some((m) => m.to.includes(CD.email))), "de mail is onderschept");
   const mail = mails().find((m) => m.to.includes(CD.email));
-  check(mail && mail.html.includes("Hoi Cindy,") && mail.html.includes("Drie cijfers, een schatting en een paar zinnen"), "met drie cijfers en een schatting");
+  check(mail && mail.html.includes("Hoi Cindy,") && mail.html.includes("Vier cijfers, een schatting en een paar zinnen"), "met vier cijfers en een schatting");
   const teamMails = mails().filter((m) => !m.to.includes(CD.email) && /^Hoe was je week/.test(m.subject || ""));
   check(teamMails.every((m) => m.html.includes("Zeven cijfers")), `wie geen directeur is, houdt zeven (${teamMails.length} mail(s))`);
 
@@ -414,7 +423,7 @@ insert into public.cm_actiepunten (overleg_id, wat, wie_naam) select id, 'Bezett
   check(sql("select string_agg(rol || ':' || user_id, ',' order by rol) from public.weekevaluatie_rollen") === `algemeen_directeur:${CD.id},commercieel_directeur:${AD.id}`, "twee mensen ruilen van rol zonder fout");
   check(antwoord(AD, dezeWeek, "antwoorden->>'vragenset'") === "algemeen_directeur", "een ingevulde week houdt zijn eigen set");
   await a.goto(`${BASIS}/admin/weekevaluatie`);
-  check(await a.locator("#we-prognose").count() && !(await a.locator('input[name="grip"]').count()), "een open week krijgt de vragen van de nieuwe rol");
+  check(await a.locator("#we-prognose").count() && !(await a.locator('input[name="levering"]').count()), "een open week krijgt de vragen van de nieuwe rol");
   await b.selectOption('select[name="algemeen_directeur"]', AD.id);
   await b.selectOption('select[name="commercieel_directeur"]', CD.id);
   await b.click("button.abtn:has-text('Bewaren')");

@@ -25,14 +25,20 @@ export type Moment = "week" | "maand" | "kwartaal";
  * Wie welke vragen krijgt (0077). Het team (de casemanagers en de rest van de
  * collega's) krijgt de vragen over werkgeluk en werkdruk, kennis en het
  * dossierwerk. De twee directeuren delen met het team alleen het weekcijfer
- * en het veld om iets te melden; de rest gaat over hun rol: focus, grip of
- * aansluiting, een schatting, een weekdoel en het besluit dat ligt. Geen
- * vragen over gevoel of werkdruk voor de directie (Rens, 18 dec 2026: "de
- * emotionele kant en werkdruk vragen weghalen bij directie vragen"), en geen
- * vraag voor de bestuurder ("niet voor de bestuurder"). Welke set iemand heeft
- * legt het beheer vast in weekevaluatie_rollen; de set van een ingevulde week
- * staat in de antwoorden zelf (`vragenset`), zodat een oude week leesbaar
- * blijft als iemand van rol wisselt.
+ * en het veld om iets te melden; de rest is de sturing van een directieteam:
+ * een prognose in nieuwe klanten, hoe zeker ze zijn van levering en omzet
+ * (algemeen) of pijplijn, klantbehoud en aansluiting (commercieel), met bij
+ * een 5 of lager de maatregel en de eigenaar, het besluit dat de directie
+ * moet nemen met een voorstel erbij, en een weekdoel dat de week erna
+ * terugkomt. Elke maand een toets op hoe de directie bestuurt, elk kwartaal
+ * koers, doelen, risico en prioriteiten. Geen vragen over gevoel of werkdruk
+ * voor de directie (Rens, 18 dec 2026: "de emotionele kant en werkdruk vragen
+ * weghalen bij directie vragen"), geen vraag voor de bestuurder ("niet voor
+ * de bestuurder"), en het niveau van een directieteam dat stuurt ("het moeten
+ * echt directie vragen zijn van een serius directieteam"). Welke set iemand
+ * heeft legt het beheer vast in weekevaluatie_rollen; de set van een
+ * ingevulde week staat in de antwoorden zelf (`vragenset`), zodat een oude
+ * week leesbaar blijft als iemand van rol wisselt.
  */
 export type Vragenset = "team" | "algemeen_directeur" | "commercieel_directeur";
 export type DirectieRol = Exclude<Vragenset, "team">;
@@ -65,7 +71,7 @@ export const THEMA_LABEL: Record<Thema, string> = {
   werkgeluk: "Werkgeluk",
   druk: "Druk",
   kennis: "Kennis",
-  directie: "Als directeur",
+  directie: "Sturing",
   totaal: "Alles bij elkaar",
   toewijding: "Toewijding",
   koers: "Koers",
@@ -73,10 +79,11 @@ export const THEMA_LABEL: Record<Thema, string> = {
 };
 
 export const WEEK_SCHALEN = [
-  "energie", "plezier", "tijd", "emotie", "herstel", "kennis", "focus", "grip", "teambeeld", "aansluiting", "cijfer",
+  "energie", "plezier", "tijd", "emotie", "herstel", "kennis", "levering", "omzet", "teambeeld", "pijplijn", "klantbehoud", "aansluiting", "cijfer",
 ] as const;
 export const MAAND_SCHALEN = [
-  "trots", "inzet", "waardering", "ruimte", "geleerd", "steun", "eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "zicht", "aanbod",
+  "trots", "inzet", "waardering", "ruimte", "geleerd", "steun",
+  "eenlijn", "openheid", "afspraken", "mandaat", "onderbouwd", "aanhetbedrijf", "borging", "onderscheid",
 ] as const;
 export const KWARTAAL_SCHALEN = ["blijven", "koers"] as const;
 export type Schaal = (typeof WEEK_SCHALEN)[number] | (typeof MAAND_SCHALEN)[number] | (typeof KWARTAAL_SCHALEN)[number];
@@ -90,9 +97,10 @@ export type Getal = (typeof GETALLEN)[number];
 export const MAX_GETAL = 50;
 
 export const TEKST_SLEUTELS = [
-  "cijfers_toelichting", "focus_brandjes", "grip_wat", "aansluiting_wat", "weekdoel_terug", "weekdoel",
-  "hoogtepunt", "teamsignaal", "markt", "besluit", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
-  "maand_toelichting", "blijven_waarom", "risico", "stoppen", "teamgroei", "marktkeuze", "doelen_voorstel", "kwartaal_hoogtepunt", "kwartaal_anders",
+  "cijfers_toelichting", "levering_wat", "omzet_wat", "pijplijn_wat", "klantbehoud_wat", "aansluiting_wat", "weekdoel_terug", "weekdoel",
+  "hoogtepunt", "besluit", "organisatie", "markt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
+  "verspilling", "winverlies", "maand_toelichting",
+  "blijven_waarom", "doelen_terug", "risico", "stoppen", "teamplan", "marktkeuze", "doelen_voorstel", "kwartaal_hoogtepunt", "kwartaal_anders",
 ] as const;
 export type Tekstvraag = (typeof TEKST_SLEUTELS)[number];
 
@@ -226,35 +234,40 @@ const EENS = { laag: "helemaal niet mee eens", hoog: "helemaal mee eens" };
 export const VRAGEN: Vraag[] = [
   // Elke week: werkgeluk, druk en kennis (of de rol), plus het cijfer.
   { sleutel: "energie", voor: TEAM, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Met hoeveel energie ging je deze week aan het werk?", kort: "Energie", hint: "Niet hoe druk het was, maar hoe je erin zat.", laag: "leeg", hoog: "vol energie" },
-  { sleutel: "plezier", voor: TEAM, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", hintVoor: { algemeen_directeur: "In het werk zelf: de mensen, de klanten, het bouwen aan React2u.", commercieel_directeur: "In het werk zelf: de gesprekken met werkgevers, de klanten, het bouwen aan React2u." }, laag: "geen", hoog: "veel" },
-  { sleutel: "tijd", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", hintVoor: { algemeen_directeur: "Overleg, klanten, mails, besluiten: kon je het af zonder te jagen?", commercieel_directeur: "Afspraken, offertes, mails, overleg: kon je het af zonder te jagen?" }, laag: "veel te veel", hoog: "paste ruim" },
+  { sleutel: "plezier", voor: TEAM, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", laag: "geen", hoog: "veel" },
+  { sleutel: "tijd", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", laag: "veel te veel", hoog: "paste ruim" },
   { sleutel: "emotie", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Hoe goed kon je de emotionele kant van je werk dragen?", kort: "Emotioneel te dragen", hint: "Gesprekken met zieke werknemers en hun werkgevers kunnen zwaar zijn.", laag: "zwaar", hoog: "goed te dragen" },
   { sleutel: "herstel", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Lukte het je om na het werk los te komen?", kort: "Loskomen na het werk", hint: "'s Avonds en in het weekend: was je hoofd ook vrij?", laag: "helemaal niet", hoog: "helemaal" },
   { sleutel: "kennis", voor: TEAM, soort: "schaal", moment: "week", thema: "kennis", label: "Kon je met je kennis uit de voeten bij wat er op je pad kwam?", kort: "Kennis", hint: "Wetgeving, re-integratie, gesprekken, systemen.", laag: "vaak niet", hoog: "altijd" },
 
-  // De directie, als directeur: eerst de schatting in nieuwe klanten (los van
-  // elkaar, zodat de een de ander niet kleurt), dan het eigen werk en de rol.
-  // Een 5 of lager roept één doorvraag op, direct eronder.
-  { sleutel: "capaciteit", voor: AD, soort: "getal", moment: "week", thema: "directie", label: "Hoeveel nieuwe klanten kan het team de komende vier weken goed starten?", kort: "Kan het team starten", hint: "Met de mensen van nu en zonder dat de kwaliteit zakt. Het overzicht zet het naast wat de commercieel directeur verwacht.", eenheid: "nieuwe klanten" },
-  { sleutel: "prognose", voor: CD, soort: "getal", moment: "week", thema: "directie", label: "Hoeveel nieuwe klanten tekenen er volgens jou de komende vier weken?", kort: "Verwacht", hint: "Een getekend basiscontract is een nieuwe klant. Over vier weken zet het overzicht je schatting naast wat er werkelijk tekende.", eenheid: "nieuwe klanten" },
-  { sleutel: "focus", voor: DIRECTIE, soort: "schaal", moment: "week", thema: "directie", label: "Kwam je toe aan het werk waar alleen jij voor bent?", kort: "Toe aan je eigen werk", hint: "Het werk dat bij je rol hoort, in plaats van brandjes die een ander ook kan blussen.", hintVoor: { algemeen_directeur: "Koers, mensen en besluiten, in plaats van brandjes die een ander ook kan blussen.", commercieel_directeur: "Werkgevers spreken, offertes nabellen, de markt in, in plaats van brandjes die een ander ook kan blussen." }, laag: "alleen brandjes", hoog: "volop" },
-  { sleutel: "focus_brandjes", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Welk brandje kostte de meeste tijd, en wie kan het voortaan blussen?", kort: "Brandje en wie het overneemt", hint: "Je gaf een 5 of lager. Met een naam erbij wordt een brandje een taak.", voorbeeld: "Bijvoorbeeld: de telefoon van twee afwezige collega's. Voortaan vangt de planner die op.", alleenAls: { schaal: "focus", max: 5 }, bespreekbaar: true },
-  { sleutel: "grip", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat er deze week niets is blijven liggen?", kort: "Grip op de uitvoering", hint: "Termijnen, terugbelverzoeken, klantvragen, rapportages.", laag: "flinke zorgen", hoog: "alles in de hand" },
-  { sleutel: "grip_wat", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Wat ligt er, en wie pakt het op?", kort: "Wat er ligt", hint: "Je gaf een 5 of lager. Een termijn, een klant, een rapportage, en wie het oppakt. Geen namen van zieke werknemers.", voorbeeld: "Bijvoorbeeld: drie probleemanalyses bij één klant lopen tegen de termijn; de casemanager maakt ze maandag af.", alleenAls: { schaal: "grip", max: 5 }, bespreekbaar: true },
-  { sleutel: "teambeeld", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zat het team er deze week bij, volgens jou?", kort: "Het team, volgens jou", hint: "Jouw inschatting. Het overzicht zet hem naast het weekcijfer dat het team zichzelf gaf.", laag: "zwaar", hoog: "goed" },
-  { sleutel: "aansluiting", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Past wat we verkopen bij wat het team kan waarmaken?", kort: "Verkoop past bij uitvoering", hint: "Beloftes, startdata en capaciteit: kan de uitvoering het aan?", laag: "botst", hoog: "sluit naadloos" },
-  { sleutel: "aansluiting_wat", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Waar botst het?", kort: "Waar het botst", hint: "Je gaf een 5 of lager. Een belofte, een startdatum, een klant die meer vraagt dan we afspraken.", voorbeeld: "Bijvoorbeeld: een werkgever wil per 1 januari starten met veertig werknemers; dat lukt pas in februari.", alleenAls: { schaal: "aansluiting", max: 5 }, bespreekbaar: true },
-  { sleutel: "cijfer", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "totaal", label: "Welk cijfer geef je deze week?", kort: "Cijfer", hint: "Alles bij elkaar.", laag: "slechte week", hoog: "topweek" },
-  { sleutel: "cijfers_toelichting", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "cijfers", label: "Wil je iets toelichten bij je cijfers?", kort: "Toelichting bij de cijfers", hint: "Waarom je energie laag was, of wat de week zo goed maakte.", voorbeeld: "Bijvoorbeeld: maandag twee ziekmeldingen tegelijk, daarna ging het beter.", bespreekbaar: true },
+  // De directie, als directieteam: eerst de prognose in nieuwe klanten (los
+  // van elkaar, zodat de een de ander niet kleurt), dan hoe zeker ze zijn van
+  // wat ze besturen. Een 5 of lager roept één doorvraag op, direct eronder:
+  // wat er speelt, de maatregel en wie eigenaar is.
+  { sleutel: "capaciteit", voor: AD, soort: "getal", moment: "week", thema: "directie", label: "Hoeveel nieuwe klanten kan de uitvoering de komende vier weken verantwoord starten?", kort: "Startcapaciteit", hint: "Met de bezetting van nu en zonder dat de kwaliteit zakt. Het overzicht zet het naast de prognose van de commercieel directeur.", eenheid: "nieuwe klanten" },
+  { sleutel: "prognose", voor: CD, soort: "getal", moment: "week", thema: "directie", label: "Hoeveel nieuwe klanten tekenen er volgens jou de komende vier weken?", kort: "Prognose", hint: "Een getekend basiscontract is een nieuwe klant. Na vier weken zet het overzicht je prognose naast wat er werkelijk tekende, en naast wat de uitvoering kan starten.", eenheid: "nieuwe klanten" },
+  { sleutel: "levering", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat we deze week alle afspraken met klanten zijn nagekomen?", kort: "Afspraken met klanten nagekomen", hint: "Wettelijke termijnen, terugkoppelingen, rapportages en reactietijden.", laag: "ernstige achterstand", hoog: "volledig op orde" },
+  { sleutel: "levering_wat", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Wat dreigt er mis te gaan, wat is de maatregel en wie is eigenaar?", kort: "Achterstand en maatregel", hint: "Je gaf een 5 of lager. Bij welke klant of in welk proces, met een eigenaar en een datum. Geen namen van zieke werknemers.", voorbeeld: "Bijvoorbeeld: drie probleemanalyses bij één klant lopen tegen de termijn. De casemanager rondt ze maandag af; ik controleer dinsdag.", alleenAls: { schaal: "levering", max: 5 }, bespreekbaar: true },
+  { sleutel: "omzet", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat de omzet deze maand op koers ligt?", kort: "Omzet op koers", hint: "Declarabele uren, gefactureerd werk en wat klanten afnemen, tegen wat we deze maand nodig hebben.", laag: "ver eronder", hoog: "op of boven koers" },
+  { sleutel: "omzet_wat", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Wat drukt de omzet, en wat doen we eraan?", kort: "Wat de omzet drukt", hint: "Je gaf een 5 of lager. Waar het zit (uren, tarieven, een klant, de facturatie) en de eerste stap.", voorbeeld: "Bijvoorbeeld: de declarabele uren bleven op 61% door twee afwezige collega's. Vanaf maandag lopen de intakes via de planner.", alleenAls: { schaal: "omzet", max: 5 }, bespreekbaar: true },
+  { sleutel: "teambeeld", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe sterk staat het team er deze week voor, volgens jou?", kort: "Het team, volgens jou", hint: "Inzet, samenwerking en belastbaarheid zoals jij het ziet. Het overzicht zet je inschatting naast het weekcijfer dat het team zichzelf gaf.", laag: "zorgelijk", hoog: "sterk" },
+  { sleutel: "pijplijn", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat de pijplijn genoeg oplevert voor het volgende kwartaal?", kort: "Pijplijn volgend kwartaal", hint: "Gesprekken, open offertes en partners: zit er genoeg in de trechter voor de doelen van het volgende kwartaal?", laag: "veel te weinig", hoog: "ruim genoeg" },
+  { sleutel: "pijplijn_wat", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Waar zit het gat in de pijplijn, en wat doe je eraan?", kort: "Gat in de pijplijn", hint: "Je gaf een 5 of lager. Te weinig gesprekken, offertes die blijven liggen, een partner die stilvalt, en de eerste stap.", voorbeeld: "Bijvoorbeeld: zeven offertes staan langer dan drie weken open. Ik bel ze deze week allemaal na en vraag om een besluit.", alleenAls: { schaal: "pijplijn", max: 5 }, bespreekbaar: true },
+  { sleutel: "klantbehoud", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat onze klanten tevreden zijn en blijven?", kort: "Klanten blijven", hint: "Signalen van ontevredenheid, verlengingen die eraan komen, klanten die minder afnemen.", laag: "klanten op het spel", hoog: "alle klanten stevig" },
+  { sleutel: "klantbehoud_wat", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Welke klant staat op het spel, waarom, en wat is het plan?", kort: "Klant op het spel", hint: "Je gaf een 5 of lager. De werkgever, de reden en wie wat doet voor wanneer.", voorbeeld: "Bijvoorbeeld: de transportgroep twijfelt over verlengen per 1 maart vanwege de reactietijden. Ik plan een evaluatie; de algemeen directeur kijkt naar de bezetting.", alleenAls: { schaal: "klantbehoud", max: 5 }, bespreekbaar: true },
+  { sleutel: "aansluiting", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Past wat we verkopen bij wat de uitvoering kan waarmaken?", kort: "Verkoop past bij uitvoering", hint: "Beloftes, startdata en maatwerk: kan de uitvoering het aan?", laag: "botst", hoog: "sluit naadloos" },
+  { sleutel: "aansluiting_wat", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "doorvraag", label: "Waar botst het, en wat spreken we af?", kort: "Waar het botst", hint: "Je gaf een 5 of lager. Een belofte, een startdatum, een klant die meer vraagt dan we afspraken, en wat er nu gebeurt.", voorbeeld: "Bijvoorbeeld: een werkgever wil per 1 januari starten met veertig werknemers; dat lukt pas in februari. Ik stel hem vandaag een gefaseerde start voor.", alleenAls: { schaal: "aansluiting", max: 5 }, bespreekbaar: true },
+  { sleutel: "cijfer", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "totaal", label: "Welk cijfer geef je deze week?", kort: "Cijfer", hint: "Alles bij elkaar.", hintVoor: { algemeen_directeur: "De week van React2u, alles bij elkaar: resultaat, klanten en uitvoering.", commercieel_directeur: "De week van React2u, alles bij elkaar: resultaat, klanten en uitvoering." }, laag: "slechte week", hoog: "topweek" },
+  { sleutel: "cijfers_toelichting", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "cijfers", label: "Wil je iets toelichten bij je cijfers?", kort: "Toelichting bij de cijfers", hint: "Waarom je energie laag was, of wat de week zo goed maakte.", hintVoor: { algemeen_directeur: "Wat er achter je cijfers zit, zodat je mededirecteur het niet hoeft te raden.", commercieel_directeur: "Wat er achter je cijfers zit, zodat je mededirecteur het niet hoeft te raden." }, voorbeeld: "Bijvoorbeeld: maandag twee ziekmeldingen tegelijk, daarna ging het beter.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: omzet een 6, omdat de facturatie van november pas deze week de deur uitging.", commercieel_directeur: "Bijvoorbeeld: pijplijn een 6; genoeg gesprekken, maar weinig werkgevers boven de twintig werknemers." }, bespreekbaar: true },
 
   // Het weekdoel van de directie: één resultaat, de week erna komt het terug.
-  { sleutel: "weekdoel_terug", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "weekdoel", label: "Haalde je je weekdoel van vorige week?", kort: "Weekdoel van vorige week", hint: "Kies wat klopt en schrijf erbij wat hielp, of wat het tegenhield.", voorbeeld: "Bijvoorbeeld: de planning staat, maar het gesprek met het team schoof naar maandag.", keuzes: "weekdoel_stand", alleenMetWeekdoel: true, bespreekbaar: true },
-  { sleutel: "weekdoel", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "weekdoel", label: "Wat is volgende week het ene resultaat dat er moet staan?", kort: "Weekdoel", hint: "Eén ding, zo concreet dat je volgende week ja of nee kunt zeggen.", voorbeeld: "Bijvoorbeeld: de planning voor januari staat en is met het team besproken.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: de drie open offertes nagebeld en een afspraak met de bouwgroep in Venlo." }, bespreekbaar: false },
+  { sleutel: "weekdoel_terug", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "weekdoel", label: "Heb je je weekdoel van vorige week gehaald?", kort: "Weekdoel van vorige week", hint: "Kies wat klopt en schrijf erbij wat hielp, of wat het tegenhield.", voorbeeld: "Bijvoorbeeld: de planning staat, maar het gesprek met het team schoof naar maandag.", keuzes: "weekdoel_stand", alleenMetWeekdoel: true, bespreekbaar: true },
+  { sleutel: "weekdoel", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "weekdoel", label: "Welk resultaat moet er volgende week staan?", kort: "Weekdoel", hint: "Eén resultaat, zo concreet dat je volgende week ja of nee kunt zeggen.", voorbeeld: "Bijvoorbeeld: de planning voor januari staat en is met het team besproken.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: de drie open offertes nagebeld en een afspraak met de bouwgroep in Venlo." }, bespreekbaar: false },
 
   { sleutel: "hoogtepunt", voor: TEAM, soort: "tekst", moment: "week", thema: "werkgeluk", blok: "woorden", label: "Wat was je hoogtepunt van de week?", kort: "Hoogtepunt", hint: "Groot of klein. Twee zinnen zijn genoeg.", voorbeeld: "Bijvoorbeeld: twee werknemers zijn weer gestart, en de werkgever belde zelf om te bedanken.", bespreekbaar: true },
-  { sleutel: "teamsignaal", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat zie je in het team dat nog niet in de cijfers staat?", kort: "Wat je ziet in het team", hint: "Spanning, groei, iemand die opbloeit of stilvalt. Geen namen van zieke werknemers en geen medische details.", voorbeeld: "Bijvoorbeeld: de intakes gaan steeds zelfstandiger; de planning op dinsdag loopt telkens vast.", bespreekbaar: true },
-  { sleutel: "markt", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat hoorde je deze week van werkgevers?", kort: "Uit de markt", hint: "Bezwaren, vragen, wat concurrenten doen, en wat juist aanspreekt. Per kwartaal geteld is dit de basis voor aanbod en prijzen.", voorbeeld: "Bijvoorbeeld: twee werkgevers vonden de opzegtermijn bij hun arbodienst een drempel om over te stappen.", keuzes: "markt_themas", bespreekbaar: true },
-  { sleutel: "besluit", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Welk besluit schuif je voor je uit, en waarom?", kort: "Besluit dat ligt", hint: "Wat blijft liggen, komt op tafel in het overleg. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: hoe we de klanten in het zuiden verdelen; ik wacht op de cijfers van januari.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: of we kleine werkgevers een vaste prijs bieden; ik wil eerst nog drie gesprekken voeren." }, bespreekbaar: true },
+  { sleutel: "organisatie", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat speelt er in de organisatie dat de directie moet weten?", kort: "Uit de organisatie", hint: "Bezetting, kwaliteit, samenwerking, een collega die groeit of vastloopt. Geen namen van zieke werknemers en geen medische details. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: de intakes gaan steeds zelfstandiger; de planning loopt op dinsdag vast door het CM-overleg.", bespreekbaar: true },
+  { sleutel: "markt", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat hoorde je deze week in de markt dat de directie moet weten?", kort: "Uit de markt", hint: "Bezwaren, vragen, wat concurrenten doen, en wat juist aanspreekt. Per kwartaal geteld is dit de basis voor aanbod en prijzen.", voorbeeld: "Bijvoorbeeld: twee werkgevers vonden de opzegtermijn bij hun arbodienst een drempel om over te stappen.", keuzes: "markt_themas", bespreekbaar: true },
+  { sleutel: "besluit", voor: DIRECTIE, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Welk besluit moet de directie nemen, en wat stel je voor?", kort: "Besluit gevraagd", hint: "Wat je niet alleen beslist, of wat al te lang ligt. Met je voorstel erbij komt het op de agenda van het directieoverleg. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: een vierde casemanager. Voorstel: de vacature in januari openzetten, want vanaf februari is de startcapaciteit op.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: een vaste prijs voor werkgevers onder de tien werknemers. Voorstel: drie maanden proef in Limburg, daarna evalueren." }, bespreekbaar: true },
   { sleutel: "knelpunt", voor: TEAM, soort: "tekst", moment: "week", thema: "druk", blok: "woorden", label: "Waar liep je tegenaan?", kort: "Knelpunt", hint: "Kies wat erbij past en schrijf er een zin bij. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: de bedrijfsarts was pas donderdag beschikbaar, de werkgever belde drie keer.", keuzes: "knelpunt_themas", bespreekbaar: true },
   { sleutel: "kennis_mist", voor: TEAM, soort: "tekst", moment: "week", thema: "kennis", blok: "woorden", label: "Welke kennis miste je?", kort: "Kennis gemist", hint: "Omdat je kennis een 6 of lager kreeg: waar zat het?", voorbeeld: "Bijvoorbeeld: wanneer een loonsanctie dreigt bij een te late eerstejaarsevaluatie.", keuzes: "kennis_themas", alleenAls: { schaal: "kennis", max: 6 }, bespreekbaar: true },
   { sleutel: "beter", voor: TEAM, soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat kon beter?", kort: "Kon beter", hint: "Bij jezelf, in het team of in hoe we werken.", voorbeeld: "Bijvoorbeeld: ik heb te lang gewacht met terugbellen.", bespreekbaar: true },
@@ -263,34 +276,39 @@ export const VRAGEN: Vraag[] = [
   { sleutel: "melding", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "melden", label: "Wil je iets melden of delen?", kort: "Gemeld of gedeeld", hint: "Een zorg, een idee, een compliment voor een collega, een vraag: alles mag, ook als het niet over deze week gaat.", voorbeeld: "Bijvoorbeeld: Susanne nam deze week twee van mijn dossiers over toen ik vastliep. Dat mag gezien worden.", keuzes: "melding_soort", bespreekbaar: false },
 
   // De laatste week van de maand: toewijding en wat werkgeluk voedt. Voor de
-  // directie de bouwstenen van een goed team van twee (dezelfde kant op,
-  // oneens durven zijn, afspraken nakomen), de ruimte die de bestuurder geeft,
-  // aan het bedrijf werken en één stelling over de eigen rol.
+  // directie een toets op hoe ze bestuurt (één lijn, meningsverschillen op
+  // tafel, besluiten uitgevoerd, een helder mandaat, sturen op cijfers, tijd
+  // voor de koers), één stelling over de eigen rol en één open vraag: waar
+  // verloren we tijd of geld, en welke klant wonnen of verloren we.
   { sleutel: "trots", voor: TEAM, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik ben trots op het werk dat ik bij React2u doe.", kort: "Trots op het werk", hint: "", ...EENS },
   { sleutel: "inzet", voor: TEAM, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik zet me graag extra in als een werknemer of klant dat nodig heeft.", kort: "Extra inzet", hint: "", ...EENS },
   { sleutel: "waardering", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik voel me gewaardeerd voor wat ik doe.", kort: "Gewaardeerd", hint: "", ...EENS },
   { sleutel: "ruimte", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik heb ruimte om mijn dossiers op mijn eigen manier aan te pakken.", kort: "Eigen ruimte", hint: "", ...EENS },
   { sleutel: "geleerd", voor: TEAM, soort: "schaal", moment: "maand", thema: "kennis", label: "Ik heb deze maand iets geleerd waar ik beter van werd.", kort: "Geleerd", hint: "", ...EENS },
   { sleutel: "steun", voor: TEAM, soort: "schaal", moment: "maand", thema: "druk", label: "Ik krijg steun van collega's als het zwaar is.", kort: "Steun van collega's", hint: "", ...EENS },
-  { sleutel: "eenlijn", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Mijn mededirecteur en ik trekken dezelfde kant op.", kort: "Eén lijn met je mededirecteur", hint: "", ...EENS },
-  { sleutel: "openheid", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Als ik het oneens ben met mijn mededirecteur, zeg ik dat ook.", kort: "Oneens zijn wordt uitgesproken", hint: "", ...EENS },
-  { sleutel: "afspraken", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Wat we als directie afspreken, gebeurt ook.", kort: "Afspraken worden nagekomen", hint: "", ...EENS },
-  { sleutel: "mandaat", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Ik heb de ruimte om te beslissen wat bij mijn rol hoort.", kort: "Ruimte om te beslissen", hint: "", ...EENS },
-  { sleutel: "aanhetbedrijf", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Ik heb deze maand aan React2u gewerkt, niet alleen erin.", kort: "Aan het bedrijf gewerkt", hint: "", ...EENS },
-  { sleutel: "zicht", voor: AD, soort: "schaal", moment: "maand", thema: "directie", label: "Ik weet van iedere collega waar die staat in het werk en wat die nodig heeft.", kort: "Zicht op iedere collega", hint: "", ...EENS },
-  { sleutel: "aanbod", voor: CD, soort: "schaal", moment: "maand", thema: "directie", label: "Ons aanbod en onze prijzen zijn goed uit te leggen aan werkgevers.", kort: "Aanbod goed uit te leggen", hint: "", ...EENS },
-  { sleutel: "maand_toelichting", voor: IEDEREEN, soort: "tekst", moment: "maand", thema: "toewijding", blok: "maand", label: "Wil je iets toelichten bij de maandvragen?", kort: "Toelichting maandvragen", hint: "Waarom je je wel of niet gewaardeerd voelt, wat je leerde, wie je steunde.", hintVoor: { algemeen_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde.", commercieel_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde." }, voorbeeld: "Bijvoorbeeld: ik leerde veel van het meelopen met de bedrijfsarts.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg.", commercieel_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg." }, bespreekbaar: true },
+  { sleutel: "eenlijn", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Als directie zitten we op één lijn over de koers en de prioriteiten.", kort: "Eén lijn over koers en prioriteiten", hint: "", ...EENS },
+  { sleutel: "openheid", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Meningsverschillen bespreken we in het directieoverleg, niet erbuiten.", kort: "Meningsverschillen op tafel", hint: "", ...EENS },
+  { sleutel: "afspraken", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Wat we als directie besluiten, wordt binnen de afgesproken tijd uitgevoerd.", kort: "Besluiten worden uitgevoerd", hint: "", ...EENS },
+  { sleutel: "mandaat", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Mijn mandaat is helder: ik weet wat ik zelf beslis en wat in het directieoverleg hoort.", kort: "Helder mandaat", hint: "", ...EENS },
+  { sleutel: "onderbouwd", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Onze besluiten van deze maand waren onderbouwd met cijfers.", kort: "Besluiten onderbouwd met cijfers", hint: "", ...EENS },
+  { sleutel: "aanhetbedrijf", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Ik had deze maand genoeg tijd voor de koers en verbetering van React2u, niet alleen voor de dagelijkse gang van zaken.", kort: "Tijd voor koers en verbetering", hint: "", ...EENS },
+  { sleutel: "borging", voor: AD, soort: "schaal", moment: "maand", thema: "directie", label: "De uitvoering loopt door als ik een week afwezig ben.", kort: "Uitvoering loopt door zonder jou", hint: "", ...EENS },
+  { sleutel: "onderscheid", voor: CD, soort: "schaal", moment: "maand", thema: "directie", label: "Werkgevers zien waarin wij ons onderscheiden van andere arbodiensten.", kort: "Onderscheid zichtbaar voor werkgevers", hint: "", ...EENS },
+  { sleutel: "verspilling", voor: AD, soort: "tekst", moment: "maand", thema: "directie", blok: "maand", label: "Waar verloren we deze maand tijd of geld, en wat veranderen we?", kort: "Verlies aan tijd of geld", hint: "Dubbel werk, wachten, herstelwerk, uren die we niet declareren.", voorbeeld: "Bijvoorbeeld: elke intake wordt twee keer ingevoerd, in XpertSuite en in Excel. Vanaf januari alleen nog in XpertSuite.", bespreekbaar: true },
+  { sleutel: "winverlies", voor: CD, soort: "tekst", moment: "maand", thema: "directie", blok: "maand", label: "Welke klant wonnen of verloren we deze maand, en waarom?", kort: "Gewonnen en verloren", hint: "De echte reden, zoals de werkgever hem gaf. Over de maanden heen zie je waarom we winnen en verliezen.", voorbeeld: "Bijvoorbeeld: gewonnen: de bouwgroep in Venlo, om de vaste casemanager. Verloren: de zorginstelling, op prijs.", bespreekbaar: true },
+  { sleutel: "maand_toelichting", voor: IEDEREEN, soort: "tekst", moment: "maand", thema: "toewijding", blok: "maand", label: "Wil je iets toelichten bij de maandvragen?", kort: "Toelichting maandvragen", hint: "Waarom je je wel of niet gewaardeerd voelt, wat je leerde, wie je steunde.", hintVoor: { algemeen_directeur: "Wat schuurt, wat ontbreekt, en wat je in het directieoverleg wilt bespreken.", commercieel_directeur: "Wat schuurt, wat ontbreekt, en wat je in het directieoverleg wilt bespreken." }, voorbeeld: "Bijvoorbeeld: ik leerde veel van het meelopen met de bedrijfsarts.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg.", commercieel_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg." }, bespreekbaar: true },
 
   // De laatste week van het kwartaal: de terugblik voor de meeting, in de volgorde van het formulier.
   { sleutel: "blijven", voor: TEAM, soort: "schaal", moment: "kwartaal", thema: "blijven", label: "Hoe zeker zie je jezelf over een jaar nog bij React2u?", kort: "Over een jaar nog hier", hint: "Eerlijk is fijner dan wenselijk: dit is voor het gesprek.", laag: "zeker niet", hoog: "zeker wel" },
-  { sleutel: "blijven_waarom", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost.", commercieel_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost." }, bespreekbaar: true },
-  { sleutel: "koers", voor: DIRECTIE, soort: "schaal", moment: "kwartaal", thema: "koers", label: "Hoe zeker ben je dat React2u over een jaar staat waar we willen staan?", kort: "Vertrouwen in de koers", hint: "Klanten, omzet, kwaliteit en het team: alles bij elkaar.", laag: "weinig", hoog: "volledig" },
-  { sleutel: "risico", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Wat is het grootste risico voor React2u het komende kwartaal, en wat doen we eraan?", kort: "Grootste risico", hint: "Kies het thema en schrijf er een zin bij: wat het is en wat de eerste stap is.", voorbeeld: "Bijvoorbeeld: drie grote klanten verlengen in maart; we plannen in januari met elk een evaluatie.", keuzes: "risico_themas", bespreekbaar: true },
+  { sleutel: "blijven_waarom", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", bespreekbaar: true },
+  { sleutel: "koers", voor: DIRECTIE, soort: "schaal", moment: "kwartaal", thema: "koers", label: "Hoe zeker ben je dat React2u op koers ligt voor waar we over een jaar willen staan?", kort: "Vertrouwen in de koers", hint: "Klanten, omzet, kwaliteit en organisatie: alles bij elkaar.", laag: "weinig", hoog: "volledig" },
+  { sleutel: "doelen_terug", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Welke kwartaaldoelen zijn gehaald, en wat leren we van wat niet lukte?", kort: "Kwartaaldoelen terug", hint: "Per doel: gehaald of niet, en de oorzaak. Zonder schuldvraag, wel met een les.", voorbeeld: "Bijvoorbeeld: elke nieuwe klant binnen drie weken ingericht: gehaald. De vacature: niet, we begonnen pas in november met werven.", bespreekbaar: true },
+  { sleutel: "risico", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Wat is het grootste risico voor React2u het komende kwartaal, en welke maatregel nemen we?", kort: "Grootste risico", hint: "Kies het thema en schrijf erbij wat het is, de maatregel en wie eigenaar is.", voorbeeld: "Bijvoorbeeld: drie grote klanten verlengen in maart. In januari plant de commercieel directeur met elk een evaluatie.", keuzes: "risico_themas", bespreekbaar: true },
   { sleutel: "stoppen", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Waar moet React2u mee stoppen?", kort: "Waar we mee stoppen", hint: "Iets wat we uit gewoonte doen en weinig oplevert. Stoppen maakt ruimte voor wat wel telt.", voorbeeld: "Bijvoorbeeld: offertes op maat voor werkgevers onder de tien werknemers; de prijslijst is genoeg.", bespreekbaar: true },
-  { sleutel: "teamgroei", voor: AD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Waar groeit het team, en waar heeft het meer steun nodig?", kort: "Groei en steun in het team", hint: "Over ontwikkeling en werkdruk, niet over wie er ziek is.", voorbeeld: "Bijvoorbeeld: spoor 2 gaat zelfstandiger; bij de eerstejaarsevaluaties kan iedereen nog een opfrisser gebruiken.", bespreekbaar: true },
-  { sleutel: "marktkeuze", voor: CD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Op welke werkgevers zet je volgend kwartaal in, en waarom?", kort: "Waar je op inzet", hint: "Een branche, een regio, een grootte, of partners.", voorbeeld: "Bijvoorbeeld: bouw en installatie in Brabant, 20 tot 100 man: daar tekenen we het snelst.", bespreekbaar: true },
-  { sleutel: "doelen_voorstel", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Welke doelen wil je het volgende kwartaal halen?", kort: "Voorstel doelen", hint: "Hooguit drie, elk zo concreet dat je over dertien weken ja of nee kunt zeggen. Ze komen als voorstel in het kwartaaloverleg.", voorbeeld: "Bijvoorbeeld: elke nieuwe klant binnen drie weken ingericht; de vacature voor een casemanager ingevuld.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: zes nieuwe klanten met een basiscontract; twee partners die zelf werkgevers aandragen." }, bespreekbaar: true },
-  { sleutel: "kwartaal_hoogtepunt", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: de week waarin het team zonder mij een lastige klant goed opving.", commercieel_directeur: "Bijvoorbeeld: de eerste werkgever die via een partner binnenkwam." }, bespreekbaar: true },
+  { sleutel: "teamplan", voor: AD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Welke capaciteit en kennis heeft de organisatie het komende jaar nodig, en hoe komen we eraan?", kort: "Organisatie het komende jaar", hint: "Werven, opleiden, inhuren of het werk anders organiseren. Over functies en vaardigheden, niet over wie er ziek is.", voorbeeld: "Bijvoorbeeld: bij twintig klanten erbij een casemanager extra, werven in het eerste kwartaal; spoor 2 bij twee collega's verdiepen.", bespreekbaar: true },
+  { sleutel: "marktkeuze", voor: CD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Op welke werkgevers en markten zetten we volgend kwartaal in, en waar zeggen we nee tegen?", kort: "Waar we op inzetten", hint: "Een branche, een regio, een grootte of partners. Nee zeggen hoort erbij: dat geeft focus.", voorbeeld: "Bijvoorbeeld: bouw en installatie in Brabant, 20 tot 100 man: daar tekenen we het snelst. Geen maatwerkoffertes meer onder de tien werknemers.", bespreekbaar: true },
+  { sleutel: "doelen_voorstel", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Welke doelen stel je voor het volgende kwartaal voor?", kort: "Voorstel doelen", hint: "Hooguit drie, elk met een meetbaar resultaat en een eigenaar, zodat je over dertien weken ja of nee kunt zeggen. Ze komen als voorstel in het kwartaaloverleg.", voorbeeld: "Bijvoorbeeld: elke nieuwe klant binnen drie weken ingericht; de vacature voor een casemanager ingevuld.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: zes nieuwe klanten met een basiscontract; twee partners die zelf werkgevers aandragen." }, bespreekbaar: true },
+  { sleutel: "kwartaal_hoogtepunt", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", bespreekbaar: true },
   { sleutel: "kwartaal_anders", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "totaal", blok: "terugblik", label: "Wat moet volgend kwartaal anders, bij jou en bij React2u?", kort: "Volgend kwartaal anders", hint: "Eén ding bij jezelf, één ding bij ons is genoeg.", voorbeeld: "Bijvoorbeeld: ik plan mijn belmomenten vaster; wij spreken af wie de nieuwe klanten intakt.", bespreekbaar: true },
 ];
 
@@ -604,11 +622,11 @@ export function cijfersZin(set: Vragenset): string {
   return `${w[0].toUpperCase()}${w.slice(1)} cijfers${g ? `, ${g === 1 ? "een schatting" : `${telwoord(g)} schattingen`}` : ""}`;
 }
 
-/** De drie lijnen in "Jouw laatste twaalf weken": voor het team het werkgeluk, voor de directie de rol en het weekcijfer. */
+/** De drie lijnen in "Jouw laatste twaalf weken": voor het team het werkgeluk, voor de directie wat ze bestuurt en het weekcijfer. */
 export const GRAFIEK_SCHALEN: Record<Vragenset, Schaal[]> = {
   team: ["energie", "tijd", "kennis"],
-  algemeen_directeur: ["focus", "grip", "cijfer"],
-  commercieel_directeur: ["focus", "aansluiting", "cijfer"],
+  algemeen_directeur: ["levering", "omzet", "cijfer"],
+  commercieel_directeur: ["pijplijn", "klantbehoud", "cijfer"],
 };
 
 /* ---------- kwartalen ---------- */
@@ -1069,8 +1087,8 @@ const MAAND_VRAGEN = SCHALEN.filter((s) => s.moment === "maand");
 const WEEK_GETALLEN = GETALVRAGEN.filter((g) => g.moment === "week");
 /** De open vragen van de week in de volgorde van de export, na de toelichting bij de cijfers. */
 const WEEK_TEKSTEN: Tekstvraag[] = [
-  "focus_brandjes", "grip_wat", "aansluiting_wat",
-  "hoogtepunt", "teamsignaal", "markt", "besluit",
+  "levering_wat", "omzet_wat", "pijplijn_wat", "klantbehoud_wat", "aansluiting_wat",
+  "hoogtepunt", "organisatie", "markt", "besluit",
 ];
 
 export const EXPORT_KOP = [
@@ -1083,8 +1101,8 @@ export const EXPORT_KOP = [
   "Knelpunt", "Knelpuntthema's", "Kennis gemist", "Kennisthema's", "Kon beter", "Nodig", "Volgende week",
   "Soort melding", "Gemeld of gedeeld", "Meteen doorgestuurd",
   "Voortgang doelen", "Te bespreken",
-  ...MAAND_VRAGEN.map((s) => s.kort), "Toelichting maandvragen",
-  "Over een jaar nog hier", "Waarom", "Vertrouwen in de koers", "Grootste risico", "Risicothema's", "Waar we mee stoppen", "Groei en steun in het team", "Waar je op inzet", "Voorstel doelen",
+  ...MAAND_VRAGEN.map((s) => s.kort), "Verlies aan tijd of geld", "Gewonnen en verloren", "Toelichting maandvragen",
+  "Over een jaar nog hier", "Waarom", "Vertrouwen in de koers", "Kwartaaldoelen terug", "Grootste risico", "Risicothema's", "Waar we mee stoppen", "Organisatie het komende jaar", "Waar we op inzetten", "Voorstel doelen",
   "Hoogtepunt van het kwartaal", "Volgend kwartaal anders",
   "Twee zware weken", "Declarabele uren", "Uren afwezig", "Ingevuld op",
 ];
@@ -1133,9 +1151,9 @@ export function exportRijen(i: ExportInvoer): string[][] {
         a.melding ? (a.melding_verstuurd ? "ja" : a.melding_nu ? "gevraagd" : "nee") : "",
         Object.entries(a.doelen ?? {}).filter(([id]) => doelTitel.has(id)).map(([id, v]) => `${doelTitel.get(id)}: ${v.cijfer}${v.tekst ? ` (${v.tekst})` : ""}`).join("; "),
         (a.bespreken ?? []).map((k) => vraag(k).kort).join(", "),
-        ...MAAND_VRAGEN.map((v) => getal(a[v.sleutel])), a.maand_toelichting || "",
+        ...MAAND_VRAGEN.map((v) => getal(a[v.sleutel])), a.verspilling || "", a.winverlies || "", a.maand_toelichting || "",
         getal(a.blijven), a.blijven_waarom || "",
-        getal(a.koers), a.risico || "", (a.risico_themas ?? []).map((t) => keuzeLabel("risico_themas", t)).join(", "), a.stoppen || "", a.teamgroei || "", a.marktkeuze || "", a.doelen_voorstel || "",
+        getal(a.koers), a.doelen_terug || "", a.risico || "", (a.risico_themas ?? []).map((t) => keuzeLabel("risico_themas", t)).join(", "), a.stoppen || "", a.teamplan || "", a.marktkeuze || "", a.doelen_voorstel || "",
         a.kwartaal_hoogtepunt || "", a.kwartaal_anders || "",
         s ? schalenZin(s.schalen) : "",
         u ? getal(u.declarabel) : "", u ? getal(u.afwezig) : "",

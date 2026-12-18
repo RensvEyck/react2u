@@ -3,7 +3,8 @@
  * commercieel directeur elke week invullen, naast elkaar gezet voor het
  * directieoverleg. Rens, 18 dec 2026: "welke vragen kunnen we
  * stellen in de weekevaluatie aan de algemeen en commercieel directeur", en
- * op het voorstel: "moet echt s tier".
+ * op het voorstel: "moet echt s tier" en "het moeten echt directie vragen
+ * zijn van een serius directieteam".
  *
  * Wat dit meer maakt dan een vragenlijst:
  *
@@ -15,11 +16,18 @@
  *   schatting van de commercieel directeur in nieuwe klanten naast wat er de
  *   vier weken erna werkelijk tekende, en naast wat het team volgens de
  *   algemeen directeur kan starten.
+ * - **Sturen, niet terugkijken**: de vragen zijn wat een directieteam
+ *   bespreekt. Hoe zeker ben je van levering en omzet (algemeen), van
+ *   pijplijn, klantbehoud en aansluiting (commercieel); een 5 of lager vraagt
+ *   meteen de maatregel en de eigenaar. Elke week het besluit dat de directie
+ *   moet nemen, met een voorstel erbij.
  * - **Een lus**: elke week één weekdoel, de week erna de vraag of het gehaald
- *   is. Een 5 of lager roept één doorvraag op (welk brandje, wat ligt er,
- *   waar botst het), zodat een slechte week meteen een onderwerp heeft.
+ *   is.
  * - **Op tafel**: een korte agenda die zegt wat er opvalt, met namen en
  *   cijfers, en bovenaan wat aandacht vraagt.
+ * - **Elke maand een toets** op hoe de directie bestuurt (één lijn,
+ *   meningsverschillen op tafel, besluiten uitgevoerd, mandaat, cijfers, tijd
+ *   voor de koers), elk kwartaal koers, doelen, risico en prioriteiten.
  * - **Over de rol, niet over het gevoel**: de vragen over energie, plezier,
  *   werkdruk, loskomen, trots en blijven zijn voor het team; de directie
  *   krijgt ze niet (Rens, 18 dec 2026). Er is ook geen aparte vraag voor de
@@ -32,7 +40,7 @@ import { datumOver, weergaveVan, type Offerte } from "./offertes";
 import { soortVan, type Contract } from "./contracten";
 import { maandagVan, maandVanWeek, plusWeken, weekBereik } from "./uren";
 import {
-  cijferTekst, gemiddelde, isKwartaalEinde, isMaandEinde, keuzeLabel, maandenInKwartaal, maandKort, schalenVoor, teksten, telKeuzes, weekKort,
+  cijferTekst, gemiddelde, isKwartaalEinde, isMaandEinde, keuzeLabel, maandenInKwartaal, maandKort, schalenVoor, teksten, telKeuzes, vraag, weekKort,
   type Antwoorden, type DirectieRol, type Evaluatie, type Keuze, type Kwartaal, type Schaal, type Tekstvraag, type Vragenset,
 } from "./weekevaluatie";
 
@@ -224,8 +232,6 @@ export type Tafelpunt = { toon: Toon; titel: string; tekst: string; wie?: Direct
 
 /** Vanaf hoeveel punten verschil het beeld van het team een gespreksonderwerp is. */
 export const BEELD_VERSCHIL = 2;
-/** Een cijfer op of onder deze grens valt op, twee weken achter elkaar. */
-export const LAAG = 4;
 /** Een 5 of lager is onvoldoende: daar vraagt het formulier door, en het komt op tafel. */
 export const ONVOLDOENDE = 5;
 /** Een stelling (eens/oneens) op of onder deze grens valt op. */
@@ -257,6 +263,30 @@ const MAAND_LANG = ["januari", "februari", "maart", "april", "mei", "juni", "jul
 const maandLang = (m: string) => MAAND_LANG[Number(m.slice(5, 7)) - 1] ?? m;
 const klanten = (n: number) => `${n} nieuwe ${n === 1 ? "klant" : "klanten"}`;
 const citaat = (t: string) => `"${t.replace(/\s+/g, " ").trim()}"`;
+
+const klein = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** Een stelling als zin in een citaat: zonder hoofdletter en punt. */
+const stellingZin = (s: Schaal) => klein(vraag(s).label).replace(/\.$/, "");
+
+/** Wat een directeur elke week bestuurt: een 5 of lager komt op tafel, met de doorvraag erbij. */
+const ZORGEN: { rol: DirectieRol; schaal: Schaal; doorvraag: Tekstvraag; titel: string }[] = [
+  { rol: "algemeen_directeur", schaal: "levering", doorvraag: "levering_wat", titel: "Afspraken met klanten in gevaar" },
+  { rol: "algemeen_directeur", schaal: "omzet", doorvraag: "omzet_wat", titel: "Omzet niet op koers" },
+  { rol: "commercieel_directeur", schaal: "pijplijn", doorvraag: "pijplijn_wat", titel: "Te weinig in de pijplijn" },
+  { rol: "commercieel_directeur", schaal: "klantbehoud", doorvraag: "klantbehoud_wat", titel: "Een klant staat op het spel" },
+  { rol: "commercieel_directeur", schaal: "aansluiting", doorvraag: "aansluiting_wat", titel: "Verkoop en uitvoering lopen uit de pas" },
+];
+
+/** De maandstellingen die bij een 5 of lager op tafel komen (één lijn heeft een eigen regel, met beide cijfers). */
+const STELLINGEN: { schaal: Schaal; toon: Toon; titel: string; rol?: DirectieRol }[] = [
+  { schaal: "openheid", toon: "let-op", titel: "Meningsverschillen blijven buiten het overleg" },
+  { schaal: "afspraken", toon: "let-op", titel: "Besluiten worden niet uitgevoerd" },
+  { schaal: "mandaat", toon: "let-op", titel: "Het mandaat is niet helder" },
+  { schaal: "onderbouwd", toon: "info", titel: "Besluiten zonder cijfers" },
+  { schaal: "aanhetbedrijf", toon: "info", titel: "Weinig tijd voor koers en verbetering" },
+  { schaal: "borging", toon: "let-op", titel: "De uitvoering leunt op één persoon", rol: "algemeen_directeur" },
+  { schaal: "onderscheid", toon: "info", titel: "Werkgevers zien het onderscheid niet", rol: "commercieel_directeur" },
+];
 
 /**
  * Wat er deze weken op tafel hoort, belangrijkste eerst: wat aandacht vraagt,
@@ -290,74 +320,55 @@ export function opTafel(i: {
     }
   }
 
-  // 2. Verkoop en ruimte: wat er verwacht wordt naast wat het team kan starten, in dezelfde week.
+  // 2. Prognose en startcapaciteit: wat er verwacht wordt naast wat de uitvoering kan starten, in dezelfde week.
   if (ad && cd) {
     const p = [...i.prognose].reverse().find((x) => x.verwacht !== null && x.kan !== null);
     if (p && p.verwacht! > p.kan!) {
       uit.push({
-        toon: "let-op", week: p.week, titel: "Verkoop verwacht meer dan het team kan starten",
-        tekst: `${voornaam(cd)} verwacht in de vier weken na ${weekKort(p.week)} ${klanten(p.verwacht!)}; volgens ${voornaam(ad)} kan het team er ${p.kan} goed starten.`,
+        toon: "let-op", week: p.week, titel: "De prognose ligt boven de startcapaciteit",
+        tekst: `${voornaam(cd)} verwacht in de vier weken na ${weekKort(p.week)} ${klanten(p.verwacht!)}; volgens ${voornaam(ad)} kan de uitvoering er ${p.kan} verantwoord starten.`,
       });
     } else if (p && p.kan! - p.verwacht! >= PROGNOSE_MARGE) {
       uit.push({
         toon: "info", week: p.week, titel: "Ruimte voor meer klanten",
-        tekst: `Het team kan er in de vier weken na ${weekKort(p.week)} volgens ${voornaam(ad)} ${p.kan} starten; ${voornaam(cd)} verwacht er ${p.verwacht}.`,
+        tekst: `De uitvoering kan er in de vier weken na ${weekKort(p.week)} volgens ${voornaam(ad)} ${p.kan} starten; ${voornaam(cd)} verwacht er ${p.verwacht}.`,
       });
     }
   }
 
-  // 3. De schatting naast wat er tekende, zodra de vier weken erna om zijn.
+  // 3. De prognose naast wat er tekende, zodra de vier weken erna om zijn.
   if (cd) {
     const getoetst = i.prognose.filter((p) => p.compleet && p.verwacht !== null);
     const twee = getoetst.slice(-2);
     const zin = (p: PrognosePunt) => `${weekKort(p.week)} ${klanten(p.verwacht!)}, er tekenden er ${p.getekend}`;
     if (twee.length === 2 && twee.every((p) => p.verwacht! - p.getekend >= PROGNOSE_MARGE)) {
-      uit.push({ toon: "let-op", wie: cd.rol, week: twee[1].week, titel: "De verwachting ligt steeds te hoog", tekst: `${voornaam(cd)} verwachtte in ${twee.map(zin).join("; in ")}.` });
+      uit.push({ toon: "let-op", wie: cd.rol, week: twee[1].week, titel: "De prognose ligt steeds te hoog", tekst: `${voornaam(cd)} verwachtte in ${twee.map(zin).join("; in ")}.` });
     } else if (twee.length === 2 && twee.every((p) => p.getekend - p.verwacht! >= PROGNOSE_MARGE)) {
       uit.push({ toon: "goed", wie: cd.rol, week: twee[1].week, titel: "Er tekent meer dan verwacht", tekst: `${voornaam(cd)} verwachtte in ${twee.map(zin).join("; in ")}.` });
     } else {
       const p = getoetst.at(-1);
       if (p && Math.abs(p.getekend - p.verwacht!) < PROGNOSE_MARGE) {
-        uit.push({ toon: "goed", wie: cd.rol, week: p.week, titel: "De verwachting klopte", tekst: `${voornaam(cd)} verwachtte in ${zin(p)}.` });
+        uit.push({ toon: "goed", wie: cd.rol, week: p.week, titel: "De prognose klopte", tekst: `${voornaam(cd)} verwachtte in ${zin(p)}.` });
       } else if (p) {
-        uit.push({ toon: "info", wie: cd.rol, week: p.week, titel: "Verwachting en werkelijkheid", tekst: `${voornaam(cd)} verwachtte in ${zin(p)}.` });
+        uit.push({ toon: "info", wie: cd.rol, week: p.week, titel: "Prognose en werkelijkheid", tekst: `${voornaam(cd)} verwachtte in ${zin(p)}.` });
       }
     }
   }
 
-  // 4. Toe aan het eigen werk: twee weken achter elkaar laag, met het brandje erbij.
+  // 4. Wat een directeur bestuurt, met een 5 of lager: de laatste week, met de maatregel erbij.
   for (const l of leden) {
-    const per = opWeek(l);
-    const e = [...l.evaluaties].reverse().find((x) => typeof x.antwoorden.focus === "number" && typeof per.get(plusWeken(x.week, -1))?.focus === "number");
-    if (!e) continue;
-    const nu = e.antwoorden.focus!;
-    const ervoor = per.get(plusWeken(e.week, -1))!.focus!;
-    if (nu <= LAAG && ervoor <= LAAG) {
-      const brandje = e.antwoorden.focus_brandjes;
+    for (const r of ZORGEN.filter((x) => x.rol === l.rol)) {
+      const z = laatste(l, r.schaal);
+      if (!z || z.waarde > ONVOLDOENDE) continue;
+      const wat = z.a[r.doorvraag];
       uit.push({
-        toon: "let-op", wie: l.rol, week: e.week, titel: "De brandjes winnen",
-        tekst: `${voornaam(l)} kwam in ${weekKort(plusWeken(e.week, -1))} en ${weekKort(e.week)} nauwelijks toe aan het eigen werk (${ervoor} en ${nu}).${brandje ? ` ${citaat(brandje)}` : ""}`,
+        toon: "let-op", wie: l.rol, week: z.week, titel: r.titel,
+        tekst: `${voornaam(l)} gaf in ${weekKort(z.week)} een ${z.waarde} voor "${klein(vraag(r.schaal).kort)}".${wat ? ` ${citaat(wat)}` : ""}`,
       });
     }
   }
 
-  // 5. Grip op de uitvoering, en of verkoop en uitvoering bij elkaar passen.
-  const grip = laatste(ad, "grip");
-  if (ad && grip && grip.waarde <= ONVOLDOENDE) {
-    uit.push({
-      toon: "let-op", wie: ad.rol, week: grip.week, titel: "Zorgen over de uitvoering",
-      tekst: `${voornaam(ad)} gaf in ${weekKort(grip.week)} een ${grip.waarde} voor grip op de uitvoering.${grip.a.grip_wat ? ` ${citaat(grip.a.grip_wat)}` : ""}`,
-    });
-  }
-  const aansluiting = laatste(cd, "aansluiting");
-  if (cd && aansluiting && aansluiting.waarde <= ONVOLDOENDE) {
-    uit.push({
-      toon: "let-op", wie: cd.rol, week: aansluiting.week, titel: "Verkoop en uitvoering lopen uit de pas",
-      tekst: `${voornaam(cd)} gaf in ${weekKort(aansluiting.week)} een ${aansluiting.waarde} voor "past bij wat het team kan waarmaken".${aansluiting.a.aansluiting_wat ? ` ${citaat(aansluiting.a.aansluiting_wat)}` : ""}`,
-    });
-  }
-
-  // 6. Weekdoelen: twee keer op rij niet gehaald, geen weekdoel meer, of steeds gehaald.
+  // 5. Weekdoelen: twee keer op rij niet gehaald, geen weekdoel meer, of steeds gehaald.
   for (const l of leden) {
     const lijst = weekdoelen(l);
     const beoordeeld = lijst.filter((d) => d.stand);
@@ -376,31 +387,33 @@ export function opTafel(i: {
     }
   }
 
-  // 7. Een besluit dat blijft liggen.
+  // 6. Een besluit dat de directie moet nemen, met het voorstel.
   for (const l of leden) {
     const b = recenteTekst(l, "besluit");
-    if (b) uit.push({ toon: "info", wie: l.rol, week: b.week, titel: `${voornaam(l)} schuift een besluit voor zich uit`, tekst: b.tekst });
+    if (b) uit.push({ toon: "info", wie: l.rol, week: b.week, titel: `${voornaam(l)} vraagt een besluit`, tekst: b.tekst });
   }
 
-  // 8. De directie samen (maandvragen): één lijn, oneens durven zijn, ruimte, afspraken, aan het bedrijf, zicht op het team.
+  // 7. Hoe de directie bestuurt (maandvragen): één lijn, en elke stelling met een 5 of lager.
   if (ad && cd) {
     const a = laatsteMaand(ad, "eenlijn");
     const c = laatsteMaand(cd, "eenlijn");
     if (a && c && a.maand === c.maand && (Math.abs(a.waarde - c.waarde) >= 3 || Math.min(a.waarde, c.waarde) <= ONEENS)) {
-      uit.push({ toon: "let-op", titel: "Niet op één lijn", tekst: `In ${maandLang(a.maand)} gaf ${voornaam(ad)} een ${a.waarde} en ${voornaam(cd)} een ${c.waarde} voor "we trekken dezelfde kant op".` });
+      uit.push({ toon: "let-op", titel: "Niet op één lijn", tekst: `In ${maandLang(a.maand)} gaf ${voornaam(ad)} een ${a.waarde} en ${voornaam(cd)} een ${c.waarde} voor "${stellingZin("eenlijn")}".` });
     }
   }
-  const stelling = (l: Lid, s: Schaal, toon: Toon, titel: string, zin: string) => {
-    const m = laatsteMaand(l, s);
-    if (m && m.waarde <= ONEENS) uit.push({ toon, wie: l.rol, titel, tekst: `${voornaam(l)} gaf in ${maandLang(m.maand)} een ${m.waarde} voor "${zin}".` });
-  };
   for (const l of leden) {
-    stelling(l, "openheid", "let-op", "Het oneens zijn blijft onder tafel", "als ik het oneens ben met mijn mededirecteur, zeg ik dat ook");
-    stelling(l, "mandaat", "let-op", "Te weinig ruimte om te beslissen", "ik heb de ruimte om te beslissen wat bij mijn rol hoort");
-    stelling(l, "afspraken", "let-op", "Afspraken worden niet nagekomen", "wat we als directie afspreken, gebeurt ook");
-    stelling(l, "aanhetbedrijf", "info", "Alleen in het bedrijf gewerkt", "ik heb deze maand aan React2u gewerkt, niet alleen erin");
-    if (l.rol === "algemeen_directeur") stelling(l, "zicht", "let-op", "Weinig zicht op het team", "ik weet van iedere collega waar die staat in het werk en wat die nodig heeft");
-    if (l.rol === "commercieel_directeur") stelling(l, "aanbod", "info", "Het aanbod is lastig uit te leggen", "ons aanbod en onze prijzen zijn goed uit te leggen aan werkgevers");
+    for (const st of STELLINGEN.filter((x) => !x.rol || x.rol === l.rol)) {
+      const m = laatsteMaand(l, st.schaal);
+      if (m && m.waarde <= ONEENS) uit.push({ toon: st.toon, wie: l.rol, titel: st.titel, tekst: `${voornaam(l)} gaf in ${maandLang(m.maand)} een ${m.waarde} voor "${stellingZin(st.schaal)}".` });
+    }
+  }
+
+  // 8. Weinig vertrouwen in de koers, uit de terugblik van het kwartaal.
+  for (const l of leden) {
+    const t = terugblik(l);
+    if (t && typeof t.koers === "number" && t.koers <= ONVOLDOENDE) {
+      uit.push({ toon: "let-op", wie: l.rol, titel: "Weinig vertrouwen in de koers", tekst: `${voornaam(l)} gaf een ${t.koers} voor "${klein(vraag("koers").kort)}".${t.risico ? ` Grootste risico: ${citaat(t.risico)}` : ""}` });
+    }
   }
 
   // 9. Gemiste weken.
@@ -420,7 +433,7 @@ export type LogWeek = { week: string; ad: Antwoorden | null; cd: Antwoorden | nu
 
 /** Wat het logboek per week toont, in deze volgorde. */
 export const LOG_SLEUTELS = [
-  "besluit", "teamsignaal", "markt", "grip_wat", "focus_brandjes", "aansluiting_wat", "cijfers_toelichting",
+  "besluit", "organisatie", "markt", "levering_wat", "omzet_wat", "pijplijn_wat", "klantbehoud_wat", "aansluiting_wat", "cijfers_toelichting",
 ] as const satisfies readonly Tekstvraag[];
 
 /** Per week wat de directeuren schreven, nieuwste eerst; weken zonder tekst vallen weg. */

@@ -18,10 +18,11 @@ import { urenTekst, weekNummer } from "@/lib/uren";
  * maand de maandvragen en in de laatste week van het kwartaal de terugblik.
  * "Welke kennis miste je?" verschijnt pas bij een 6 of lager voor kennis.
  *
- * De directie (0077) krijgt vragen over haar rol: wat het systeem van de week
- * weet staat erboven, een schatting in nieuwe klanten, cijfers waarbij een 5
- * of lager direct één doorvraag oproept, en het weekdoel: eerst of dat van
- * vorige week gehaald is, dan het nieuwe.
+ * De directie (0077) krijgt de vragen van een directieteam: wat het systeem
+ * van de week weet staat erboven, een prognose in nieuwe klanten, hoe zeker
+ * ze zijn van wat ze besturen (een 5 of lager roept direct de vraag naar de
+ * maatregel op), het besluit dat de directie moet nemen, en het weekdoel:
+ * eerst of dat van vorige week gehaald is, dan het nieuwe.
  *
  * Elk open antwoord kan mee naar de kwartaalmeeting. Gesloten weken tonen
  * hetzelfde, maar dan alleen om te lezen. Bewaren gaat via de server action;
@@ -124,7 +125,7 @@ export default function WeekevaluatieForm({
       )}
 
       {directie && (open || a.weekdoel || a.weekdoel_stand) && (
-        <Laag titel="Je weekdoel" uitleg="Eén resultaat per week. De week erna kijk je terug: zo zie je zelf wat je waarmaakt." accent>
+        <Laag titel="Je weekdoel" uitleg="Eén resultaat per week. De week erna zeg je of het gehaald is; zo blijft zichtbaar wat de directie waarmaakt." accent>
           {tekstvragenVoor(set, "weekdoel").map((t) =>
             t.alleenMetWeekdoel ? (
               vorigWeekdoel ? (
@@ -154,7 +155,7 @@ export default function WeekevaluatieForm({
       {lagen.includes("maand") && (
         <Laag
           titel="Maandvragen"
-          uitleg={`De laatste week van de maand: ${telwoord(maandSchalen.length)} stellingen over ${directie ? "samen, ruimte en richting" : "toewijding en wat je werkgeluk voedt"}. 1 is helemaal niet mee eens, 10 helemaal mee eens.`}
+          uitleg={`De laatste week van de maand: ${telwoord(maandSchalen.length)} stellingen over ${directie ? "hoe jullie als directie besturen" : "toewijding en wat je werkgeluk voedt"}. 1 is helemaal niet mee eens, 10 helemaal mee eens.`}
           accent
         >
           {maandSchalen.map((s) => (
@@ -164,7 +165,7 @@ export default function WeekevaluatieForm({
         </Laag>
       )}
 
-      <Laag titel="In je eigen woorden" uitleg="Niets in te vullen? Laat het leeg. Vink aan wat je mee wilt nemen naar de kwartaalmeeting.">
+      <Laag titel="In je eigen woorden" uitleg={directie ? "Niets in te vullen? Laat het leeg. Vink aan wat je mee wilt nemen naar het kwartaaloverleg." : "Niets in te vullen? Laat het leeg. Vink aan wat je mee wilt nemen naar de kwartaalmeeting."}>
         {tekstvragenVoor(set, "woorden").map((t) =>
           wordtGevraagd(t, waarden) ? (
             <TekstRij key={t.sleutel} nummer={volgende()} vraag={t} set={set} a={a} open={open} />
@@ -181,7 +182,7 @@ export default function WeekevaluatieForm({
       {lagen.includes("kwartaal") && (
         <Laag
           titel={`Terugblik op ${kwartaalLabel(kwartaalVanWeek(week))}`}
-          uitleg={directie ? "De laatste week van het kwartaal: de koers, het grootste risico, waar we mee stoppen en je doelen. Dit is het begin van het kwartaaloverleg." : "De laatste week van het kwartaal. Dit is het begin van je kwartaalmeeting."}
+          uitleg={directie ? "De laatste week van het kwartaal: de koers, de kwartaaldoelen, het grootste risico, waar we mee stoppen en je voorstel voor het volgende kwartaal. Dit is het begin van het kwartaaloverleg." : "De laatste week van het kwartaal. Dit is het begin van je kwartaalmeeting."}
           accent
         >
           {/* In de volgorde van VRAGEN: "Waarom?" hoort direct onder "over een jaar nog hier". */}

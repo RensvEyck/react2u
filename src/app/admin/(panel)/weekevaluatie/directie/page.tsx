@@ -5,10 +5,10 @@ import {
 } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
 import { datumOver } from "@/lib/offertes";
-import { plusWeken } from "@/lib/uren";
+import { maandVanWeek, plusWeken } from "@/lib/uren";
 import {
-  cijferTekst, DIRECTIE_ROLLEN, keuzeLabel, kwartaalLabel, kwartaalSleutel, kwartaalVanDatum, leesKwartaal, maandKort, openWeken, plusKwartalen,
-  getallenVoor, schalenVoor, trend, trendTekst, vraag, VRAGENSET_LABEL, weekKort, weekTitel, wekenInKwartaal, zelfdeKwartaal,
+  cijferTekst, DIRECTIE_ROLLEN, isMaandEinde, keuzeLabel, kwartaalLabel, kwartaalSleutel, kwartaalVanDatum, leesKwartaal, maandKort, openWeken, plusKwartalen,
+  getallenVoor, schalenVoor, teksten, trend, trendTekst, vraag, VRAGENSET_LABEL, weekKort, weekTitel, wekenInKwartaal, zelfdeKwartaal,
   type Antwoorden, type DirectieRol, type Keuze, type Kwartaal, type Tekstvraag,
 } from "@/lib/weekevaluatie";
 import { PROGNOSE_WEKEN, standLabel, weekdoelTelling, weekdoelZin, type PrognosePunt, type Tafelpunt, type Weekdoel } from "@/lib/weekevaluatieDirectie";
@@ -23,10 +23,10 @@ import { KLEUR, Staven } from "@/components/admin/Grafiek";
  * Bovenaan wat er op tafel hoort (lib/weekevaluatieDirectie.ts, `opTafel`),
  * met eerst wat aandacht vraagt; dan de
  * laatste week naast elkaar, de twee spiegels (het team volgens de algemeen
- * directeur naast het team zelf; de verwachting in nieuwe klanten naast wat
- * het team kan starten en wat er werkelijk tekende), de weekdoelen, het
- * logboek, de markt, de maandstellingen en de terugblik. Onderaan wie welke
- * rol heeft.
+ * directeur naast het team zelf; de prognose in nieuwe klanten naast de
+ * startcapaciteit en wat er werkelijk tekende), de weekdoelen, het logboek,
+ * de markt, de maandstellingen met wat ze erbij schreven en de terugblik.
+ * Onderaan wie welke rol heeft.
  * ?kwartaal=2026-Q4 kiest het kwartaal.
  */
 
@@ -66,8 +66,9 @@ export default async function Directie({ searchParams }: { searchParams: Promise
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef0ff] text-[22px] text-[#312e82]"><LuBriefcaseBusiness /></span>
           <h2 className="mt-4 font-heading text-[20px] font-bold text-[#312e82]">Wie is de directie?</h2>
           <p className="mt-1.5 max-w-[520px] text-[14.5px] text-black/50">
-            Kies wie de algemeen en wie de commercieel directeur is. Zij krijgen vanaf de open weken hun eigen vragen: over hun rol, een schatting in
-            nieuwe klanten en een weekdoel, met ernaast wat het systeem van de week weet. Hier zie je ze daarna naast elkaar, met bovenaan wat er op tafel hoort.
+            Kies wie de algemeen en wie de commercieel directeur is. Zij krijgen vanaf de open weken hun eigen vragen: een prognose in nieuwe klanten, hoe
+            zeker ze zijn van wat ze besturen, het besluit dat de directie moet nemen en een weekdoel, met ernaast wat het systeem van de week weet. Hier zie je
+            ze daarna naast elkaar, met bovenaan wat er op tafel hoort.
           </p>
           <div className="mt-6 w-full max-w-[560px] text-left"><Rollen d={d} scherm={scherm} /></div>
         </section>
@@ -126,15 +127,15 @@ export default async function Directie({ searchParams }: { searchParams: Promise
         </section>
 
         <section className="acard p-6" aria-labelledby="prognose-kop" id="spiegel-prognose">
-          <h2 id="prognose-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Verwacht, kan en getekend</h2>
+          <h2 id="prognose-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Prognose, startcapaciteit en getekend</h2>
           <p className="mb-4 text-[12.5px] text-black/40">
-            Per week hoeveel nieuwe klanten {cd ? voornaam(cd.naam) : "de commercieel directeur"} verwachtte voor de vier weken erna, hoeveel het team volgens{" "}
-            {ad ? voornaam(ad.naam) : "de algemeen directeur"} kon starten, en eronder hoeveel er in die vier weken werkelijk tekenden.
+            Per week hoeveel nieuwe klanten {cd ? voornaam(cd.naam) : "de commercieel directeur"} verwachtte voor de vier weken erna, hoeveel de uitvoering volgens{" "}
+            {ad ? voornaam(ad.naam) : "de algemeen directeur"} verantwoord kon starten, en eronder hoeveel er in die vier weken werkelijk tekenden.
           </p>
           {!d.contractenAan ? (
             <p className="text-[13.5px] text-black/45">Zonder het recht om contracten te lezen is de werkelijkheid hier niet te zien.</p>
           ) : d.prognose.every((p) => p.verwacht === null && p.kan === null) ? (
-            <p className="text-[13.5px] text-black/45">Nog geen schattingen in {kwartaalLabel(k, true)}.</p>
+            <p className="text-[13.5px] text-black/45">Nog geen prognoses in {kwartaalLabel(k, true)}.</p>
           ) : (
             <Verwachting punten={d.prognose} cd={cd ? voornaam(cd.naam) : "Commercieel"} ad={ad ? voornaam(ad.naam) : "Algemeen"} />
           )}
@@ -249,8 +250,8 @@ function OpTafel({ punten, k }: { punten: Tafelpunt[]; k: Kwartaal }) {
 
 /** De open vragen die per rol het meest zeggen, in deze volgorde. */
 const KERN: Record<DirectieRol, Tekstvraag[]> = {
-  algemeen_directeur: ["besluit", "teamsignaal", "grip_wat", "focus_brandjes"],
-  commercieel_directeur: ["besluit", "markt", "aansluiting_wat", "focus_brandjes"],
+  algemeen_directeur: ["besluit", "levering_wat", "omzet_wat", "organisatie"],
+  commercieel_directeur: ["besluit", "pijplijn_wat", "klantbehoud_wat", "aansluiting_wat", "markt"],
 };
 
 function LidWeek({ rol, c, week }: { rol: DirectieRol; c: Collega | null; week: string }) {
@@ -402,13 +403,13 @@ function Verwachting({ punten, cd, ad }: { punten: PrognosePunt[]; cd: string; a
           <div
             className="relative flex h-[150px] items-end gap-1"
             role="img"
-            aria-label={`Nieuwe klanten per week: ${punten.map((p) => `${weekKort(p.week)} verwacht ${p.verwacht ?? "niet ingevuld"}, kan ${p.kan ?? "niet ingevuld"}, ${p.compleet ? "getekend" : "tot nu getekend"} ${p.getekend}`).join("; ")}`}
+            aria-label={`Nieuwe klanten per week: ${punten.map((p) => `${weekKort(p.week)} prognose ${p.verwacht ?? "niet ingevuld"}, startcapaciteit ${p.kan ?? "niet ingevuld"}, ${p.compleet ? "getekend" : "tot nu getekend"} ${p.getekend}`).join("; ")}`}
           >
             {punten.map((p) => (
               <div
                 key={p.week}
                 className="flex h-full flex-1 items-end justify-center gap-[2px]"
-                title={`${weekTitel(p.week)}: ${cd} verwachtte ${p.verwacht ?? "–"}, volgens ${ad} kon het team ${p.kan ?? "–"} starten; ${p.compleet ? "in de vier weken erna tekenden er" : "tot nu tekenden er"} ${p.getekend}`}
+                title={`${weekTitel(p.week)}: ${cd} verwachtte ${p.verwacht ?? "–"}, volgens ${ad} kon de uitvoering er ${p.kan ?? "–"} starten; ${p.compleet ? "in de vier weken erna tekenden er" : "tot nu tekenden er"} ${p.getekend}`}
               >
                 {[{ n: p.verwacht, kleur: "bg-[#6250d6]" }, { n: p.kan, kleur: "bg-[#1fb5c4]" }].map((b, i) =>
                   b.n !== null && b.n > 0 ? (
@@ -444,8 +445,8 @@ function Verwachting({ punten, cd, ad }: { punten: PrognosePunt[]; cd: string; a
       </div>
       <figcaption className="space-y-1 pl-9 text-[12px] text-black/45">
         <span className="flex flex-wrap gap-x-5 gap-y-1">
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#6250d6]" /> verwacht ({cd})</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#1fb5c4]" /> kan starten ({ad})</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#6250d6]" /> prognose ({cd})</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#1fb5c4]" /> startcapaciteit ({ad})</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#1baf7a]" /> getekend in de vier weken erna</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-[#1baf7a]" /> tot nu, nog niet om</span>
         </span>
@@ -467,7 +468,7 @@ function Weekdoelen({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirect
   return (
     <section className="acard p-6" aria-labelledby="weekdoel-kop" id="weekdoelen">
       <h2 id="weekdoel-kop" className="flex items-center gap-2 font-heading text-[16px] font-bold text-[#312e82]"><LuTarget /> Weekdoelen</h2>
-      <p className="mb-4 text-[12.5px] text-black/40">Elke week één resultaat; de week erna zeggen ze zelf of het gehaald is. Nieuwste eerst.</p>
+      <p className="mb-4 text-[12.5px] text-black/40">Elke week één resultaat; de week erna zeggen ze of het gehaald is. Nieuwste eerst.</p>
       <div className="grid gap-4 md:grid-cols-2">
         {lijsten.map(([rol, lijst]) => {
           const c = rol === "algemeen_directeur" ? d.ad : d.cd;
@@ -505,8 +506,8 @@ function Weekdoelen({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirect
 /* ---------- logboek ---------- */
 
 const LOG: Record<DirectieRol, Tekstvraag[]> = {
-  algemeen_directeur: ["besluit", "teamsignaal", "grip_wat", "focus_brandjes", "cijfers_toelichting"],
-  commercieel_directeur: ["besluit", "markt", "aansluiting_wat", "focus_brandjes", "cijfers_toelichting"],
+  algemeen_directeur: ["besluit", "levering_wat", "omzet_wat", "organisatie", "cijfers_toelichting"],
+  commercieel_directeur: ["besluit", "pijplijn_wat", "klantbehoud_wat", "aansluiting_wat", "markt", "cijfers_toelichting"],
 };
 
 function Logboek({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>>> }) {
@@ -554,7 +555,7 @@ function Logboek({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>
     <section className="acard overflow-hidden" aria-labelledby="log-kop" id="logboek">
       <div className="border-b border-black/[0.06] px-6 py-4">
         <h2 id="log-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Logboek</h2>
-        <p className="text-[12.5px] text-black/40">Besluiten die lagen, wat ze zagen en wat er speelde, per week naast elkaar, nieuwste eerst.</p>
+        <p className="text-[12.5px] text-black/40">Gevraagde besluiten, maatregelen en wat er speelde in de organisatie en de markt, per week naast elkaar, nieuwste eerst.</p>
       </div>
       <ol className="divide-y divide-black/[0.05]">{zichtbaar.map(rij)}</ol>
       {rest.length > 0 && (
@@ -572,41 +573,76 @@ function Logboek({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>
 
 /* ---------- per maand ---------- */
 
+/** Wat de directeuren bij de maandvragen schreven, per rol. */
+const MAAND_TEKST: Record<DirectieRol, Tekstvraag[]> = {
+  algemeen_directeur: ["verspilling", "maand_toelichting"],
+  commercieel_directeur: ["winverlies", "maand_toelichting"],
+};
+
 function Maanden({ d }: { d: NonNullable<Awaited<ReturnType<typeof haalDirectie>>> }) {
   const { maanden, rijen } = d.maanden;
-  const heeft = rijen.some((r) => [...(r.ad ?? []), ...(r.cd ?? [])].some((x) => x !== null));
+  const zinnen = DIRECTIE_ROLLEN.map((rol) => {
+    const c = rol === "algemeen_directeur" ? d.ad : d.cd;
+    const eind = (c?.evaluaties ?? []).filter((e) => isMaandEinde(e.week));
+    const lijst = MAAND_TEKST[rol].flatMap((k) => teksten(eind, k).map((t) => ({ ...t, k })));
+    return { rol, c, lijst: lijst.sort((x, y) => y.week.localeCompare(x.week)) };
+  });
+  const heeft = rijen.some((r) => [...(r.ad ?? []), ...(r.cd ?? [])].some((x) => x !== null)) || zinnen.some((z) => z.lijst.length);
   const cel = (w: number | null | undefined, i: number) => (
     <td key={i} className={`px-1.5 py-1.5 text-right ${w !== null && w !== undefined && w <= 5 ? "font-semibold text-[#b25e09]" : "text-[#1c1a4e]"}`}>{w === undefined ? "" : cijferTekst(w)}</td>
   );
   return (
-    <section className="acard p-6" aria-labelledby="maand-kop">
-      <h2 id="maand-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Samen, ruimte en richting, per maand</h2>
-      <p className="mb-4 text-[12.5px] text-black/40">De stellingen uit de laatste week van elke maand, 1 is helemaal niet mee eens. Een 5 of lager is oranje.</p>
+    <section className="acard p-6" aria-labelledby="maand-kop" id="maanden">
+      <h2 id="maand-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Hoe de directie bestuurt, per maand</h2>
+      <p className="mb-4 text-[12.5px] text-black/40">De stellingen uit de laatste week van elke maand, 1 is helemaal niet mee eens. Een 5 of lager is oranje. Eronder wat ze erbij schreven.</p>
       {!heeft ? (
         <p className="text-[13.5px] text-black/45">Nog geen maandvragen in dit kwartaal. Die staan in de laatste week van elke maand.</p>
       ) : (
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[520px] text-[13.5px]">
-            <thead className="text-[11.5px] text-black/40">
-              <tr>
-                <th className="py-1 pr-3 text-left font-semibold" rowSpan={2}><span className="sr-only">Stelling</span></th>
-                <th className="border-l border-black/[0.06] px-1.5 pb-1 text-center font-semibold" colSpan={maanden.length}>{d.ad ? voornaam(d.ad.naam) : "Algemeen"}</th>
-                <th className="border-l border-black/[0.06] px-1.5 pb-1 text-center font-semibold" colSpan={maanden.length}>{d.cd ? voornaam(d.cd.naam) : "Commercieel"}</th>
-              </tr>
-              <tr className="border-b border-black/[0.06] uppercase tracking-[0.06em]">
-                {[0, 1].flatMap((z) => maanden.map((m, i) => <th key={`${z}-${m}`} className={`px-1.5 py-1 text-right font-semibold ${i === 0 ? "border-l border-black/[0.06]" : ""}`}>{maandKort(m)}</th>))}
-              </tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {rijen.map((r) => (
-                <tr key={r.sleutel} className="border-b border-black/[0.04]">
-                  <td className="py-1.5 pr-3 text-black/65" title={r.label}>{r.kort}</td>
-                  {maanden.map((_, i) => cel(r.ad ? r.ad[i] : undefined, i))}
-                  {maanden.map((_, i) => cel(r.cd ? r.cd[i] : undefined, i + 10))}
+        <div className="space-y-5">
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[520px] text-[13.5px]">
+              <thead className="text-[11.5px] text-black/40">
+                <tr>
+                  <th className="py-1 pr-3 text-left font-semibold" rowSpan={2}><span className="sr-only">Stelling</span></th>
+                  <th className="border-l border-black/[0.06] px-1.5 pb-1 text-center font-semibold" colSpan={maanden.length}>{d.ad ? voornaam(d.ad.naam) : "Algemeen"}</th>
+                  <th className="border-l border-black/[0.06] px-1.5 pb-1 text-center font-semibold" colSpan={maanden.length}>{d.cd ? voornaam(d.cd.naam) : "Commercieel"}</th>
                 </tr>
+                <tr className="border-b border-black/[0.06] uppercase tracking-[0.06em]">
+                  {[0, 1].flatMap((z) => maanden.map((m, i) => <th key={`${z}-${m}`} className={`px-1.5 py-1 text-right font-semibold ${i === 0 ? "border-l border-black/[0.06]" : ""}`}>{maandKort(m)}</th>))}
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {rijen.map((r) => (
+                  <tr key={r.sleutel} className="border-b border-black/[0.04]">
+                    <td className="py-1.5 pr-3 text-black/65" title={r.label}>{r.kort}</td>
+                    {maanden.map((_, i) => cel(r.ad ? r.ad[i] : undefined, i))}
+                    {maanden.map((_, i) => cel(r.cd ? r.cd[i] : undefined, i + 10))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {zinnen.some((z) => z.lijst.length) && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {zinnen.map(({ rol, c, lijst }) => (
+                <div key={rol} className="min-w-0 rounded-2xl bg-[#fafafd] px-4 py-4" id={`maand-${rol}`}>
+                  <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-black/40">{c ? voornaam(c.naam) : VRAGENSET_LABEL[rol]}</p>
+                  {lijst.length === 0 ? (
+                    <p className="text-[13px] text-black/35">Niets bij geschreven.</p>
+                  ) : (
+                    <dl className="space-y-2">
+                      {lijst.map((t) => (
+                        <div key={`${t.week}-${t.k}`}>
+                          <dt className="text-[12px] font-semibold text-[#312e82]">{maandKort(maandVanWeek(t.week))} · {vraag(t.k).kort}</dt>
+                          <dd className="whitespace-pre-line text-[13.5px] leading-relaxed text-[#1c1a4e]">{t.tekst}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -642,7 +678,7 @@ function Terugblik({ d, k }: { d: NonNullable<Awaited<ReturnType<typeof haalDire
                         <span className="text-[11.5px] text-black/45">{vraag("koers").kort.toLowerCase()}</span>
                       </p>
                       <dl className="mt-3 space-y-2">
-                        {(["risico", "stoppen", rol === "algemeen_directeur" ? "teamgroei" : "marktkeuze", "doelen_voorstel"] as Tekstvraag[]).filter((s) => a[s]).map((s) => {
+                        {(["doelen_terug", "risico", "stoppen", rol === "algemeen_directeur" ? "teamplan" : "marktkeuze", "doelen_voorstel"] as Tekstvraag[]).filter((s) => a[s]).map((s) => {
                           const v = vraag(s);
                           return (
                             <div key={s}>
