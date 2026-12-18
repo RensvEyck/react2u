@@ -6,7 +6,7 @@ import { datumOver } from "@/lib/offertes";
 import { cel, maandagVan, plusWeken, type Medewerker, type UrenRij } from "@/lib/uren";
 import {
   cijfersZin, cijferTekst, doelenVan, GRAFIEK_SCHALEN, heeftTekst, isKwartaalEinde, isMaandEinde, keuzeLabel, kwartaalLabel, kwartaalVanWeek, leesVragenset,
-  normaliseerAntwoorden, openWeken, schalenVoor, TEKSTVRAGEN, vraag, vragensetVan, VRAGENSET_LABEL, WAARVOOR, weekKort, weekStand, weekTitel,
+  getallenVoor, normaliseerAntwoorden, openWeken, schalenVoor, TEKSTVRAGEN, vraag, vragensetVan, VRAGENSET_LABEL, WAARVOOR, weekKort, weekStand, weekTitel,
   type Doel, type Evaluatie, type Vragenset,
 } from "@/lib/weekevaluatie";
 import { haalFeiten } from "@/lib/weekevaluatieDb";
@@ -80,6 +80,9 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
 
   // De grafiek: de laatste twaalf weken tot en met deze week, op werkgeluk, druk en kennis.
   const grafiekWeken = Array.from({ length: 12 }, (_, i) => plusWeken(deze, i - 11));
+  // Het weekdoel van de week ervoor: open weken lezen het zoals het nu staat, gesloten weken zoals het toen was.
+  const vorigTekst = set === "team" ? null : stand === "open" ? perWeek.get(plusWeken(gekozen, -1))?.antwoorden.weekdoel : huidige?.antwoorden.weekdoel_was;
+  const vorigWeekdoel = vorigTekst ? { week: plusWeken(gekozen, -1), tekst: vorigTekst } : null;
   const lijnen = GRAFIEK_SCHALEN[mijnSet];
   const grafiek = grafiekWeken.map((w) => {
     const a = perWeek.get(w)?.antwoorden || {};
@@ -149,6 +152,7 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
             doelen={doelen.map(({ id, titel, toelichting }) => ({ id, titel, toelichting }))}
             vragenset={set}
             feiten={feiten}
+            vorigWeekdoel={vorigWeekdoel}
           />
         )}
       </section>
@@ -206,6 +210,9 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
                       <span className="flex flex-wrap gap-x-3 text-[12.5px] tabular-nums text-black/50">
                         {schalenVoor(vragensetVan(a), "week").map((s) => (
                           <span key={s.sleutel}>{s.kort.toLowerCase()} <span className="font-semibold text-[#1c1a4e]">{cijferTekst(a[s.sleutel])}</span></span>
+                        ))}
+                        {getallenVoor(vragensetVan(a), "week").map((g) => (
+                          <span key={g.sleutel}>{g.kort.toLowerCase()} <span className="font-semibold text-[#1c1a4e]">{a[g.sleutel] ?? "–"}</span></span>
                         ))}
                       </span>
                       <span className="ml-auto text-[12.5px] font-semibold text-black/35 group-open/week:hidden">{heeftTekst(a) || teksten.length ? "Lees" : ""}</span>

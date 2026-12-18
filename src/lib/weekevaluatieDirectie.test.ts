@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Antwoorden, DirectieRol, Evaluatie } from "./weekevaluatie";
 import {
-  directieFeiten, getekendPerWeek, inWeek, logboek, maandVergelijking, opTafel, pijplijnSpiegel, risicos, teamBeeld, terugblik, uitDeMarkt,
-  type Lid,
+  directieFeiten, inWeek, logboek, maandVergelijking, nieuwPerWeek, opTafel, prognoseSpiegel, prognoseWeken, risicos, teamBeeld, terugblik, uitDeMarkt,
+  weekdoelen, weekdoelTelling, weekdoelZin, type Lid, type PrognosePunt,
 } from "./weekevaluatieDirectie";
 
 const ev = (user_id: string, week: string, antwoorden: Antwoorden): Evaluatie => ({
@@ -66,13 +66,14 @@ describe("uit het systeem", () => {
     expect(directieFeiten("team", W47, d)).toBeNull();
   });
 
-  it("telt getekende offertes per week", () => {
-    const m = getekendPerWeek(
+  it("telt nieuwe klanten per week: getekende basiscontracten, geen resellers", () => {
+    const m = nieuwPerWeek(
       [
-        { status: "getekend", getekend_at: "2026-11-18T14:00:00Z" },
-        { status: "getekend", getekend_at: "2026-11-20T14:00:00Z" },
-        { status: "getekend", getekend_at: "2026-11-03T14:00:00Z" },
-        { status: "verstuurd", getekend_at: null },
+        { status: "getekend", soort: "basiscontract", getekend_at: "2026-11-18T14:00:00Z" },
+        { status: "getekend", soort: "basiscontract", getekend_at: "2026-11-20T14:00:00Z" },
+        { status: "getekend", soort: "basiscontract", getekend_at: "2026-11-03T14:00:00Z" },
+        { status: "getekend", soort: "reseller", getekend_at: "2026-11-19T14:00:00Z" },
+        { status: "verstuurd", soort: "basiscontract", getekend_at: null },
       ],
       WEKEN,
     );
@@ -91,17 +92,55 @@ describe("spiegels", () => {
     ]);
   });
 
-  it("zet het vertrouwen in de pijplijn naast wat er tekende", () => {
-    const cd = lid("commercieel_directeur", "Cindy Faro", { [W46]: { pijplijn: 7 } });
-    expect(pijplijnSpiegel(cd, new Map([[W46, 2]]), [W46, W47])).toEqual([
-      { week: W46, vertrouwen: 7, getekend: 2 },
-      { week: W47, vertrouwen: null, getekend: 0 },
+  it("zet de verwachting en wat het team kan naast wat er in de vier weken erna tekende", () => {
+    expect(prognoseWeken(W44)).toEqual([W45, W46, W47, W48]);
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W44]: { capaciteit: 3 }, [W46]: { capaciteit: 2 } });
+    const cd = lid("commercieel_directeur", "Cindy Faro", { [W44]: { prognose: 5 }, [W46]: { prognose: 0 } });
+    // Een nieuwe klant in W45, twee in W47, een in W49 (na het kwartaalstuk van deze test).
+    const nieuw = new Map([[W45, 1], [W46, 0], [W47, 2], [W48, 0], ["2026-11-30", 1], ["2026-12-07", 0]]);
+    // Woensdag 2 december: week 49 loopt. De vier weken na W44 (W45-W48) zijn om; na W46 (W47-W50) nog niet.
+    expect(prognoseSpiegel(ad, cd, nieuw, [W44, W45, W46], "2026-12-02")).toEqual([
+      { week: W44, verwacht: 5, kan: 3, getekend: 3, compleet: true },
+      { week: W45, verwacht: null, kan: null, getekend: 3, compleet: false },
+      { week: W46, verwacht: 0, kan: 2, getekend: 3, compleet: false },
     ]);
+    // Zonder directie alleen de werkelijkheid.
+    expect(prognoseSpiegel(null, null, nieuw, [W44], "2026-12-02")[0]).toEqual({ week: W44, verwacht: null, kan: null, getekend: 3, compleet: true });
+  });
+});
+
+describe("weekdoelen", () => {
+  it("zet elk weekdoel naast wat de week erna zei, en telt ze", () => {
+    const cd = lid("commercieel_directeur", "Cindy", {
+      [W45]: { weekdoel: "Drie offertes nabellen" },
+      [W46]: { weekdoel_stand: ["gehaald"], weekdoel_terug: "Alle drie gebeld", weekdoel: "Bouwbedrijf tekent" },
+      [W47]: { weekdoel_stand: ["niet"], weekdoel: "Twee demo's" },
+      [W48]: { weekdoel_stand: ["deels"] },
+    });
+    const l = weekdoelen(cd);
+    expect(l).toEqual([
+      { week: W45, doel: "Drie offertes nabellen", stand: "gehaald", terug: "Alle drie gebeld" },
+      { week: W46, doel: "Bouwbedrijf tekent", stand: "niet", terug: null },
+      { week: W47, doel: "Twee demo's", stand: "deels", terug: null },
+    ]);
+    expect(weekdoelZin(weekdoelTelling(l))).toBe("1 gehaald · 1 deels · 1 niet");
+    expect(weekdoelZin(weekdoelTelling([{ week: W48, doel: "x", stand: null, terug: null }]))).toBeNull();
+    expect(weekdoelen(null)).toEqual([]);
   });
 });
 
 describe("op tafel", () => {
-  const leeg = { beeld: [], pijplijn: [], signalen: [] };
+  const leeg = { beeld: [], prognose: [] as PrognosePunt[], signalen: [] };
+  const punt = (week: string, verwacht: number | null, kan: number | null, getekend: number, compleet = true): PrognosePunt => ({ week, verwacht, kan, getekend, compleet });
+
+  it("zet wat de bestuurder moet weten bovenaan, alleen uit de laatste twee weken", () => {
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W45]: { bestuurder: "Oud" }, [W46]: { focus: 7 }, [W47]: { focus: 7, bestuurder: "Akkoord nodig op een tweede casemanager" } });
+    const cd = lid("commercieel_directeur", "Cindy Faro", { [W45]: { bestuurder: "Te oud om nog te tellen" }, [W46]: { focus: 7 }, [W47]: { focus: 8 } });
+    const p = opTafel({ ...leeg, ad, cd, signalen: [{ user_id: "ad", week: W47, schalen: ["energie"] }] });
+    expect(p[0]).toMatchObject({ toon: "actie", titel: "Voor de bestuurder, van Susanne", tekst: "Akkoord nodig op een tweede casemanager", wie: "algemeen_directeur", week: W47 });
+    expect(p.filter((x) => x.toon === "actie")).toHaveLength(1);
+    expect(p[1].titel).toBe("Twee zware weken");
+  });
 
   it("zegt wanneer het beeld van het team afwijkt, met naam, week en cijfers", () => {
     const ad = lid("algemeen_directeur", "Susanne Linders", { [W47]: { teambeeld: 8 } });
@@ -112,59 +151,89 @@ describe("op tafel", () => {
     expect(p[0].tekst).toContain("zwaarder dan het lijkt");
   });
 
-  it("ziet een zakkend vertrouwen in de pijplijn, en veel vertrouwen zonder handtekening", () => {
+  it("zet de verwachting van de verkoop naast wat het team kan starten", () => {
+    const ad = lid("algemeen_directeur", "Susanne Linders", {});
     const cd = lid("commercieel_directeur", "Cindy Faro", {});
-    const zakt = opTafel({ ...leeg, ad: null, cd, pijplijn: [
-      { week: W45, vertrouwen: 8, getekend: 1 }, { week: W46, vertrouwen: 6, getekend: 0 }, { week: W47, vertrouwen: 5, getekend: 0 },
-    ] });
-    expect(zakt.map((x) => x.titel)).toContain("Vertrouwen in de pijplijn zakt");
-    expect(zakt.find((x) => x.titel === "Vertrouwen in de pijplijn zakt")!.tekst).toBe("Cindy gaf 8 (wk 45), dan 6 (wk 46), dan 5 (wk 47).");
+    const meer = opTafel({ ...leeg, ad, cd, prognose: [punt(W46, 2, 4, 0, false), punt(W47, 6, 3, 0, false), punt(W48, null, 3, 0, false)] });
+    expect(meer.find((x) => x.titel === "Verkoop verwacht meer dan het team kan starten")!.tekst).toBe(
+      "Cindy verwacht in de vier weken na wk 47 6 nieuwe klanten; volgens Susanne kan het team er 3 goed starten.",
+    );
+    const ruimte = opTafel({ ...leeg, ad, cd, prognose: [punt(W47, 1, 4, 0, false)] });
+    expect(ruimte.find((x) => x.titel === "Ruimte voor meer klanten")!.toon).toBe("info");
+    const past = opTafel({ ...leeg, ad, cd, prognose: [punt(W47, 3, 4, 0, false)] });
+    expect(past.map((x) => x.titel)).toEqual([]);
+  });
 
-    const niets = opTafel({ ...leeg, ad: null, cd, pijplijn: [
-      { week: W45, vertrouwen: 8, getekend: 0 }, { week: W46, vertrouwen: 8, getekend: 0 }, { week: W47, vertrouwen: 7, getekend: 0 }, { week: W48, vertrouwen: null, getekend: 0 },
-    ] });
-    expect(niets.map((x) => x.titel)).toContain("Veel vertrouwen, nog niets getekend");
-
-    const goed = opTafel({ ...leeg, ad: null, cd, pijplijn: [{ week: W47, vertrouwen: 7, getekend: 2 }, { week: W48, vertrouwen: 7, getekend: 1 }] });
-    expect(goed.find((x) => x.titel === "Er tekent wat")!.toon).toBe("goed");
+  it("toetst de verwachting pas als de vier weken erna om zijn", () => {
+    const cd = lid("commercieel_directeur", "Cindy Faro", {});
+    const titels = (prognose: PrognosePunt[]) => opTafel({ ...leeg, ad: null, cd, prognose }).map((x) => x.titel);
+    const hoog = opTafel({ ...leeg, ad: null, cd, prognose: [punt(W44, 5, null, 2), punt(W45, 4, null, 1), punt(W46, 9, null, 0, false)] });
+    expect(hoog[0]).toMatchObject({ toon: "let-op", titel: "De verwachting ligt steeds te hoog" });
+    expect(hoog[0].tekst).toBe("Cindy verwachtte in wk 44 5 nieuwe klanten, er tekenden er 2; in wk 45 4 nieuwe klanten, er tekenden er 1.");
+    expect(titels([punt(W44, 1, null, 4), punt(W45, 0, null, 2)])).toContain("Er tekent meer dan verwacht");
+    expect(titels([punt(W44, 1, null, 4), punt(W45, 3, null, 2)])).toContain("De verwachting klopte");
+    expect(titels([punt(W45, 1, null, 1), punt(W46, 1, null, 4)])).toContain("Verwachting en werkelijkheid");
+    // Nog niet om: niets te toetsen.
+    expect(titels([punt(W47, 9, null, 0, false)])).toEqual([]);
   });
 
   it("ziet twee weken brandjes, zorgen over de uitvoering en verkoop die uit de pas loopt", () => {
-    const ad = lid("algemeen_directeur", "Susanne Linders", { [W46]: { focus: 3, grip: 7 }, [W47]: { focus: 4, grip: 3 }, [W48]: { bezetting: 4 } });
-    const cd = lid("commercieel_directeur", "Cindy Faro", { [W47]: { focus: 8, aansluiting: 4 } });
+    const ad = lid("algemeen_directeur", "Susanne Linders", {
+      [W46]: { focus: 3, grip: 7, weekdoel: "a" },
+      [W47]: { focus: 4, grip: 5, focus_brandjes: "Servicedesk;  Ida neemt het over", grip_wat: "Twee intakes zonder casemanager", weekdoel: "b" },
+      [W48]: { teambeeld: 6, weekdoel: "c" },
+    });
+    const cd = lid("commercieel_directeur", "Cindy Faro", { [W47]: { focus: 8, aansluiting: 4, aansluiting_wat: "Start binnen een week beloofd", weekdoel: "d" }, [W48]: { weekdoel: "e" } });
     const p = opTafel({ ...leeg, ad, cd });
     const titels = p.map((x) => x.titel);
-    expect(titels).toContain("De brandjes winnen");
-    expect(p.find((x) => x.titel === "De brandjes winnen")!.tekst).toBe("Susanne kwam in wk 46 en wk 47 nauwelijks toe aan het eigen werk (3 en 4).");
-    // De laatste week met een grip-cijfer telt; W48 heeft er geen.
-    expect(titels).toContain("Zorgen over de uitvoering");
-    const pas = p.find((x) => x.titel === "Verkoop en uitvoering lopen uit de pas")!;
-    expect(pas.tekst).toContain("Cindy gaf in wk 47 een 4");
-    expect(pas.tekst).toContain("Susanne gaf in november een 4");
-    expect(titels).not.toContain("Het team kan de klanten nauwelijks aan");
+    expect(p.find((x) => x.titel === "De brandjes winnen")!.tekst).toBe('Susanne kwam in wk 46 en wk 47 nauwelijks toe aan het eigen werk (3 en 4). "Servicedesk; Ida neemt het over"');
+    // De laatste week met een grip-cijfer telt (W48 heeft er geen); een 5 is al onvoldoende.
+    expect(p.find((x) => x.titel === "Zorgen over de uitvoering")!.tekst).toBe('Susanne gaf in wk 47 een 5 voor grip op de uitvoering. "Twee intakes zonder casemanager"');
+    expect(p.find((x) => x.titel === "Verkoop en uitvoering lopen uit de pas")!.tekst).toBe(
+      'Cindy gaf in wk 47 een 4 voor "past bij wat het team kan waarmaken". "Start binnen een week beloofd"',
+    );
+    expect(titels).not.toContain("Cindy zette geen weekdoel");
   });
 
-  it("ziet wanneer de directie niet op één lijn zit, te weinig ruimte heeft of afspraken niet nakomt", () => {
-    const ad = lid("algemeen_directeur", "Susanne Linders", { [W48]: { eenlijn: 8, mandaat: 4, afspraken: 7 } });
-    const cd = lid("commercieel_directeur", "Cindy Faro", { [W48]: { eenlijn: 4, mandaat: 8, afspraken: 5 } });
+  it("houdt de weekdoelen bij: twee keer op rij niet gehaald, geen weekdoel meer, of steeds gehaald", () => {
+    const titels = (per: Record<string, Antwoorden>) => opTafel({ ...leeg, ad: null, cd: lid("commercieel_directeur", "Cindy Faro", per) });
+    const niet = titels({
+      [W45]: { weekdoel: "Drie offertes nabellen" }, [W46]: { weekdoel_stand: ["niet"], weekdoel: "Bouwbedrijf tekent" }, [W47]: { weekdoel_stand: ["niet"], weekdoel: "x" },
+    });
+    expect(niet.find((x) => x.titel === "Twee weekdoelen op rij niet gehaald")!.tekst).toBe('Cindy: wk 45 "Drie offertes nabellen", wk 46 "Bouwbedrijf tekent".');
+    expect(titels({ [W46]: { focus: 7 }, [W47]: { focus: 7 } }).map((x) => x.titel)).toContain("Cindy zette geen weekdoel");
+    const goed = titels({
+      [W44]: { weekdoel: "a" }, [W45]: { weekdoel_stand: ["gehaald"], weekdoel: "b" }, [W46]: { weekdoel_stand: ["gehaald"], weekdoel: "c" },
+      [W47]: { weekdoel_stand: ["deels"], weekdoel: "d" }, [W48]: { weekdoel_stand: ["gehaald"], weekdoel: "e" },
+    });
+    expect(goed.find((x) => x.titel === "Cindy haalt de weekdoelen")!.tekst).toBe("3 van de 4 weekdoelen dit kwartaal gehaald.");
+  });
+
+  it("ziet wanneer de directie niet op één lijn zit, het oneens zijn inslikt, te weinig ruimte heeft of afspraken niet nakomt", () => {
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W48]: { eenlijn: 8, mandaat: 4, afspraken: 7, openheid: 8, zicht: 5 } });
+    const cd = lid("commercieel_directeur", "Cindy Faro", { [W48]: { eenlijn: 4, mandaat: 8, afspraken: 5, openheid: 3, aanbod: 9 } });
     const p = opTafel({ ...leeg, ad, cd });
     expect(p.find((x) => x.titel === "Niet op één lijn")!.tekst).toBe('In november gaf Susanne een 8 en Cindy een 4 voor "we trekken dezelfde kant op".');
+    expect(p.filter((x) => x.titel === "Het oneens zijn blijft onder tafel").map((x) => x.wie)).toEqual(["commercieel_directeur"]);
     expect(p.filter((x) => x.titel === "Te weinig ruimte om te beslissen").map((x) => x.wie)).toEqual(["algemeen_directeur"]);
     expect(p.filter((x) => x.titel === "Afspraken worden niet nagekomen").map((x) => x.wie)).toEqual(["commercieel_directeur"]);
+    expect(p.find((x) => x.titel === "Weinig zicht op het team")!.wie).toBe("algemeen_directeur");
+    expect(p.map((x) => x.titel)).not.toContain("Het aanbod is lastig uit te leggen");
   });
 
-  it("noemt wat iemand nodig heeft en gemiste weken, en zet de aandachtspunten eerst", () => {
-    const ad = lid("algemeen_directeur", "Susanne Linders", { [W46]: { nodig: "Oud verzoek" }, [W47]: { focus: 7 }, [W48]: { nodig: "Een besluit over de vacature" } }, [W45]);
+  it("noemt een besluit dat ligt en gemiste weken, en zet de aandachtspunten eerst", () => {
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W46]: { besluit: "Oud" }, [W47]: { focus: 7, weekdoel: "a" }, [W48]: { besluit: "Vacature wel of niet openzetten", weekdoel: "b" } }, [W45]);
     const p = opTafel({ ...leeg, ad, cd: null, signalen: [{ user_id: "ad", week: W48, schalen: ["energie"] }] });
     expect(p[0].titel).toBe("Twee zware weken");
-    expect(p.find((x) => x.titel === "Susanne heeft nodig")!.tekst).toBe("Een besluit over de vacature");
+    expect(p.find((x) => x.titel === "Susanne schuift een besluit voor zich uit")!.tekst).toBe("Vacature wel of niet openzetten");
     expect(p.find((x) => x.titel === "Susanne miste een week")!.tekst).toBe("Niet ingevuld: wk 45.");
+    const orde = ["actie", "let-op", "info", "goed"];
     const tonen = p.map((x) => x.toon);
-    expect(tonen).toEqual([...tonen].sort((a, b) => ["let-op", "info", "goed"].indexOf(a) - ["let-op", "info", "goed"].indexOf(b)));
+    expect(tonen).toEqual([...tonen].sort((a, b) => orde.indexOf(a) - orde.indexOf(b)));
   });
 
   it("zegt rustig dat er niets opvalt, en niets zonder evaluaties", () => {
-    const ad = lid("algemeen_directeur", "Susanne Linders", { [W47]: { focus: 8, grip: 8, teambeeld: 7 } });
+    const ad = lid("algemeen_directeur", "Susanne Linders", { [W47]: { focus: 8, grip: 8, teambeeld: 7, weekdoel: "Planning rond" } });
     const p = opTafel({ ...leeg, ad, cd: null, beeld: [{ week: W47, beeld: 7, team: 7.2, n: 4 }] });
     expect(p).toHaveLength(1);
     expect(p[0]).toMatchObject({ toon: "goed", titel: "Niets wat opvalt" });
@@ -175,11 +244,12 @@ describe("op tafel", () => {
 describe("logboek, markt en terugblik", () => {
   it("zet per week de teksten van beide directeuren naast elkaar, nieuwste eerst, zonder lege weken", () => {
     const ad = lid("algemeen_directeur", "Susanne", { [W45]: { besluit: "Planning per regio" }, [W46]: { focus: 6 } });
-    const cd = lid("commercieel_directeur", "Cindy", { [W47]: { deal: "Bouwbedrijf", markt: "Prijs" } });
+    const cd = lid("commercieel_directeur", "Cindy", { [W47]: { bestuurder: "Korting Bouwbedrijf?", markt: "Prijs" }, [W48]: { weekdoel: "Alleen een weekdoel" } });
     const log = logboek(ad, cd, WEKEN);
+    // Een weekdoel alleen staat bij de weekdoelen, niet in het logboek.
     expect(log.map((w) => w.week)).toEqual([W47, W45]);
     expect(log[0].ad).toBeNull();
-    expect(log[0].cd?.deal).toBe("Bouwbedrijf");
+    expect(log[0].cd?.bestuurder).toBe("Korting Bouwbedrijf?");
   });
 
   it("telt wat er in de markt gehoord is", () => {
@@ -194,15 +264,16 @@ describe("logboek, markt en terugblik", () => {
   });
 
   it("zet de maandstellingen van beide directeuren naast elkaar", () => {
-    const ad = lid("algemeen_directeur", "Susanne", { [W44]: { eenlijn: 7, bezetting: 6 }, [W48]: { eenlijn: 8 } });
+    const ad = lid("algemeen_directeur", "Susanne", { [W44]: { eenlijn: 7, zicht: 6 }, [W48]: { eenlijn: 8 } });
     const cd = lid("commercieel_directeur", "Cindy", { [W48]: { eenlijn: 5, aanbod: 9 } });
     const m = maandVergelijking(ad, cd, { jaar: 2026, kwartaal: 4 });
     expect(m.maanden).toEqual(["2026-10", "2026-11", "2026-12"]);
-    expect(m.rijen.map((r) => r.sleutel)).toEqual(["trots", "eenlijn", "mandaat", "aanhetbedrijf", "afspraken", "bezetting", "aanbod"]);
+    expect(m.rijen.map((r) => r.sleutel)).toEqual(["trots", "eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "zicht", "aanbod"]);
     const rij = (s: string) => m.rijen.find((r) => r.sleutel === s)!;
     expect(rij("eenlijn").ad).toEqual([7, 8, null]);
     expect(rij("eenlijn").cd).toEqual([null, 5, null]);
-    expect(rij("bezetting").cd).toBeNull();
+    expect(rij("zicht").ad).toEqual([6, null, null]);
+    expect(rij("zicht").cd).toBeNull();
     expect(rij("aanbod").ad).toBeNull();
     expect(rij("aanbod").cd).toEqual([null, 9, null]);
   });

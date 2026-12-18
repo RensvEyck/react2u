@@ -126,7 +126,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0ff] text-[18px] text-[#312e82]"><LuBriefcaseBusiness /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold text-[#1c1a4e]">De directie naast elkaar</span>
-                <span className="block text-[12.5px] text-black/45">Wat op tafel hoort, het beeld van het team naast het team zelf, en het vertrouwen in de pijplijn naast wat er tekende.</span>
+                <span className="block text-[12.5px] text-black/45">Wat de bestuurder moet weten, het beeld van het team naast het team zelf, de verwachting in nieuwe klanten naast wat er tekende, en de weekdoelen.</span>
               </span>
               <LuChevronRight className="shrink-0 text-black/30" />
             </Link>

@@ -1,26 +1,31 @@
 "use client";
 import { useState } from "react";
-import { LuDatabase, LuLock, LuMegaphone, LuMessageSquareText, LuPhone, LuSend } from "react-icons/lu";
+import { LuCornerDownRight, LuDatabase, LuLock, LuMegaphone, LuMessageSquareText, LuPhone, LuSend, LuTarget } from "react-icons/lu";
 import { weekevaluatieOpslaan } from "@/app/admin/weekevaluatieActions";
 import {
-  ENKELE_KEUZE, hintVan, KEUZES, keuzeLabel, kwartaalLabel, kwartaalVanWeek, momenten, schalenVoor, sluitOp, tekstvragenVoor, telwoord, THEMA_LABEL, vraag,
-  VRAGEN, weekBereikDag, wordtGevraagd, type Antwoorden, type Doel, type KeuzeVeld, type SchaalVraag, type TekstVraag, type Thema,
-  type Vragenset,
+  ENKELE_KEUZE, hintVan, KEUZES, keuzeLabel, kwartaalLabel, kwartaalVanWeek, MAX_GETAL, momenten, schalenVoor, sluitOp, tekstvragenVoor, telwoord, THEMA_LABEL,
+  voorbeeldVan, vraag, VRAGEN, weekBereikDag, weekKort, wordtGevraagd, type Antwoorden, type Doel, type GetalVraag, type KeuzeVeld, type Schaal, type SchaalVraag,
+  type TekstVraag, type Thema, type Vragenset,
 } from "@/lib/weekevaluatie";
 import type { Feit } from "@/lib/weekevaluatieDirectie";
 import { urenTekst, weekNummer } from "@/lib/uren";
 
 /**
- * Het formulier van één week, in lagen: elke week zeven cijfers (de directie
- * acht, met vragen over haar rol en ernaast wat het systeem van de week weet) met ruimte
+ * Het formulier van één week, in lagen: elke week zeven cijfers met ruimte
  * voor een toelichting, de voortgang op de doelen uit de kwartaalmeeting,
- * zes open vragen in eigen woorden en een veld om iets te melden of te delen
- * (met de keuze om het meteen naar Rens te sturen); in de laatste week van de
- * maand zes maandvragen en in de laatste week van het kwartaal de terugblik.
+ * open vragen in eigen woorden en een veld om iets te melden of te delen
+ * (met de keuze om het meteen door te sturen); in de laatste week van de
+ * maand de maandvragen en in de laatste week van het kwartaal de terugblik.
  * "Welke kennis miste je?" verschijnt pas bij een 6 of lager voor kennis.
- * Elk open antwoord kan mee naar de kwartaalmeeting. Gesloten weken
- * tonen hetzelfde, maar dan alleen om te lezen. Bewaren gaat via de server
- * action; die controleert alles opnieuw (lib/weekevaluatie.ts, leesAntwoorden).
+ *
+ * De directie (0077) krijgt vragen over haar rol: wat het systeem van de week
+ * weet staat erboven, een schatting in nieuwe klanten, cijfers waarbij een 5
+ * of lager direct één doorvraag oproept, en het weekdoel: eerst of dat van
+ * vorige week gehaald is, dan het nieuwe.
+ *
+ * Elk open antwoord kan mee naar de kwartaalmeeting. Gesloten weken tonen
+ * hetzelfde, maar dan alleen om te lezen. Bewaren gaat via de server action;
+ * die controleert alles opnieuw (lib/weekevaluatie.ts, leesAntwoorden).
  */
 
 export type UrenVanWeek = { declarabel: number; afwezig: number; beschikbaar: number; procent: number | null; norm: number } | null;
@@ -29,7 +34,7 @@ export type FormDoel = Pick<Doel, "id" | "titel" | "toelichting">;
 const WEEK_GROEPEN: Thema[] = ["werkgeluk", "druk", "kennis", "directie", "totaal"];
 
 export default function WeekevaluatieForm({
-  week, antwoorden, open, bijgewerkt, uren, doelen, vragenset = "team", feiten = null,
+  week, antwoorden, open, bijgewerkt, uren, doelen, vragenset = "team", feiten = null, vorigWeekdoel = null,
 }: {
   week: string;
   antwoorden: Antwoorden | null;
@@ -44,15 +49,19 @@ export default function WeekevaluatieForm({
   vragenset?: Vragenset;
   /** Wat het systeem van deze week weet, voor de directie; null zonder. */
   feiten?: Feit[] | null;
+  /** Het weekdoel van de week ervoor, voor de directie: de vraag of het gehaald is. */
+  vorigWeekdoel?: { week: string; tekst: string } | null;
 }) {
   const a = antwoorden || {};
   const set = vragenset;
   const lagen = momenten(week);
-  const [kennis, setKennis] = useState<number | undefined>(a.kennis);
+  // De cijfers die een doorvraag oproepen, zodat die meteen verschijnt of verdwijnt.
+  const [waarden, setWaarden] = useState<Antwoorden>(() => ({ ...a }));
+  const kies = (s: Schaal) => (n: number) => setWaarden((w) => ({ ...w, [s]: n }));
   let nummer = 0;
   const volgende = () => ++nummer;
 
-  const weekSchalen = schalenVoor(set, "week");
+  const weekVragen = VRAGEN.filter((v) => v.moment === "week" && v.voor.includes(set) && (v.soort !== "tekst" || v.blok === "doorvraag"));
   const maandSchalen = schalenVoor(set, "maand");
   const directie = set !== "team";
 
@@ -61,21 +70,21 @@ export default function WeekevaluatieForm({
       <input type="hidden" name="week" value={week} />
 
       <Laag titel="Deze week" uitleg="Een cijfer van 1 tot 10; hoger is altijd beter.">
-        {WEEK_GROEPEN.filter((thema) => weekSchalen.some((s) => s.thema === thema)).map((thema) => (
+        {WEEK_GROEPEN.filter((thema) => weekVragen.some((v) => v.thema === thema)).map((thema) => (
           <div key={thema} className="space-y-5">
             {thema !== "totaal" && <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-black/40">{THEMA_LABEL[thema]}</p>}
             {thema === "directie" && feiten && feiten.length > 0 && <Feiten week={week} feiten={feiten} />}
-            {weekSchalen.filter((s) => s.thema === thema).map((s) => (
-              <SchaalRij
-                key={s.sleutel}
-                nummer={volgende()}
-                naam={s.sleutel}
-                vraag={{ ...s, hint: hintVan(s, set) }}
-                waarde={a[s.sleutel]}
-                open={open}
-                onKies={s.sleutel === "kennis" ? setKennis : undefined}
-              />
-            ))}
+            {weekVragen.filter((v) => v.thema === thema).map((v) =>
+              v.soort === "schaal" ? (
+                <SchaalRij key={v.sleutel} nummer={volgende()} naam={v.sleutel} vraag={{ ...v, hint: hintVan(v, set) }} waarde={a[v.sleutel]} open={open} onKies={kies(v.sleutel)} />
+              ) : v.soort === "getal" ? (
+                <GetalRij key={v.sleutel} nummer={volgende()} vraag={{ ...v, hint: hintVan(v, set) }} waarde={a[v.sleutel]} open={open} />
+              ) : wordtGevraagd(v, waarden) && (open || a[v.sleutel]) ? (
+                <Doorvraag key={v.sleutel}>
+                  <TekstRij vraag={v} set={set} a={a} open={open} />
+                </Doorvraag>
+              ) : null,
+            )}
           </div>
         ))}
         {tekstvragenVoor(set, "cijfers").map((t) => <TekstRij key={t.sleutel} nummer={volgende()} vraag={t} set={set} a={a} open={open} />)}
@@ -114,6 +123,34 @@ export default function WeekevaluatieForm({
         </Laag>
       )}
 
+      {directie && (open || a.weekdoel || a.weekdoel_stand) && (
+        <Laag titel="Je weekdoel" uitleg="Eén resultaat per week. De week erna kijk je terug: zo zie je zelf wat je waarmaakt." accent>
+          {tekstvragenVoor(set, "weekdoel").map((t) =>
+            t.alleenMetWeekdoel ? (
+              vorigWeekdoel ? (
+                <TekstRij
+                  key={t.sleutel}
+                  nummer={volgende()}
+                  vraag={t}
+                  set={set}
+                  a={a}
+                  open={open}
+                  verplicht
+                  boven={
+                    <p className="flex items-start gap-2 rounded-xl bg-white px-4 py-2.5 text-[14px] text-[#1c1a4e]" id="we-weekdoel-vorig">
+                      <LuTarget className="mt-0.5 shrink-0 text-[14px] text-[#e75387]" />
+                      <span><span className="text-black/45">{weekKort(vorigWeekdoel.week)}: </span>{vorigWeekdoel.tekst}</span>
+                    </p>
+                  }
+                />
+              ) : null
+            ) : (
+              <TekstRij key={t.sleutel} nummer={volgende()} vraag={t} set={set} a={a} open={open} />
+            ),
+          )}
+        </Laag>
+      )}
+
       {lagen.includes("maand") && (
         <Laag
           titel="Maandvragen"
@@ -129,7 +166,7 @@ export default function WeekevaluatieForm({
 
       <Laag titel="In je eigen woorden" uitleg="Niets in te vullen? Laat het leeg. Vink aan wat je mee wilt nemen naar de kwartaalmeeting.">
         {tekstvragenVoor(set, "woorden").map((t) =>
-          wordtGevraagd(t, { kennis }) ? (
+          wordtGevraagd(t, waarden) ? (
             <TekstRij key={t.sleutel} nummer={volgende()} vraag={t} set={set} a={a} open={open} />
           ) : null,
         )}
@@ -151,6 +188,8 @@ export default function WeekevaluatieForm({
           {VRAGEN.filter((v) => v.moment === "kwartaal" && v.voor.includes(set)).map((v) =>
             v.soort === "schaal" ? (
               <SchaalRij key={v.sleutel} nummer={volgende()} naam={v.sleutel} vraag={{ ...v, hint: hintVan(v, set) }} waarde={a[v.sleutel]} open={open} />
+            ) : v.soort === "getal" ? (
+              <GetalRij key={v.sleutel} nummer={volgende()} vraag={{ ...v, hint: hintVan(v, set) }} waarde={a[v.sleutel]} open={open} />
             ) : (
               <TekstRij key={v.sleutel} nummer={volgende()} vraag={v} set={set} a={a} open={open} />
             ),
@@ -197,8 +236,53 @@ function Laag({ titel, uitleg, accent, children }: { titel: string; uitleg: stri
   );
 }
 
-function Nummer({ n }: { n: number }) {
+function Nummer({ n }: { n?: number }) {
+  if (n === undefined) return <LuCornerDownRight aria-hidden className="h-6 w-6 shrink-0 p-1 text-[#e75387]" />;
   return <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eef0ff] text-[12px] font-bold text-[#312e82]">{n}</span>;
+}
+
+/** Een doorvraag hangt onder het cijfer dat hem opriep, iets ingesprongen. */
+function Doorvraag({ children }: { children: React.ReactNode }) {
+  return <div className="-mt-1 rounded-2xl border border-[#e75387]/15 bg-[#fdf6f8] px-4 py-3.5 sm:ml-[34px]">{children}</div>;
+}
+
+/**
+ * Een aantal in plaats van een cijfer: een schatting in nieuwe klanten. Nul
+ * mag; leeg niet, want de schatting wordt later naast de werkelijkheid gezet.
+ */
+function GetalRij({ nummer, vraag: g, waarde, open }: { nummer: number; vraag: GetalVraag; waarde: number | undefined; open: boolean }) {
+  const id = `we-${g.sleutel}`;
+  return (
+    <div>
+      <label htmlFor={id} className="flex items-baseline gap-2.5">
+        <Nummer n={nummer} />
+        <span>
+          <span className="block text-[15px] font-semibold text-[#1c1a4e]">{g.label}</span>
+          <span className="block text-[12.5px] text-black/45">{g.hint}</span>
+        </span>
+      </label>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 sm:pl-[34px]">
+        {open ? (
+          <input
+            id={id}
+            name={g.sleutel}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_GETAL}
+            step={1}
+            required
+            defaultValue={waarde ?? ""}
+            className="ainput !w-[88px] !py-2 text-center text-[17px] font-semibold tabular-nums text-[#1c1a4e]"
+          />
+        ) : (
+          <span id={id} className="flex h-11 min-w-[88px] items-center justify-center rounded-xl bg-[#fafafd] px-3 text-[17px] font-semibold tabular-nums text-black/45">{waarde ?? "–"}</span>
+        )}
+        <span className="text-[14px] text-black/60">{g.eenheid}</span>
+        <span className="basis-full text-[11.5px] text-black/40">Een schatting; 0 mag ook.</span>
+      </div>
+    </div>
+  );
 }
 
 function SchaalRij({
@@ -277,7 +361,20 @@ function Feiten({ week, feiten }: { week: string; feiten: Feit[] }) {
   );
 }
 
-function TekstRij({ nummer, vraag: t, set, a, open }: { nummer: number; vraag: TekstVraag; set: Vragenset; a: Antwoorden; open: boolean }) {
+function TekstRij({
+  nummer, vraag: t, set, a, open, boven, verplicht,
+}: {
+  /** Zonder nummer is het een doorvraag. */
+  nummer?: number;
+  vraag: TekstVraag;
+  set: Vragenset;
+  a: Antwoorden;
+  open: boolean;
+  /** Iets boven de keuzes, zoals het weekdoel van vorige week. */
+  boven?: React.ReactNode;
+  /** De keuze is verplicht. */
+  verplicht?: boolean;
+}) {
   const id = `we-${t.sleutel}`;
   const gekozen = t.keuzes ? a[t.keuzes] ?? [] : [];
   const besproken = Boolean(a.bespreken?.includes(t.sleutel));
@@ -291,7 +388,8 @@ function TekstRij({ nummer, vraag: t, set, a, open }: { nummer: number; vraag: T
         </span>
       </label>
       <div className="mt-2.5 space-y-2.5 sm:pl-[34px]">
-        {t.keuzes && <Keuzes veld={t.keuzes} gekozen={gekozen} open={open} vraag={t.kort} />}
+        {boven}
+        {t.keuzes && <Keuzes veld={t.keuzes} gekozen={gekozen} open={open} vraag={t.kort} verplicht={verplicht} />}
         {open ? (
           <textarea
             id={id}
@@ -299,7 +397,7 @@ function TekstRij({ nummer, vraag: t, set, a, open }: { nummer: number; vraag: T
             rows={2}
             maxLength={2000}
             defaultValue={a[t.sleutel] || ""}
-            placeholder={t.voorbeeld}
+            placeholder={voorbeeldVan(t, set)}
             className="ainput min-h-[72px] resize-y text-[14.5px] leading-relaxed placeholder:text-black/30"
           />
         ) : (
@@ -318,13 +416,21 @@ function TekstRij({ nummer, vraag: t, set, a, open }: { nummer: number; vraag: T
   );
 }
 
-function Keuzes({ veld, gekozen, open, vraag }: { veld: KeuzeVeld; gekozen: string[]; open: boolean; vraag: string }) {
+function Keuzes({ veld, gekozen, open, vraag, verplicht }: { veld: KeuzeVeld; gekozen: string[]; open: boolean; vraag: string; verplicht?: boolean }) {
   const enkel = ENKELE_KEUZE.includes(veld);
   return (
-    <div className="flex flex-wrap gap-1.5" role={enkel ? "radiogroup" : "group"} aria-label={`${vraag}: ${enkel ? "soort" : "thema's"}`}>
+    <div className="flex flex-wrap gap-1.5" role={enkel ? "radiogroup" : "group"} aria-label={`${vraag}: ${enkel ? "kies er één" : "thema's"}`}>
       {KEUZES[veld].map((k) => (
         <label key={k.sleutel} className={`relative ${open ? "cursor-pointer" : ""}`}>
-          <input type={enkel ? "radio" : "checkbox"} name={veld} value={k.sleutel} defaultChecked={gekozen.includes(k.sleutel)} disabled={!open} className="peer sr-only" />
+          <input
+            type={enkel ? "radio" : "checkbox"}
+            name={veld}
+            value={k.sleutel}
+            defaultChecked={gekozen.includes(k.sleutel)}
+            disabled={!open}
+            required={Boolean(verplicht && enkel && open)}
+            className="peer sr-only"
+          />
           <span
             className={`inline-flex items-center rounded-full border px-3 py-1.5 text-[13px] font-medium transition ${
               open ? "border-black/[0.12] bg-white text-black/60 hover:border-[#312e82]/50" : "border-black/[0.06] bg-[#fafafd] text-black/35"

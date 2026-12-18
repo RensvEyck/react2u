@@ -6,7 +6,7 @@ import { requirePerm } from "@/lib/admin";
 import { firstName } from "@/lib/dashboard";
 import { isMissingTable } from "@/lib/dbErrors";
 import { datumOver } from "@/lib/offertes";
-import { maandagVan } from "@/lib/uren";
+import { maandagVan, plusWeken } from "@/lib/uren";
 import {
   DIRECTIE_ROLLEN, doelenVan, kwartaalSleutel, kwartaalVanWeek, leesAntwoorden, leesKwartaal, leesVragenset, magWijzigen, MAX_DOELEN, meldingInhoud,
   meldingMail, normaliseerAntwoorden, signaalMail, type Antwoorden, type Doel, type Schaal,
@@ -47,7 +47,13 @@ export async function weekevaluatieOpslaan(formData: FormData) {
   const r = await sb.from("weekevaluatie_rollen").select("rol").eq("user_id", admin.userId).maybeSingle();
   const vragenset = leesVragenset(r.error ? null : (r.data as { rol?: string } | null)?.rol);
 
-  const { antwoorden, fouten } = leesAntwoorden(velden(formData), { week, doelen, vragenset });
+  // Het weekdoel van de week ervoor: de directie zegt deze week of het gehaald is.
+  const vorig = vragenset === "team"
+    ? null
+    : await sb.from("weekevaluaties").select("antwoorden").eq("user_id", admin.userId).eq("week", plusWeken(week, -1)).maybeSingle();
+  const vorigWeekdoel = vorig && !vorig.error ? normaliseerAntwoorden((vorig.data as { antwoorden?: unknown } | null)?.antwoorden).weekdoel ?? null : null;
+
+  const { antwoorden, fouten } = leesAntwoorden(velden(formData), { week, doelen, vragenset, vorigWeekdoel });
   if (fouten.length) redirect(terug("fout=weekevaluatie-schaal"));
 
   // Een melding die meteen naar Rens moet: alleen mailen als deze tekst nog niet gemaild is.

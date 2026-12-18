@@ -9,9 +9,9 @@ import {
   type Melding, type Schaal, type SchaalSamenvatting, type Signaal, type Vragenset,
 } from "./weekevaluatie";
 import {
-  directieFeiten, getekendPerWeek, logboek, maandVergelijking, opTafel, pijplijnSpiegel, risicos, teamBeeld, terugblik, uitDeMarkt,
+  directieFeiten, logboek, maandVergelijking, opTafel, prognoseSpiegel, prognoseWeken, nieuwPerWeek, weekdoelen, risicos, teamBeeld, terugblik, uitDeMarkt,
   type BeeldPunt, type Feit, type FeitActiepunt, type FeitContract, type FeitKlant, type FeitOfferte, type Lid, type LogWeek, type MaandVergelijking,
-  type Tafelpunt, type VertrouwenPunt,
+  type Tafelpunt, type PrognosePunt, type Weekdoel,
 } from "./weekevaluatieDirectie";
 
 /**
@@ -253,9 +253,11 @@ export type DirectieOverzicht = {
   /** Wie een rol kan krijgen: iedereen die meedoet. */
   kandidaten: Collega[];
   beeld: BeeldPunt[];
-  pijplijn: VertrouwenPunt[];
-  /** Of de getekende offertes te lezen waren (recht bellijst). */
-  verkoopAan: boolean;
+  /** De schatting in nieuwe klanten naast wat kon en wat er tekende. */
+  prognose: PrognosePunt[];
+  /** Of de getekende contracten te lezen waren. */
+  contractenAan: boolean;
+  weekdoelen: { ad: Weekdoel[]; cd: Weekdoel[] };
   tafel: Tafelpunt[];
   log: LogWeek[];
   markt: ReturnType<typeof uitDeMarkt>;
@@ -274,8 +276,10 @@ export async function haalDirectie(sb: Sb, kwartaal: Kwartaal, vandaag: string):
   const o = await haalKwartaal(sb, kwartaal, vandaag);
   if (!o) return null;
   const weken = o.verstreken;
-  const off = weken.length
-    ? await sb.from("offertes").select("status, getekend_at").eq("status", "getekend").gte("getekend_at", `${plusWeken(weken[0], -1)}T00:00:00Z`).limit(5000)
+  // De vier weken na het kwartaal tellen mee voor de schattingen van de laatste weken.
+  const metNa = weken.length ? [...weken, ...prognoseWeken(weken[weken.length - 1])] : [];
+  const con = weken.length
+    ? await sb.from("contracten").select("status, soort, getekend_at").eq("status", "getekend").gte("getekend_at", `${plusWeken(weken[0], -1)}T00:00:00Z`).limit(5000)
     : { data: [], error: null };
   const vind = (rol: DirectieRol) => o.collegas.find((c) => c.vragenset === rol) ?? null;
   const ad = vind("algemeen_directeur");
@@ -285,11 +289,12 @@ export async function haalDirectie(sb: Sb, kwartaal: Kwartaal, vandaag: string):
   const a = lid(ad);
   const c = lid(cd);
   const beeld = teamBeeld(a, o.teamEvaluaties, weken);
-  const pijplijn = pijplijnSpiegel(c, getekendPerWeek(((off.data as { status: "getekend"; getekend_at: string }[] | null) || []), weken), weken);
+  const prognose = prognoseSpiegel(a, c, nieuwPerWeek((con.data as FeitContract[] | null) || [], metNa), weken, vandaag);
   const ids = new Set([ad?.d.user_id, cd?.d.user_id].filter(Boolean));
   return {
-    o, ad, cd, kandidaten: o.collegas, beeld, pijplijn, verkoopAan: !off.error,
-    tafel: opTafel({ ad: a, cd: c, beeld, pijplijn: off.error ? [] : pijplijn, signalen: o.signalen.filter((s) => ids.has(s.user_id)) }),
+    o, ad, cd, kandidaten: o.collegas, beeld, prognose, contractenAan: !con.error,
+    weekdoelen: { ad: weekdoelen(a), cd: weekdoelen(c) },
+    tafel: opTafel({ ad: a, cd: c, beeld, prognose: con.error ? prognose.map((p) => ({ ...p, compleet: false })) : prognose, signalen: o.signalen.filter((s) => ids.has(s.user_id)) }),
     log: logboek(a, c, weken),
     markt: uitDeMarkt(c),
     maanden: maandVergelijking(a, c, kwartaal),

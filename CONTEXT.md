@@ -2596,25 +2596,48 @@ Sinds migratie [0077](supabase/migrations/0077_weekevaluatie_directie.sql)
 algemeen en commercieel directeur", en op het voorstel: "moet echt s tier").
 De algemeen en de commercieel directeur vullen dezelfde weekevaluatie in, met
 vragen over hun rol. Het overzicht is de agenda van het overleg met de
-bestuurder.
+bestuurder. Daarna (Rens, 18 dec: "vragen moeten echt s tier") herschreven
+volgens vijf regels: één ding per vraag; niet vragen wat het systeem weet;
+een oordeel dat te toetsen is, wordt getoetst (het team naast het team zelf,
+de verwachting naast wat er tekende); een 5 of lager krijgt een doorvraag; en
+elke week één weekdoel dat de week erna terugkomt.
 
 - **Vragenset** (`Vragenset` in [`lib/weekevaluatie.ts`](src/lib/weekevaluatie.ts)):
   `team`, `algemeen_directeur` of `commercieel_directeur`. Elke vraag in
   `VRAGEN` zegt voor wie hij is (`voor`), en waar de uitleg per rol verschilt
   staat die in `hintVoor`. Gedeelde vragen houden één sleutel en één label,
   zodat energie, tijd en het weekcijfer van een directeur gewoon doorlopen als
-  de rol verandert. De directie krijgt **acht** weekcijfers: het werkgeluk
-  (energie, plezier, tijd, loskomen), *toe aan je eigen werk* (de brandjes
-  tegen het werk waar alleen jij voor bent), twee over de rol en het weekcijfer.
-  Algemeen: *grip op de uitvoering* en *het team, volgens jou*. Commercieel:
-  *vertrouwen in de pijplijn* en *verkoop past bij uitvoering*. Open vragen:
-  besluiten en wat je in het team ziet (geen namen van zieken, niets
-  medisch), of het gesprek van de week en wat je in de markt hoorde (met
-  vaste marktthema's). Maandvragen over samen, ruimte en richting (één lijn,
-  mandaat, aan het bedrijf werken, afspraken nakomen, plus bezetting of het
-  aanbod); de terugblik vraagt ook het vertrouwen in de koers, het grootste
-  risico (met thema's) en waar je volgend kwartaal op inzet of hoe het team
-  groeit.
+  de rol verandert. Elke week: het werkgeluk (energie, plezier, tijd,
+  loskomen), *toe aan je eigen werk* (de brandjes tegen het werk waar alleen
+  jij voor bent), de rolvragen en het weekcijfer. Algemeen: *grip op de
+  uitvoering* en *het team, volgens jou* (acht cijfers). Commercieel: *verkoop
+  past bij uitvoering* (zeven cijfers).
+  - **Eén schatting in nieuwe klanten** (`soort: "getal"`, 0 tot `MAX_GETAL`,
+    verplicht): de commercieel directeur verwacht hoeveel er de komende vier
+    weken tekenen (`prognose`), de algemeen directeur zegt hoeveel het team er
+    in die weken goed kan starten (`capaciteit`). Dezelfde eenheid aan beide
+    kanten, zodat ze naast elkaar kunnen; een nieuwe klant is een getekend
+    basiscontract (geen reseller). Dit vervangt het oude *vertrouwen in de
+    pijplijn*, dat een gevoel naast offertes zette.
+  - **Doorvragen** (`blok: "doorvraag"`, `alleenAls` met max 5): bij een 5 of
+    lager voor focus (*welk brandje, en wie blust het voortaan*), grip (*wat
+    ligt er, en wie pakt het op*) of aansluiting (*waar botst het*).
+  - **Het weekdoel** (`blok: "weekdoel"`): één resultaat voor volgende week.
+    De week erna staat het boven het formulier en is *gehaald, deels of niet*
+    verplicht (`weekdoel_stand`, `alleenMetWeekdoel`); het doel zelf gaat mee
+    in `weekdoel_was`, zodat een gesloten week leesbaar blijft.
+  - **Open vragen**: wat je in het team ziet (geen namen van zieken, niets
+    medisch) of wat je van werkgevers hoorde (met vaste marktthema's), *welk
+    besluit schuif je voor je uit*, en *wat moet de bestuurder weten, of voor
+    je beslissen*. Hoogtepunt, knelpunt, nodig en volgende week blijven voor
+    het team.
+  - **Maandstellingen** over de directie samen: één lijn, *als ik het oneens
+    ben met mijn mededirecteur, zeg ik dat ook*, afspraken nakomen, mandaat,
+    aan het bedrijf werken, plus *zicht op iedere collega* (algemeen) of *het
+    aanbod is goed uit te leggen* (commercieel). De terugblik: blijven,
+    vertrouwen in de koers, het grootste risico (met thema's), *waar moet
+    React2u mee stoppen*, hoe het team groeit of waar je op inzet, en welke
+    doelen je volgend kwartaal wilt halen.
 - **Wie wie is** (`weekevaluatie_rollen`): per rol hooguit één collega, per
   collega hooguit één rol. Vastleggen op de directiepagina, met het recht
   `omzet`; een directeur leest alleen zijn eigen rij. Een open week krijgt de
@@ -2631,22 +2654,29 @@ bestuurder.
   (`bellijst`, `overleg`); zonder die rechten staat er niets in plaats van
   nullen die niet kloppen.
 - **De directiepagina** (`/admin/weekevaluatie/directie`, recht `omzet`):
-  *Op tafel* (`opTafel`: het beeld van het team wijkt twee punten of meer af,
-  het vertrouwen in de pijplijn zakt drie weken, veel vertrouwen zonder
-  handtekening, twee weken brandjes, zorgen over de uitvoering, verkoop en
-  uitvoering uit de pas, niet op één lijn, te weinig mandaat, afspraken die
-  niet gebeuren, twee zware weken, wat iemand nodig heeft, gemiste weken;
-  elke regel met naam, week en cijfers), de laatste week naast elkaar, twee
-  spiegels (het team volgens de algemeen directeur naast het weekcijfer dat
-  het team zichzelf gaf; het vertrouwen naast de getekende offertes per
-  week), het logboek, de markt geteld, de maandstellingen naast elkaar en de
-  koers en risico's.
+  *Op tafel* (`opTafel`), met bovenaan wat de bestuurder moet weten of
+  beslissen (uit de laatste twee weken), dan wat aandacht vraagt: het beeld
+  van het team wijkt twee punten of meer af, de verkoop verwacht meer dan het
+  team kan starten, de verwachting ligt twee keer op rij twee of meer te hoog
+  (pas als de vier weken erna om zijn), twee weken brandjes, grip of
+  aansluiting een 5 of lager (met de doorvraag als citaat), twee weekdoelen op
+  rij niet gehaald, niet op één lijn, oneens zijn dat onder tafel blijft, te
+  weinig mandaat, afspraken die niet gebeuren, weinig zicht op het team, twee
+  zware weken; ter info een besluit dat ligt, geen weekdoel, gemiste weken; en
+  wat goed gaat. Elke regel met naam, week en cijfers. Verder de laatste week
+  naast elkaar (met de schatting en het weekdoel), twee spiegels (het team
+  volgens de algemeen directeur naast het weekcijfer van het team zelf; per
+  week verwacht en kan starten naast wat er in de vier weken erna tekende,
+  open zolang die weken lopen), de weekdoelen met *gehaald · deels · niet*,
+  het logboek, de markt geteld, de maandstellingen naast elkaar en de koers
+  en risico's.
 - **Het team zonder de directie.** In het kwartaaloverzicht gaan de
   gemiddelden, thema's en de teamgrafiek over het team zonder de directeuren
   (`teamEvaluaties`); ingevuld en de export tellen iedereen (de export met een
   kolom *Vragen*). De directeuren staan er wel als collega, met een label en
   hun eigen cijfers. Het dashboard, de kop van het formulier en de
-  vrijdagmail zeggen "acht cijfers" tegen de directie.
+  vrijdagmail zeggen hoeveel cijfers en dat er een schatting bij komt
+  (`cijfersZin`).
 
 Regels in `lib/weekevaluatieDirectie.ts` met unittests; browsertest
 `e2e/directie.cjs` (twee directeuren met de rol beheerder, zoals op productie,

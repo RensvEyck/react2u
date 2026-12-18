@@ -69,7 +69,7 @@ const FOUT_TEKST: Record<string, string> = {
   "los-stop": "De laatste maand moet na de startdatum liggen.",
   "migratie-0036": "Hiervoor moet migratie 0036 eerst in Supabase worden uitgevoerd.",
   // Weekevaluatie
-  "weekevaluatie-schaal": "Geef bij elke vraag met cijfers een cijfer van 1 tot 10, ook bij je doelen.",
+  "weekevaluatie-schaal": "Er ontbreekt nog iets: een cijfer van 1 tot 10 bij elke vraag met cijfers en bij je doelen, een aantal bij een schatting, of bij je weekdoel of het gehaald is.",
   "weekevaluatie-week": "Die week is gesloten: een week kun je tot het eind van de week erna invullen of aanpassen.",
   "weekevaluatie-recht": "Je mag alleen je eigen weekevaluatie invullen.",
   "migratie-0044": "De weekevaluatie staat nog niet aan: migratie 0044 moet eerst in Supabase worden uitgevoerd.",
