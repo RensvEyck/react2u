@@ -33,7 +33,8 @@ export default function MijnVerloop({ kwartaal, lijnen }: { kwartaal: Kwartaal; 
 
       {leeg ? (
         <p className="rounded-[12px] bg-[#f6f5fb] px-4 py-3 text-[13.5px] leading-[1.55] text-black/55">
-          Na je eerste weekevaluatie van {kwartaalLabel(kwartaal)} zie je hier hoe je weken gaan: je energie, of het werk in de tijd paste en je plezier.
+          Na je eerste weekevaluatie van {kwartaalLabel(kwartaal)} zie je hier hoe je weken gaan:{" "}
+          {lijnen.map((l) => vraag(l.schaal).kort.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " en $1")}.
         </p>
       ) : (
         <>

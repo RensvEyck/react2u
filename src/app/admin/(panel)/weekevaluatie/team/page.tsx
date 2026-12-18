@@ -1,15 +1,15 @@
 import Link from "next/link";
 import {
-  LuArrowLeft, LuCheck, LuChevronLeft, LuChevronRight, LuCircleDashed, LuDownload, LuLink2, LuMessageSquareText, LuPlus, LuTarget, LuTrash2,
+  LuArrowLeft, LuBriefcaseBusiness, LuCheck, LuChevronLeft, LuChevronRight, LuCircleDashed, LuDownload, LuLink2, LuMessageSquareText, LuPlus, LuTarget, LuTrash2,
   LuMegaphone, LuSend, LuTrendingDown, LuTrendingUp, LuTriangleAlert, LuUserPlus,
 } from "react-icons/lu";
 import { requirePerm } from "@/lib/admin";
 import { datumOver } from "@/lib/offertes";
 import { oordeel, urenTekst } from "@/lib/uren";
 import {
-  cijferTekst, keuzeLabel, kwartaalLabel, kwartaalSleutel, kwartaalVanDatum, leesKwartaal, maandKort, MAX_DOELEN, plusKwartalen, SCHALEN,
-  schalenZin, TEKSTVRAGEN, trend, trendTekst, vraag, weekKort, weekTitel, wekenInKwartaal, zelfdeKwartaal,
-  type Antwoorden, type Keuze, type Kwartaal, type Melding, type Schaal, type SchaalSamenvatting,
+  cijferTekst, GRAFIEK_SCHALEN, keuzeLabel, kwartaalLabel, kwartaalSleutel, kwartaalVanDatum, leesKwartaal, maandKort, MAX_DOELEN, plusKwartalen,
+  schalenVoor, schalenZin, TEKSTVRAGEN, trend, trendTekst, vraag, VRAGEN, vragensetVan, VRAGENSET_LABEL, weekKort, weekTitel, wekenInKwartaal,
+  zelfdeKwartaal, type Antwoorden, type Keuze, type Kwartaal, type Melding, type Schaal, type SchaalSamenvatting, type Vragenset,
 } from "@/lib/weekevaluatie";
 import { haalKwartaal, type Collega } from "@/lib/weekevaluatieDb";
 import { weekevaluatieDoelOpslaan, weekevaluatieDoelVerwijderen } from "@/app/admin/weekevaluatieActions";
@@ -28,12 +28,10 @@ import ConfirmButton from "@/components/admin/ConfirmButton";
  * samen het opleidingsplan vormen. ?kwartaal=2026-Q4 kiest het kwartaal.
  */
 
-const REEKSEN = [
-  { key: "energie", label: "Energie", kleur: KLEUR.aqua },
-  { key: "tijd", label: "Werk paste in de tijd", kleur: KLEUR.geel },
-  { key: "kennis", label: "Kennis", kleur: KLEUR.violet },
-];
-const WEEK_SCHALEN = SCHALEN.filter((s) => s.moment === "week");
+const KLEUREN = [KLEUR.aqua, KLEUR.geel, KLEUR.violet];
+/** De drie lijnen van een grafiek: het werkgeluk en wat bij de rol het meest zegt. */
+const reeksenVoor = (set: Vragenset) => GRAFIEK_SCHALEN[set].map((s, i) => ({ key: s, label: vraag(s).kort, kleur: KLEUREN[i] }));
+const REEKSEN = reeksenVoor("team");
 
 export default async function Team({ searchParams }: { searchParams: Promise<{ kwartaal?: string }> }) {
   const { sb } = await requirePerm("omzet");
@@ -51,7 +49,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
   }
 
   const weekPunten = o.verstreken.map((w) => {
-    const rijen = o.evaluaties.filter((e) => e.week === w);
+    const rijen = o.teamEvaluaties.filter((e) => e.week === w);
     const gem = (s: Schaal) => {
       const v = rijen.map((e) => e.antwoorden[s]).filter((x): x is number => typeof x === "number");
       return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : 0;
@@ -107,6 +105,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
             </section>
           )}
 
+          {o.rollen.size > 0 && <p className="-mb-3 text-[12.5px] text-black/40">De cijfers hieronder gaan over het team, zonder de directie; ingevuld telt iedereen.</p>}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Kerncijfer
               label="Ingevuld"
@@ -122,12 +121,25 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ k
 
           <Invullen collegas={o.collegas} weken={o.verstreken} k={k} />
 
+          {o.rollen.size > 0 && (
+            <Link href={`/admin/weekevaluatie/directie${zelfdeKwartaal(k, nu) ? "" : `?kwartaal=${scherm}`}`} className="acard flex items-center gap-4 px-6 py-4 transition hover:-translate-y-0.5 hover:shadow-lg" id="naar-directie">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0ff] text-[18px] text-[#312e82]"><LuBriefcaseBusiness /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-[#1c1a4e]">De directie naast elkaar</span>
+                <span className="block text-[12.5px] text-black/45">Wat op tafel hoort, het beeld van het team naast het team zelf, de verwachting in nieuwe klanten naast wat er tekende, en de weekdoelen.</span>
+              </span>
+              <LuChevronRight className="shrink-0 text-black/30" />
+            </Link>
+          )}
+
           <section className="acard p-6" aria-labelledby="team-kop">
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
               <h2 id="team-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Het team per week</h2>
-              <p className="text-[12.5px] text-black/40">Gemiddelde over wie die week invulde. {o.collegas.length === 1 ? "Eén collega doet mee." : `${o.collegas.length} collega's doen mee.`}</p>
+              <p className="text-[12.5px] text-black/40">
+                Gemiddelde over wie die week invulde{o.rollen.size ? ", zonder de directie" : ""}. {o.collegas.length === 1 ? "Eén collega doet mee." : `${o.collegas.length} collega's doen mee.`}
+              </p>
             </div>
-            {o.evaluaties.length === 0 ? (
+            {o.teamEvaluaties.length === 0 ? (
               <p className="text-[14px] text-black/45">Nog geen weekevaluaties in {kwartaalLabel(k, true)}.</p>
             ) : (
               <Staven titel={`Energie, tijd en kennis per week, ${kwartaalLabel(k)}`} reeksen={REEKSEN} punten={weekPunten} gestapeld={false} formaat={(n) => cijferTekst(n)} minTop={10} hoogte={200} />
@@ -319,9 +331,11 @@ function Agendapunt({ n, titel, children }: { n: number; titel: string; children
 function CollegaKaart({ c, k, vorig, volgend, scherm, doelenAan }: { c: Collega; k: Kwartaal; vorig: string; volgend: Kwartaal; scherm: string; doelenAan: boolean }) {
   const n = c.deelname.ingevuld.length;
   const voornaam = c.naam.split(/\s+/)[0];
+  const reeksen = reeksenVoor(c.vragenset);
+  const weekSchalen = schalenVoor(c.vragenset, "week");
   const punten = [...c.evaluaties].sort((a, b) => a.week.localeCompare(b.week)).map((e) => ({
     key: e.week, label: weekKort(e.week), titel: weekTitel(e.week),
-    waarden: { energie: e.antwoorden.energie || 0, tijd: e.antwoorden.tijd || 0, kennis: e.antwoorden.kennis || 0 },
+    waarden: Object.fromEntries(reeksen.map((r) => [r.key, e.antwoorden[r.key as Schaal] || 0])),
   }));
   const perWeek = new Map(c.evaluaties.map((e) => [e.week, e.antwoorden]));
   const u = c.uren;
@@ -333,7 +347,14 @@ function CollegaKaart({ c, k, vorig, volgend, scherm, doelenAan }: { c: Collega;
       <div className="flex flex-wrap items-center gap-4 px-6 py-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef0ff] text-[15px] font-bold text-[#312e82]">{c.naam[0]?.toUpperCase()}</span>
         <div className="min-w-[180px] flex-1">
-          <h2 id={`collega-${c.d.user_id}-kop`} className="font-heading text-[18px] font-bold text-[#1c1a4e]">{c.naam}</h2>
+          <h2 id={`collega-${c.d.user_id}-kop`} className="flex flex-wrap items-center gap-2 font-heading text-[18px] font-bold text-[#1c1a4e]">
+            {c.naam}
+            {c.vragenset !== "team" && (
+              <Link href={`/admin/weekevaluatie/directie?kwartaal=${scherm}`} className="apill gap-1 !text-[11.5px] bg-[#eef0ff] font-sans text-[#312e82] hover:bg-[#e2e5ff]">
+                <LuBriefcaseBusiness className="text-[11px]" /> {VRAGENSET_LABEL[c.vragenset]}
+              </Link>
+            )}
+          </h2>
           <p className="text-[12.5px] text-black/45">
             {[c.medewerker?.functie, c.medewerker ? null : c.d.email].filter(Boolean).join(" · ")}
             {!c.medewerker && (
@@ -395,15 +416,15 @@ function CollegaKaart({ c, k, vorig, volgend, scherm, doelenAan }: { c: Collega;
         ) : (
           <div className="space-y-5">
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {WEEK_SCHALEN.map((s) => <SchaalTegel key={s.sleutel} label={s.kort} nu={c.gem[s.sleutel]} vorig={c.gemVorig[s.sleutel]} vorigLabel={vorig} />)}
+              {weekSchalen.map((s) => <SchaalTegel key={s.sleutel} label={s.kort} nu={c.gem[s.sleutel]} vorig={c.gemVorig[s.sleutel]} vorigLabel={vorig} />)}
             </dl>
-            <Staven titel={`${c.naam}: energie, tijd en kennis per week`} reeksen={REEKSEN} punten={punten} gestapeld={false} formaat={(x) => cijferTekst(x)} minTop={10} hoogte={140} />
+            <Staven titel={`${c.naam}: ${reeksen.map((r) => r.label.toLowerCase()).join(", ")} per week`} reeksen={reeksen} punten={punten} gestapeld={false} formaat={(x) => cijferTekst(x)} minTop={10} hoogte={140} />
             {(c.zwaarste.length > 0 || c.signalen.length > 0) && (
               <div className="space-y-1.5 text-[13.5px] text-black/60">
                 {c.zwaarste.length > 0 && (
                   <p>
                     <span className="font-semibold text-[#1c1a4e]">Zwaarste weken:</span>{" "}
-                    {c.zwaarste.map((z) => `${weekKort(z.week)} (${["energie", "tijd", "emotie", "herstel"].map((s) => `${vraag(s as Schaal).kort.toLowerCase()} ${cijferTekst(perWeek.get(z.week)?.[s as Schaal])}`).join(" · ")})`).join("; ")}
+                    {c.zwaarste.map((z) => `${weekKort(z.week)} (${(["energie", "tijd", "emotie", "herstel"] as Schaal[]).filter((s) => typeof perWeek.get(z.week)?.[s] === "number").map((s) => `${vraag(s).kort.toLowerCase()} ${cijferTekst(perWeek.get(z.week)?.[s])}`).join(" · ")})`).join("; ")}
                   </p>
                 )}
                 {c.signalen.map((s) => (
@@ -546,7 +567,7 @@ function CollegaKaart({ c, k, vorig, volgend, scherm, doelenAan }: { c: Collega;
               <li key={e.week} className="px-6 py-4">
                 <p className="flex flex-wrap items-baseline gap-x-3 text-[13px]">
                   <span className="font-semibold text-[#1c1a4e]">{weekTitel(e.week)}</span>
-                  <span className="tabular-nums text-black/45">{WEEK_SCHALEN.map((s) => `${s.kort.toLowerCase()} ${cijferTekst(e.antwoorden[s.sleutel])}`).join(" · ")}</span>
+                  <span className="tabular-nums text-black/45">{schalenVoor(vragensetVan(e.antwoorden), "week").map((s) => `${s.kort.toLowerCase()} ${cijferTekst(e.antwoorden[s.sleutel])}`).join(" · ")}</span>
                 </p>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   {TEKSTVRAGEN.filter((t) => e.antwoorden[t.sleutel]).map((t) => (
@@ -621,10 +642,21 @@ function Terugblik({ a }: { a: Antwoorden }) {
           {a.blijven_waarom && <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-[#1c1a4e]">{a.blijven_waarom}</p>}
         </div>
       )}
-      {(["kwartaal_hoogtepunt", "kwartaal_anders"] as const).filter((s) => a[s]).map((s) => (
-        <div key={s} className="rounded-xl bg-[#fafafd] px-4 py-3">
-          <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-black/45">{vraag(s).kort}</p>
-          <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-[#1c1a4e]">{a[s]}</p>
+      {a.koers !== undefined && (
+        <div className="rounded-xl bg-[#fafafd] px-4 py-3 sm:col-span-2">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-black/45">{vraag("koers").kort}</p>
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className={`font-heading text-[22px] font-bold tabular-nums ${a.koers <= 5 ? "text-[#b25e09]" : "text-[#1c1a4e]"}`}>{a.koers}</span>
+            <span className="text-[12.5px] text-black/40">van 10</span>
+          </p>
+        </div>
+      )}
+      {/* De open terugblikvragen in de volgorde van het formulier, behalve "Waarom?" (staat bij blijven). */}
+      {VRAGEN.filter((v) => v.moment === "kwartaal" && v.soort === "tekst" && v.sleutel !== "blijven_waarom" && a[v.sleutel as keyof Antwoorden]).map((v) => (
+        <div key={v.sleutel} className="rounded-xl bg-[#fafafd] px-4 py-3">
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-black/45">{v.kort}</p>
+          {v.soort === "tekst" && v.keuzes && a[v.keuzes]?.length ? <p className="mt-0.5 text-[12.5px] text-[#312e82]">{a[v.keuzes]!.map((x) => keuzeLabel(v.keuzes!, x)).join(" · ")}</p> : null}
+          <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-[#1c1a4e]">{String(a[v.sleutel as keyof Antwoorden])}</p>
         </div>
       ))}
     </div>

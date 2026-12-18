@@ -6,10 +6,10 @@ import { requirePerm } from "@/lib/admin";
 import { firstName } from "@/lib/dashboard";
 import { isMissingTable } from "@/lib/dbErrors";
 import { datumOver } from "@/lib/offertes";
-import { maandagVan } from "@/lib/uren";
+import { maandagVan, plusWeken } from "@/lib/uren";
 import {
-  doelenVan, kwartaalSleutel, kwartaalVanWeek, leesAntwoorden, leesKwartaal, magWijzigen, MAX_DOELEN, meldingInhoud, meldingMail,
-  normaliseerAntwoorden, signaalMail, type Antwoorden, type Doel, type Schaal,
+  DIRECTIE_ROLLEN, doelenVan, kwartaalSleutel, kwartaalVanWeek, leesAntwoorden, leesKwartaal, leesVragenset, magWijzigen, MAX_DOELEN, meldingInhoud,
+  meldingMail, normaliseerAntwoorden, signaalMail, type Antwoorden, type Doel, type Schaal,
 } from "@/lib/weekevaluatie";
 
 /**
@@ -43,7 +43,17 @@ export async function weekevaluatieOpslaan(formData: FormData) {
   const d = await sb.from("weekevaluatie_doelen").select("id, titel").eq("user_id", admin.userId).eq("jaar", k.jaar).eq("kwartaal", k.kwartaal);
   const doelen = d.error ? [] : ((d.data as Pick<Doel, "id">[] | null) || []);
 
-  const { antwoorden, fouten } = leesAntwoorden(velden(formData), { week, doelen });
+  // Welke vragen: die van de rol van nu (0077); vóór de migratie, of zonder rol, het team.
+  const r = await sb.from("weekevaluatie_rollen").select("rol").eq("user_id", admin.userId).maybeSingle();
+  const vragenset = leesVragenset(r.error ? null : (r.data as { rol?: string } | null)?.rol);
+
+  // Het weekdoel van de week ervoor: de directie zegt deze week of het gehaald is.
+  const vorig = vragenset === "team"
+    ? null
+    : await sb.from("weekevaluaties").select("antwoorden").eq("user_id", admin.userId).eq("week", plusWeken(week, -1)).maybeSingle();
+  const vorigWeekdoel = vorig && !vorig.error ? normaliseerAntwoorden((vorig.data as { antwoorden?: unknown } | null)?.antwoorden).weekdoel ?? null : null;
+
+  const { antwoorden, fouten } = leesAntwoorden(velden(formData), { week, doelen, vragenset, vorigWeekdoel });
   if (fouten.length) redirect(terug("fout=weekevaluatie-schaal"));
 
   // Een melding die meteen naar Rens moet: alleen mailen als deze tekst nog niet gemaild is.
@@ -167,4 +177,36 @@ export async function weekevaluatieDoelVerwijderen(id: string, userId: string, s
   await sb.from("weekevaluatie_doelen").delete().eq("id", id);
   revalidatePath("/admin/weekevaluatie", "layout");
   redirect(terugNaarTeam(scherm, userId, "opgeslagen=doel-weg"));
+}
+
+/* ---------- de directie: wie welke rol heeft (0077) ---------- */
+
+/**
+ * Wie de algemeen en wie de commercieel directeur is, op de directiepagina.
+ * Per rol hooguit één collega, per collega hooguit één rol; leeg is "niemand".
+ * Eerst de oude rijen weg, dan de nieuwe erin, zodat wisselen van rol
+ * tussen twee mensen niet op de unieke sleutels stuit.
+ */
+export async function weekevaluatieRollenOpslaan(formData: FormData) {
+  const { sb, admin } = await requirePerm("omzet");
+  const scherm = String(formData.get("scherm") || "");
+  const terug = (q: string) => `/admin/weekevaluatie/directie?${scherm ? `kwartaal=${encodeURIComponent(scherm)}&` : ""}${q}`;
+  const keuze = DIRECTIE_ROLLEN.map((rol) => ({ rol, user_id: String(formData.get(rol) || "") }));
+  if (keuze.some((k) => k.user_id && !UUID.test(k.user_id))) redirect(terug("fout=opslaan"));
+  const gekozen = keuze.filter((k) => k.user_id);
+  if (new Set(gekozen.map((k) => k.user_id)).size !== gekozen.length) redirect(terug("fout=rol-dubbel"));
+
+  const weg = await sb.from("weekevaluatie_rollen").delete().in("rol", DIRECTIE_ROLLEN);
+  if (weg.error) redirect(terug(`fout=${isMissingTable(weg.error) ? "migratie-0077" : "opslaan"}`));
+  // Wie een rol krijgt, verliest een eventuele oude rij (de primaire sleutel is de collega).
+  if (gekozen.length) {
+    const { error } = await sb.from("weekevaluatie_rollen").insert(gekozen.map((k) => ({ ...k, door: admin.email })));
+    if (error) {
+      console.error("[weekevaluatie] rollen opslaan mislukt: %s", error.message);
+      redirect(terug("fout=opslaan"));
+    }
+  }
+  revalidatePath("/admin/weekevaluatie", "layout");
+  revalidatePath("/admin");
+  redirect(terug("opgeslagen=rollen"));
 }

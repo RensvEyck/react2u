@@ -4,7 +4,7 @@ import { serviceRoleAvailable, supabaseAdmin } from "@/lib/supabase/admin";
 import { firstName } from "@/lib/dashboard";
 import { vandaagNL } from "@/lib/klanten";
 import { maandagVan, plusWeken } from "@/lib/uren";
-import { herinnering, wieHerinneren, type Deelnemer } from "@/lib/weekevaluatie";
+import { herinnering, leesVragenset, wieHerinneren, type Deelnemer } from "@/lib/weekevaluatie";
 import { sendWeekevaluatieHerinnering, siteBasis } from "@/lib/mail";
 import { offerteHuisstijl } from "@/lib/offerteHuisstijl";
 
@@ -50,10 +50,13 @@ export async function GET(req: NextRequest) {
   const week = maandagVan(vandaag);
 
   const sb = supabaseAdmin();
-  const [aRes, eRes] = await Promise.all([
+  const [aRes, eRes, rRes] = await Promise.all([
     sb.from("admins").select("user_id, email, invited_at, created_at, roles(key, permissions)"),
     sb.from("weekevaluaties").select("user_id, week").gte("week", plusWeken(week, -1)),
+    // De directie krijgt acht cijfers in plaats van zeven (0077); zonder de tabel is iedereen het team.
+    sb.from("weekevaluatie_rollen").select("user_id, rol"),
   ]);
+  const rollen = new Map((((rRes.error ? null : rRes.data) as { user_id: string; rol: string }[] | null) || []).map((r) => [r.user_id, leesVragenset(r.rol)]));
   if (eRes.error) {
     if (eRes.error.code === "PGRST205" || eRes.error.code === "42P01") return NextResponse.json({ ok: true, reden: "migratie 0044 ontbreekt", verstuurd: 0 });
     console.error("[cron/weekevaluatie] evaluaties ophalen mislukt:", eRes.error.message);
@@ -79,7 +82,7 @@ export async function GET(req: NextRequest) {
   let verstuurd = 0;
   const mislukt: string[] = [];
   for (const d of ontvangers) {
-    const h = herinnering(firstName(d.email), week, { vorigeWeekOok: !vorigeWeekOpen.has(d.user_id) });
+    const h = herinnering(firstName(d.email), week, { vorigeWeekOok: !vorigeWeekOpen.has(d.user_id) }, rollen.get(d.user_id) ?? "team");
     plannen.push({ aan: d.email, onderwerp: h.onderwerp });
     if (dry) continue;
     const res = await sendWeekevaluatieHerinnering({ to: d.email, ...h, link: `${basis}/admin/weekevaluatie`, contact, certificaten });
