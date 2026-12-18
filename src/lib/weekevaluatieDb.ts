@@ -217,7 +217,7 @@ export async function haalKwartaal(sb: Sb, kwartaal: Kwartaal, vandaag: string):
       nodig: teksten(eigen, "nodig"),
       meldingen: meldingen(eigen),
       bespreken: bespreekpunten(eigen),
-      terugblik: eigen.find((x) => isKwartaalEinde(x.week) && (x.antwoorden.blijven !== undefined || x.antwoorden.kwartaal_anders || x.antwoorden.kwartaal_hoogtepunt)) || null,
+      terugblik: eigen.find((x) => isKwartaalEinde(x.week) && (x.antwoorden.blijven !== undefined || x.antwoorden.koers !== undefined || x.antwoorden.kwartaal_anders || x.antwoorden.kwartaal_hoogtepunt || x.antwoorden.risico)) || null,
     };
   });
 
@@ -290,11 +290,10 @@ export async function haalDirectie(sb: Sb, kwartaal: Kwartaal, vandaag: string):
   const c = lid(cd);
   const beeld = teamBeeld(a, o.teamEvaluaties, weken);
   const prognose = prognoseSpiegel(a, c, nieuwPerWeek((con.data as FeitContract[] | null) || [], metNa), weken, vandaag);
-  const ids = new Set([ad?.d.user_id, cd?.d.user_id].filter(Boolean));
   return {
     o, ad, cd, kandidaten: o.collegas, beeld, prognose, contractenAan: !con.error,
     weekdoelen: { ad: weekdoelen(a), cd: weekdoelen(c) },
-    tafel: opTafel({ ad: a, cd: c, beeld, prognose: con.error ? prognose.map((p) => ({ ...p, compleet: false })) : prognose, signalen: o.signalen.filter((s) => ids.has(s.user_id)) }),
+    tafel: opTafel({ ad: a, cd: c, beeld, prognose: con.error ? prognose.map((p) => ({ ...p, compleet: false })) : prognose }),
     log: logboek(a, c, weken),
     markt: uitDeMarkt(c),
     maanden: maandVergelijking(a, c, kwartaal),

@@ -642,16 +642,12 @@ function Terugblik({ d, k }: { d: NonNullable<Awaited<ReturnType<typeof haalDire
                     <p className="mt-1 text-[13px] text-black/35">Nog niet ingevuld.</p>
                   ) : (
                     <>
-                      <div className="mt-2 flex gap-6">
-                        {(["koers", "blijven"] as const).map((s) => (
-                          <p key={s}>
-                            <span className={`block font-heading text-[22px] font-bold tabular-nums ${typeof a[s] === "number" && a[s]! <= 5 ? "text-[#b25e09]" : "text-[#1c1a4e]"}`}>{cijferTekst(a[s])}</span>
-                            <span className="text-[11.5px] text-black/45">{vraag(s).kort.toLowerCase()}</span>
-                          </p>
-                        ))}
-                      </div>
+                      <p className="mt-2">
+                        <span className={`block font-heading text-[22px] font-bold tabular-nums ${typeof a.koers === "number" && a.koers <= 5 ? "text-[#b25e09]" : "text-[#1c1a4e]"}`}>{cijferTekst(a.koers)}</span>
+                        <span className="text-[11.5px] text-black/45">{vraag("koers").kort.toLowerCase()}</span>
+                      </p>
                       <dl className="mt-3 space-y-2">
-                        {(["risico", "stoppen", rol === "algemeen_directeur" ? "teamgroei" : "marktkeuze", "doelen_voorstel", "blijven_waarom", "kwartaal_hoogtepunt"] as Tekstvraag[]).filter((s) => a[s]).map((s) => {
+                        {(["risico", "stoppen", rol === "algemeen_directeur" ? "teamgroei" : "marktkeuze", "doelen_voorstel"] as Tekstvraag[]).filter((s) => a[s]).map((s) => {
                           const v = vraag(s);
                           return (
                             <div key={s}>

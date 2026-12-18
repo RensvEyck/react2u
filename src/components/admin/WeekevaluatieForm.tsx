@@ -181,7 +181,7 @@ export default function WeekevaluatieForm({
       {lagen.includes("kwartaal") && (
         <Laag
           titel={`Terugblik op ${kwartaalLabel(kwartaalVanWeek(week))}`}
-          uitleg={directie ? "De laatste week van het kwartaal: blijven, de koers en het grootste risico. Dit is het begin van het kwartaaloverleg." : "De laatste week van het kwartaal. Dit is het begin van je kwartaalmeeting."}
+          uitleg={directie ? "De laatste week van het kwartaal: de koers, het grootste risico, waar we mee stoppen en je doelen. Dit is het begin van het kwartaaloverleg." : "De laatste week van het kwartaal. Dit is het begin van je kwartaalmeeting."}
           accent
         >
           {/* In de volgorde van VRAGEN: "Waarom?" hoort direct onder "over een jaar nog hier". */}

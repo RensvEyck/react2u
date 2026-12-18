@@ -23,11 +23,13 @@ export type Moment = "week" | "maand" | "kwartaal";
 
 /**
  * Wie welke vragen krijgt (0077). Het team (de casemanagers en de rest van de
- * collega's) en de twee directeuren delen de kern: energie, plezier, of het
- * werk in de tijd paste, loskomen, het weekcijfer, de knelpunten, wat nodig
- * is en de terugblik. Zo blijven ze in één trend te lezen. Wat alleen bij
- * dossierwerk past (emotioneel te dragen, kennis van de wet) krijgen de
- * directeuren niet; zij krijgen vragen over hun rol. Welke set iemand heeft
+ * collega's) krijgt de vragen over werkgeluk en werkdruk, kennis en het
+ * dossierwerk. De twee directeuren delen met het team alleen het weekcijfer
+ * en het veld om iets te melden; de rest gaat over hun rol: focus, grip of
+ * aansluiting, een schatting, een weekdoel, besluiten en wat de bestuurder
+ * moet weten. Geen vragen over gevoel of werkdruk voor de directie (Rens,
+ * 18 dec 2026: "de emotionele kant en werkdruk vragen weghalen bij directie
+ * vragen"). Welke set iemand heeft
  * legt het beheer vast in weekevaluatie_rollen; de set van een ingevulde week
  * staat in de antwoorden zelf (`vragenset`), zodat een oude week leesbaar
  * blijft als iemand van rol wisselt.
@@ -223,11 +225,11 @@ const EENS = { laag: "helemaal niet mee eens", hoog: "helemaal mee eens" };
  */
 export const VRAGEN: Vraag[] = [
   // Elke week: werkgeluk, druk en kennis (of de rol), plus het cijfer.
-  { sleutel: "energie", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Met hoeveel energie ging je deze week aan het werk?", kort: "Energie", hint: "Niet hoe druk het was, maar hoe je erin zat.", laag: "leeg", hoog: "vol energie" },
-  { sleutel: "plezier", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", hintVoor: { algemeen_directeur: "In het werk zelf: de mensen, de klanten, het bouwen aan React2u.", commercieel_directeur: "In het werk zelf: de gesprekken met werkgevers, de klanten, het bouwen aan React2u." }, laag: "geen", hoog: "veel" },
-  { sleutel: "tijd", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", hintVoor: { algemeen_directeur: "Overleg, klanten, mails, besluiten: kon je het af zonder te jagen?", commercieel_directeur: "Afspraken, offertes, mails, overleg: kon je het af zonder te jagen?" }, laag: "veel te veel", hoog: "paste ruim" },
+  { sleutel: "energie", voor: TEAM, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Met hoeveel energie ging je deze week aan het werk?", kort: "Energie", hint: "Niet hoe druk het was, maar hoe je erin zat.", laag: "leeg", hoog: "vol energie" },
+  { sleutel: "plezier", voor: TEAM, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", hintVoor: { algemeen_directeur: "In het werk zelf: de mensen, de klanten, het bouwen aan React2u.", commercieel_directeur: "In het werk zelf: de gesprekken met werkgevers, de klanten, het bouwen aan React2u." }, laag: "geen", hoog: "veel" },
+  { sleutel: "tijd", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", hintVoor: { algemeen_directeur: "Overleg, klanten, mails, besluiten: kon je het af zonder te jagen?", commercieel_directeur: "Afspraken, offertes, mails, overleg: kon je het af zonder te jagen?" }, laag: "veel te veel", hoog: "paste ruim" },
   { sleutel: "emotie", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Hoe goed kon je de emotionele kant van je werk dragen?", kort: "Emotioneel te dragen", hint: "Gesprekken met zieke werknemers en hun werkgevers kunnen zwaar zijn.", laag: "zwaar", hoog: "goed te dragen" },
-  { sleutel: "herstel", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "druk", label: "Lukte het je om na het werk los te komen?", kort: "Loskomen na het werk", hint: "'s Avonds en in het weekend: was je hoofd ook vrij?", laag: "helemaal niet", hoog: "helemaal" },
+  { sleutel: "herstel", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Lukte het je om na het werk los te komen?", kort: "Loskomen na het werk", hint: "'s Avonds en in het weekend: was je hoofd ook vrij?", laag: "helemaal niet", hoog: "helemaal" },
   { sleutel: "kennis", voor: TEAM, soort: "schaal", moment: "week", thema: "kennis", label: "Kon je met je kennis uit de voeten bij wat er op je pad kwam?", kort: "Kennis", hint: "Wetgeving, re-integratie, gesprekken, systemen.", laag: "vaak niet", hoog: "altijd" },
 
   // De directie, als directeur: eerst de schatting in nieuwe klanten (los van
@@ -265,7 +267,7 @@ export const VRAGEN: Vraag[] = [
   // directie de bouwstenen van een goed team van twee (dezelfde kant op,
   // oneens durven zijn, afspraken nakomen), de ruimte die de bestuurder geeft,
   // aan het bedrijf werken en één stelling over de eigen rol.
-  { sleutel: "trots", voor: IEDEREEN, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik ben trots op het werk dat ik bij React2u doe.", kort: "Trots op het werk", hint: "", ...EENS },
+  { sleutel: "trots", voor: TEAM, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik ben trots op het werk dat ik bij React2u doe.", kort: "Trots op het werk", hint: "", ...EENS },
   { sleutel: "inzet", voor: TEAM, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik zet me graag extra in als een werknemer of klant dat nodig heeft.", kort: "Extra inzet", hint: "", ...EENS },
   { sleutel: "waardering", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik voel me gewaardeerd voor wat ik doe.", kort: "Gewaardeerd", hint: "", ...EENS },
   { sleutel: "ruimte", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik heb ruimte om mijn dossiers op mijn eigen manier aan te pakken.", kort: "Eigen ruimte", hint: "", ...EENS },
@@ -281,15 +283,15 @@ export const VRAGEN: Vraag[] = [
   { sleutel: "maand_toelichting", voor: IEDEREEN, soort: "tekst", moment: "maand", thema: "toewijding", blok: "maand", label: "Wil je iets toelichten bij de maandvragen?", kort: "Toelichting maandvragen", hint: "Waarom je je wel of niet gewaardeerd voelt, wat je leerde, wie je steunde.", hintVoor: { algemeen_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde.", commercieel_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde." }, voorbeeld: "Bijvoorbeeld: ik leerde veel van het meelopen met de bedrijfsarts.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg.", commercieel_directeur: "Bijvoorbeeld: over de prijzen waren we het oneens en dat bleef liggen; dat wil ik in het overleg." }, bespreekbaar: true },
 
   // De laatste week van het kwartaal: de terugblik voor de meeting, in de volgorde van het formulier.
-  { sleutel: "blijven", voor: IEDEREEN, soort: "schaal", moment: "kwartaal", thema: "blijven", label: "Hoe zeker zie je jezelf over een jaar nog bij React2u?", kort: "Over een jaar nog hier", hint: "Eerlijk is fijner dan wenselijk: dit is voor het gesprek.", laag: "zeker niet", hoog: "zeker wel" },
-  { sleutel: "blijven_waarom", voor: IEDEREEN, soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost.", commercieel_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost." }, bespreekbaar: true },
+  { sleutel: "blijven", voor: TEAM, soort: "schaal", moment: "kwartaal", thema: "blijven", label: "Hoe zeker zie je jezelf over een jaar nog bij React2u?", kort: "Over een jaar nog hier", hint: "Eerlijk is fijner dan wenselijk: dit is voor het gesprek.", laag: "zeker niet", hoog: "zeker wel" },
+  { sleutel: "blijven_waarom", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost.", commercieel_directeur: "Bijvoorbeeld: wat we bouwen, of juist de uren die het kost." }, bespreekbaar: true },
   { sleutel: "koers", voor: DIRECTIE, soort: "schaal", moment: "kwartaal", thema: "koers", label: "Hoe zeker ben je dat React2u over een jaar staat waar we willen staan?", kort: "Vertrouwen in de koers", hint: "Klanten, omzet, kwaliteit en het team: alles bij elkaar.", laag: "weinig", hoog: "volledig" },
   { sleutel: "risico", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Wat is het grootste risico voor React2u het komende kwartaal, en wat doen we eraan?", kort: "Grootste risico", hint: "Kies het thema en schrijf er een zin bij: wat het is en wat de eerste stap is.", voorbeeld: "Bijvoorbeeld: drie grote klanten verlengen in maart; we plannen in januari met elk een evaluatie.", keuzes: "risico_themas", bespreekbaar: true },
   { sleutel: "stoppen", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Waar moet React2u mee stoppen?", kort: "Waar we mee stoppen", hint: "Iets wat we uit gewoonte doen en weinig oplevert. Stoppen maakt ruimte voor wat wel telt.", voorbeeld: "Bijvoorbeeld: offertes op maat voor werkgevers onder de tien werknemers; de prijslijst is genoeg.", bespreekbaar: true },
   { sleutel: "teamgroei", voor: AD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Waar groeit het team, en waar heeft het meer steun nodig?", kort: "Groei en steun in het team", hint: "Over ontwikkeling en werkdruk, niet over wie er ziek is.", voorbeeld: "Bijvoorbeeld: spoor 2 gaat zelfstandiger; bij de eerstejaarsevaluaties kan iedereen nog een opfrisser gebruiken.", bespreekbaar: true },
   { sleutel: "marktkeuze", voor: CD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Op welke werkgevers zet je volgend kwartaal in, en waarom?", kort: "Waar je op inzet", hint: "Een branche, een regio, een grootte, of partners.", voorbeeld: "Bijvoorbeeld: bouw en installatie in Brabant, 20 tot 100 man: daar tekenen we het snelst.", bespreekbaar: true },
   { sleutel: "doelen_voorstel", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Welke doelen wil je het volgende kwartaal halen?", kort: "Voorstel doelen", hint: "Hooguit drie, elk zo concreet dat je over dertien weken ja of nee kunt zeggen. Ze komen als voorstel in het kwartaaloverleg.", voorbeeld: "Bijvoorbeeld: elke nieuwe klant binnen drie weken ingericht; de vacature voor een casemanager ingevuld.", voorbeeldVoor: { commercieel_directeur: "Bijvoorbeeld: zes nieuwe klanten met een basiscontract; twee partners die zelf werkgevers aandragen." }, bespreekbaar: true },
-  { sleutel: "kwartaal_hoogtepunt", voor: IEDEREEN, soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: de week waarin het team zonder mij een lastige klant goed opving.", commercieel_directeur: "Bijvoorbeeld: de eerste werkgever die via een partner binnenkwam." }, bespreekbaar: true },
+  { sleutel: "kwartaal_hoogtepunt", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", voorbeeldVoor: { algemeen_directeur: "Bijvoorbeeld: de week waarin het team zonder mij een lastige klant goed opving.", commercieel_directeur: "Bijvoorbeeld: de eerste werkgever die via een partner binnenkwam." }, bespreekbaar: true },
   { sleutel: "kwartaal_anders", voor: TEAM, soort: "tekst", moment: "kwartaal", thema: "totaal", blok: "terugblik", label: "Wat moet volgend kwartaal anders, bij jou en bij React2u?", kort: "Volgend kwartaal anders", hint: "Eén ding bij jezelf, één ding bij ons is genoeg.", voorbeeld: "Bijvoorbeeld: ik plan mijn belmomenten vaster; wij spreken af wie de nieuwe klanten intakt.", bespreekbaar: true },
 ];
 
@@ -603,11 +605,11 @@ export function cijfersZin(set: Vragenset): string {
   return `${w[0].toUpperCase()}${w.slice(1)} cijfers${g ? `, ${g === 1 ? "een schatting" : `${telwoord(g)} schattingen`}` : ""}`;
 }
 
-/** De drie lijnen in "Jouw laatste twaalf weken": het werkgeluk en wat bij de rol het meest zegt. */
+/** De drie lijnen in "Jouw laatste twaalf weken": voor het team het werkgeluk, voor de directie de rol en het weekcijfer. */
 export const GRAFIEK_SCHALEN: Record<Vragenset, Schaal[]> = {
   team: ["energie", "tijd", "kennis"],
-  algemeen_directeur: ["energie", "focus", "grip"],
-  commercieel_directeur: ["energie", "focus", "aansluiting"],
+  algemeen_directeur: ["focus", "grip", "cijfer"],
+  commercieel_directeur: ["focus", "aansluiting", "cijfer"],
 };
 
 /* ---------- kwartalen ---------- */
@@ -731,6 +733,9 @@ export function perWeek(evaluaties: Pick<Evaluatie, "week" | "antwoorden">[], we
 
 /** De lijnen op het dashboard van een werknemer, in de volgorde die Rens noemde (19 nov 2026). */
 export const VERLOOP_SCHALEN: Schaal[] = ["energie", "tijd", "plezier"];
+
+/** De lijnen van Mijn verloop per set: de directie krijgt die van haar rol. */
+export const verloopSchalen = (set: Vragenset): Schaal[] => (set === "team" ? VERLOOP_SCHALEN : GRAFIEK_SCHALEN[set]);
 
 export type VerloopPunt = { week: string; waarde: number | null; later: boolean };
 export type Verloop = {

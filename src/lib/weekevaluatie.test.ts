@@ -41,21 +41,26 @@ describe("de vragen", () => {
     expect(getallenVoor("team", "week")).toEqual([]);
   });
 
-  it("geeft de directie cijfers over haar rol en één schatting in nieuwe klanten, met het werkgeluk en het weekcijfer gelijk aan het team", () => {
-    expect(sleutels("algemeen_directeur", "week")).toEqual(["energie", "plezier", "tijd", "herstel", "focus", "grip", "teambeeld", "cijfer"]);
-    expect(sleutels("commercieel_directeur", "week")).toEqual(["energie", "plezier", "tijd", "herstel", "focus", "aansluiting", "cijfer"]);
+  it("geeft de directie cijfers over haar rol en één schatting in nieuwe klanten, met het weekcijfer gelijk aan het team", () => {
+    expect(sleutels("algemeen_directeur", "week")).toEqual(["focus", "grip", "teambeeld", "cijfer"]);
+    expect(sleutels("commercieel_directeur", "week")).toEqual(["focus", "aansluiting", "cijfer"]);
+    // Geen vragen over gevoel of werkdruk voor de directie: die zijn voor het team.
+    const welzijn = ["energie", "plezier", "tijd", "emotie", "herstel", "trots", "inzet", "waardering", "steun", "blijven", "blijven_waarom", "kwartaal_hoogtepunt"];
+    for (const set of ["algemeen_directeur", "commercieel_directeur"] as const) {
+      expect(VRAGEN.filter((v) => v.voor.includes(set) && welzijn.includes(v.sleutel))).toEqual([]);
+    }
     // Dezelfde eenheid aan beide kanten, zodat verwachting en capaciteit naast elkaar kunnen.
     expect(getallenVoor("algemeen_directeur", "week").map((g) => [g.sleutel, g.eenheid])).toEqual([["capaciteit", "nieuwe klanten"]]);
     expect(getallenVoor("commercieel_directeur", "week").map((g) => [g.sleutel, g.eenheid])).toEqual([["prognose", "nieuwe klanten"]]);
-    expect(sleutels("algemeen_directeur", "maand")).toEqual(["trots", "eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "zicht"]);
-    expect(sleutels("commercieel_directeur", "maand")).toEqual(["trots", "eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "aanbod"]);
-    expect(kwartaal("algemeen_directeur")).toEqual(["blijven", "blijven_waarom", "koers", "risico", "stoppen", "teamgroei", "doelen_voorstel", "kwartaal_hoogtepunt"]);
-    expect(kwartaal("commercieel_directeur")).toEqual(["blijven", "blijven_waarom", "koers", "risico", "stoppen", "marktkeuze", "doelen_voorstel", "kwartaal_hoogtepunt"]);
+    expect(sleutels("algemeen_directeur", "maand")).toEqual(["eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "zicht"]);
+    expect(sleutels("commercieel_directeur", "maand")).toEqual(["eenlijn", "openheid", "afspraken", "mandaat", "aanhetbedrijf", "aanbod"]);
+    expect(kwartaal("algemeen_directeur")).toEqual(["koers", "risico", "stoppen", "teamgroei", "doelen_voorstel"]);
+    expect(kwartaal("commercieel_directeur")).toEqual(["koers", "risico", "stoppen", "marktkeuze", "doelen_voorstel"]);
     // Elke vraag is voor iemand, en gedeelde vragen houden één sleutel en één label, zodat de trends doorlopen.
     for (const v of VRAGEN) expect(v.voor.length).toBeGreaterThan(0);
     expect(cijfersZin("team")).toBe("Zeven cijfers");
-    expect(cijfersZin("algemeen_directeur")).toBe("Acht cijfers, een schatting");
-    expect(cijfersZin("commercieel_directeur")).toBe("Zeven cijfers, een schatting");
+    expect(cijfersZin("algemeen_directeur")).toBe("Vier cijfers, een schatting");
+    expect(cijfersZin("commercieel_directeur")).toBe("Drie cijfers, een schatting");
     for (const set of ["team", "algemeen_directeur", "commercieel_directeur"] as const) {
       expect(GRAFIEK_SCHALEN[set].every((s) => sleutels(set, "week").includes(s))).toBe(true);
     }
@@ -132,13 +137,13 @@ describe("de vragen", () => {
 });
 
 describe("het formulier lezen", () => {
-  const AD_OK = { energie: "7", plezier: "8", tijd: "5", herstel: "6", focus: "4", grip: "8", teambeeld: "6", cijfer: "7", capaciteit: "3" };
-  const CD_OK = { energie: "6", plezier: "7", tijd: "6", herstel: "6", focus: "7", aansluiting: "5", cijfer: "7", prognose: "4" };
+  const AD_OK = { focus: "4", grip: "8", teambeeld: "6", cijfer: "7", capaciteit: "3" };
+  const CD_OK = { focus: "7", aansluiting: "5", cijfer: "7", prognose: "4" };
 
   it("leest de vragen van de algemeen directeur en legt de set vast", () => {
     const { antwoorden, fouten } = leesAntwoorden(
       formulier({
-        ...AD_OK, emotie: "2", besluit: " Tweede casemanager aannemen ", teamsignaal: "Nadja stil", hoogtepunt: "niet gevraagd",
+        ...AD_OK, emotie: "2", energie: "3", besluit: " Tweede casemanager aannemen ", teamsignaal: "Nadja stil", hoogtepunt: "niet gevraagd",
         focus_brandjes: "Telefoon van de servicedesk; Ida neemt het over", grip_wat: "niet gevraagd, grip is een 8", weekdoel: "Planning januari rond",
       }),
       { week: WEEK_47, doelen: [], vragenset: "algemeen_directeur" },
@@ -154,6 +159,7 @@ describe("het formulier lezen", () => {
     expect(antwoorden.grip_wat).toBeUndefined();
     // Wat niet bij de rol hoort, wordt niet bewaard, ook als het meekomt.
     expect(antwoorden.emotie).toBeUndefined();
+    expect(antwoorden.energie).toBeUndefined();
     expect(antwoorden.hoogtepunt).toBeUndefined();
     // Zonder de eigen schalen en de schatting geen opslaan.
     expect(leesAntwoorden(formulier({ ...WEEK_OK }), { week: WEEK_47, doelen: [], vragenset: "algemeen_directeur" }).fouten).toEqual(
@@ -533,9 +539,9 @@ describe("wie doet mee en wie miste", () => {
     expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }).alineas[1]).toContain("laatste week van de maand");
     expect(herinnering(null, WEEK_53, { vorigeWeekOok: false }).alineas[1]).toContain("laatste week van het kwartaal");
     expect(h.alineas[0]).toContain("Zeven cijfers");
-    expect(herinnering("Cindy", WEEK_47, { vorigeWeekOok: false }, "algemeen_directeur").alineas[0]).toContain("Acht cijfers, een schatting en een paar zinnen");
+    expect(herinnering("Cindy", WEEK_47, { vorigeWeekOok: false }, "algemeen_directeur").alineas[0]).toContain("Vier cijfers, een schatting en een paar zinnen");
     expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }).alineas[1]).toContain("zes korte maandvragen");
-    expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }, "commercieel_directeur").alineas[1]).toContain("zeven korte maandvragen");
+    expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }, "commercieel_directeur").alineas[1]).toContain("zes korte maandvragen");
   });
 });
 

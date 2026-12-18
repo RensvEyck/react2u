@@ -24,7 +24,7 @@ import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
 import VerkoopBlok from "@/components/admin/VerkoopBlok";
 import { datumOver } from "@/lib/offertes";
 import {
-  cijfersZin, kwartaalSleutel, kwartaalVanWeek, leesVragenset, normaliseerAntwoorden, openWeken, schalenZin, sluitOp, verloop, VERLOOP_SCHALEN, weekBereikDag,
+  cijfersZin, kwartaalSleutel, kwartaalVanWeek, leesVragenset, normaliseerAntwoorden, openWeken, schalenZin, sluitOp, verloop, verloopSchalen, weekBereikDag,
   weekKort, wekenInKwartaal,
 } from "@/lib/weekevaluatie";
 import MijnVerloop from "@/components/admin/MijnVerloop";
@@ -210,7 +210,8 @@ export default async function AdminDashboard() {
   const evalIngevuld = new Set((((evalRes as { data?: { week: string }[] | null }).data) || []).map((r) => r.week));
   const evalOpen = can("weekevaluatie") && !(evalRes as { error?: unknown }).error ? openEvalWeken.filter((w) => !evalIngevuld.has(w)) : [];
   // De directie krijgt acht cijfers in plaats van zeven (0077); vóór de migratie is iedereen het team.
-  const eigenSet = evalOpen.length
+  // De eigen vragenset: voor de kaart met open weken en voor de lijnen van Mijn verloop.
+  const eigenSet = evalOpen.length || (mijn && can("weekevaluatie"))
     ? leesVragenset(((await sb.from("weekevaluatie_rollen").select("rol").eq("user_id", admin.userId).maybeSingle()).data as { rol?: string } | null)?.rol)
     : "team";
   const team = await teamRes;
@@ -222,7 +223,7 @@ export default async function AdminDashboard() {
   const overlegTeLaat = overleg ? overleg.mijnActies.some((a) => teLaat(a, datumOver(0, now))) : false;
   const mijnRijen = await verloopRes;
   const mijnLijnen = mijnRijen
-    ? verloop(mijnRijen.map((r) => ({ week: r.week, antwoorden: normaliseerAntwoorden(r.antwoorden) })), wekenInKwartaal(verloopKwartaal), VERLOOP_SCHALEN, datumOver(0, now))
+    ? verloop(mijnRijen.map((r) => ({ week: r.week, antwoorden: normaliseerAntwoorden(r.antwoorden) })), wekenInKwartaal(verloopKwartaal), verloopSchalen(eigenSet), datumOver(0, now))
     : null;
   const werven = await prognoseRes;
   const ideeen = await ideeenRes;

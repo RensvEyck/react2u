@@ -20,6 +20,9 @@
  *   waar botst het), zodat een slechte week meteen een onderwerp heeft.
  * - **Op tafel**: een korte agenda die zegt wat er opvalt, met namen en
  *   cijfers, en bovenaan wat de bestuurder moet weten of beslissen.
+ * - **Over de rol, niet over het gevoel**: de vragen over energie, plezier,
+ *   werkdruk, loskomen, trots en blijven zijn voor het team; de directie
+ *   krijgt ze niet (Rens, 18 dec 2026).
  *
  * Puur, zonder database: lib/weekevaluatieDb.ts haalt op, dit rekent.
  */
@@ -28,8 +31,8 @@ import { datumOver, weergaveVan, type Offerte } from "./offertes";
 import { soortVan, type Contract } from "./contracten";
 import { maandagVan, maandVanWeek, plusWeken, weekBereik } from "./uren";
 import {
-  cijferTekst, gemiddelde, isKwartaalEinde, isMaandEinde, keuzeLabel, maandenInKwartaal, maandKort, schalenVoor, schalenZin, teksten, telKeuzes, weekKort,
-  type Antwoorden, type DirectieRol, type Evaluatie, type Keuze, type Kwartaal, type Schaal, type Signaal, type Tekstvraag, type Vragenset,
+  cijferTekst, gemiddelde, isKwartaalEinde, isMaandEinde, keuzeLabel, maandenInKwartaal, maandKort, schalenVoor, teksten, telKeuzes, weekKort,
+  type Antwoorden, type DirectieRol, type Evaluatie, type Keuze, type Kwartaal, type Schaal, type Tekstvraag, type Vragenset,
 } from "./weekevaluatie";
 
 const TZ = "Europe/Amsterdam";
@@ -265,8 +268,6 @@ export function opTafel(i: {
   cd: Lid | null;
   beeld: BeeldPunt[];
   prognose: PrognosePunt[];
-  /** Twee zware weken achter elkaar, uit de signalen van het kwartaal. */
-  signalen: Signaal[];
 }): Tafelpunt[] {
   const uit: Tafelpunt[] = [];
   const { ad, cd } = i;
@@ -408,13 +409,7 @@ export function opTafel(i: {
     if (l.rol === "commercieel_directeur") stelling(l, "aanbod", "info", "Het aanbod is lastig uit te leggen", "ons aanbod en onze prijzen zijn goed uit te leggen aan werkgevers");
   }
 
-  // 9. Twee zware weken (dezelfde regel als bij het team).
-  for (const s of i.signalen) {
-    const l = leden.find((x) => x.user_id === s.user_id);
-    if (l) uit.push({ toon: "let-op", wie: l.rol, week: s.week, titel: "Twee zware weken", tekst: `${voornaam(l)} gaf in ${weekKort(plusWeken(s.week, -1))} en ${weekKort(s.week)} een ${LAAG} of lager voor ${schalenZin(s.schalen)}.` });
-  }
-
-  // 10. Gemiste weken.
+  // 9. Gemiste weken.
   for (const l of leden) {
     if (l.gemist.length) uit.push({ toon: "info", wie: l.rol, titel: `${voornaam(l)} miste ${l.gemist.length === 1 ? "een week" : `${l.gemist.length} weken`}`, tekst: `Niet ingevuld: ${l.gemist.map(weekKort).join(", ")}.` });
   }
@@ -482,7 +477,7 @@ export function maandVergelijking(ad: Lid | null, cd: Lid | null, k: Kwartaal): 
 
 /** De terugblik van het kwartaal van één directeur, als die er is. */
 export function terugblik(l: Lid | null): Antwoorden | null {
-  const e = (l?.evaluaties ?? []).find((x) => isKwartaalEinde(x.week) && (x.antwoorden.koers !== undefined || x.antwoorden.blijven !== undefined || x.antwoorden.risico));
+  const e = (l?.evaluaties ?? []).find((x) => isKwartaalEinde(x.week) && (x.antwoorden.koers !== undefined || x.antwoorden.risico));
   return e?.antwoorden ?? null;
 }
 

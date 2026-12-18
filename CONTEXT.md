@@ -2606,12 +2606,17 @@ elke week één weekdoel dat de week erna terugkomt.
   `team`, `algemeen_directeur` of `commercieel_directeur`. Elke vraag in
   `VRAGEN` zegt voor wie hij is (`voor`), en waar de uitleg per rol verschilt
   staat die in `hintVoor`. Gedeelde vragen houden één sleutel en één label,
-  zodat energie, tijd en het weekcijfer van een directeur gewoon doorlopen als
-  de rol verandert. Elke week: het werkgeluk (energie, plezier, tijd,
-  loskomen), *toe aan je eigen werk* (de brandjes tegen het werk waar alleen
-  jij voor bent), de rolvragen en het weekcijfer. Algemeen: *grip op de
-  uitvoering* en *het team, volgens jou* (acht cijfers). Commercieel: *verkoop
-  past bij uitvoering* (zeven cijfers).
+  zodat het weekcijfer van een directeur gewoon doorloopt als de rol
+  verandert. **Geen vragen over gevoel of werkdruk** voor de directie (Rens,
+  18 dec: "de emotionele kant en werkdruk vragen weghalen bij directie
+  vragen"): energie, plezier, werk paste in de tijd, loskomen, trots, blijven
+  en het hoogtepunt van het kwartaal zijn alleen voor het team, en de regel
+  *twee zware weken* staat niet op de directiepagina. Elke week: *toe aan je
+  eigen werk* (de brandjes tegen het werk waar alleen jij voor bent), de
+  rolvragen en het weekcijfer. Algemeen: *grip op de uitvoering* en *het
+  team, volgens jou* (vier cijfers). Commercieel: *verkoop past bij
+  uitvoering* (drie cijfers). Mijn verloop toont bij een directeur de lijnen
+  van de rol (`verloopSchalen`).
   - **Eén schatting in nieuwe klanten** (`soort: "getal"`, 0 tot `MAX_GETAL`,
     verplicht): de commercieel directeur verwacht hoeveel er de komende vier
     weken tekenen (`prognose`), de algemeen directeur zegt hoeveel het team er
@@ -2634,10 +2639,10 @@ elke week één weekdoel dat de week erna terugkomt.
   - **Maandstellingen** over de directie samen: één lijn, *als ik het oneens
     ben met mijn mededirecteur, zeg ik dat ook*, afspraken nakomen, mandaat,
     aan het bedrijf werken, plus *zicht op iedere collega* (algemeen) of *het
-    aanbod is goed uit te leggen* (commercieel). De terugblik: blijven,
-    vertrouwen in de koers, het grootste risico (met thema's), *waar moet
-    React2u mee stoppen*, hoe het team groeit of waar je op inzet, en welke
-    doelen je volgend kwartaal wilt halen.
+    aanbod is goed uit te leggen* (commercieel). De terugblik: vertrouwen in
+    de koers, het grootste risico (met thema's), *waar moet React2u mee
+    stoppen*, hoe het team groeit of waar je op inzet, en welke doelen je
+    volgend kwartaal wilt halen.
 - **Wie wie is** (`weekevaluatie_rollen`): per rol hooguit één collega, per
   collega hooguit één rol. Vastleggen op de directiepagina, met het recht
   `omzet`; een directeur leest alleen zijn eigen rij. Een open week krijgt de
@@ -2661,8 +2666,7 @@ elke week één weekdoel dat de week erna terugkomt.
   (pas als de vier weken erna om zijn), twee weken brandjes, grip of
   aansluiting een 5 of lager (met de doorvraag als citaat), twee weekdoelen op
   rij niet gehaald, niet op één lijn, oneens zijn dat onder tafel blijft, te
-  weinig mandaat, afspraken die niet gebeuren, weinig zicht op het team, twee
-  zware weken; ter info een besluit dat ligt, geen weekdoel, gemiste weken; en
+  weinig mandaat, afspraken die niet gebeuren, weinig zicht op het team; ter info een besluit dat ligt, geen weekdoel, gemiste weken; en
   wat goed gaat. Elke regel met naam, week en cijfers. Verder de laatste week
   naast elkaar (met de schatting en het weekdoel), twee spiegels (het team
   volgens de algemeen directeur naast het weekcijfer van het team zelf; per
