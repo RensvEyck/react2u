@@ -41,7 +41,7 @@ Gebruik deze termen; de code doet dat ook.
 | **Super admin** | De toprol (`superadmin`, `sort` 0). Systeemrol: houdt altijd alle rechten (twaalf sinds 0044) en is niet te verwijderen. Als enige met het recht `gebruikers` — uitnodigen en rollen verdelen is hieraan voorbehouden. |
 | **Beheerder** | Alles behálve `gebruikers` en `omzet`. Kan de hele site en alle inzendingen beheren, maar niemand uitnodigen of van rol wisselen, en ziet de omzet niet. |
 | **Werknemer** (`werknemer`) | De rol voor een collega die alleen zijn eigen weekevaluatie invult (migratie 0044): één recht, `weekevaluatie`. Ziet na het inloggen het dashboard, Weekevaluatie en Account, niets van sales, omzet of de site. Geen systeemrol: de super admin mag er rechten bij zetten. Zie *Weekevaluatie*. |
-| **Weekevaluatie** (`weekevaluaties`) | Eén rij per collega per ISO-week (de maandag): zeven cijfers van 1 tot 10, vrije velden en een veld om iets te melden of te delen, in de laatste week van de maand zes maandvragen erbij en in de laatste week van het kwartaal een terugblik, als jsonb op de sleutels uit `VRAGEN` in [`src/lib/weekevaluatie.ts`](src/lib/weekevaluatie.ts). Deze en vorige week zijn te wijzigen, daarna staat de week vast. Zie *Weekevaluatie*. |
+| **Weekevaluatie** (`weekevaluaties`) | Eén rij per collega per ISO-week (de maandag): zeven cijfers van 1 tot 10, vrije velden en een veld om iets te melden of te delen, in de laatste week van de maand zes maandvragen erbij en in de laatste week van het kwartaal een terugblik, als jsonb op de sleutels uit `VRAGEN` in [`src/lib/weekevaluatie.ts`](src/lib/weekevaluatie.ts). De algemeen en de commercieel directeur krijgen acht cijfers over hun rol (0077, zie *De directie*). Deze en vorige week zijn te wijzigen, daarna staat de week vast. Zie *Weekevaluatie*. |
 | **Kwartaaldoel** (`weekevaluatie_doelen`) | Eén tot drie doelen per collega per kwartaal, vastgelegd in de kwartaalmeeting (0045). De collega geeft elke week aan hoe ver hij kwam. |
 | **Melding** (in de weekevaluatie) | Iets wat een collega wil melden of delen: een zorg, een idee, een compliment, een vraag. Komt in de kwartaalmeeting, of meteen per mail bij de super admin als de collega dat aanvinkt (0046). |
 | **Twee zware weken** | Twee weken achter elkaar een 4 of lager voor energie of voor "werk paste in de tijd". Geeft meteen een mail aan wie het kwartaaloverzicht mag zien, en een melding op diens dashboard. |
@@ -2588,6 +2588,69 @@ Regels en 34 unittests in `lib/weekevaluatie.ts`; browsertest
 `e2e/weekevaluatie.cjs` (met een tweede testcollega in de rol werknemer, in een
 eigen browsercontext naast de beheerder; de maandvragen en de terugblik test hij
 in gesloten weken, omdat welke lagen er open staan van de datum afhangt).
+
+### De directie
+
+Sinds migratie [0077](supabase/migrations/0077_weekevaluatie_directie.sql)
+(Rens, 18 dec 2026: "welke vragen kunnen we stellen in de weekevaluatie aan de
+algemeen en commercieel directeur", en op het voorstel: "moet echt s tier").
+De algemeen en de commercieel directeur vullen dezelfde weekevaluatie in, met
+vragen over hun rol. Het overzicht is de agenda van het overleg met de
+bestuurder.
+
+- **Vragenset** (`Vragenset` in [`lib/weekevaluatie.ts`](src/lib/weekevaluatie.ts)):
+  `team`, `algemeen_directeur` of `commercieel_directeur`. Elke vraag in
+  `VRAGEN` zegt voor wie hij is (`voor`), en waar de uitleg per rol verschilt
+  staat die in `hintVoor`. Gedeelde vragen houden één sleutel en één label,
+  zodat energie, tijd en het weekcijfer van een directeur gewoon doorlopen als
+  de rol verandert. De directie krijgt **acht** weekcijfers: het werkgeluk
+  (energie, plezier, tijd, loskomen), *toe aan je eigen werk* (de brandjes
+  tegen het werk waar alleen jij voor bent), twee over de rol en het weekcijfer.
+  Algemeen: *grip op de uitvoering* en *het team, volgens jou*. Commercieel:
+  *vertrouwen in de pijplijn* en *verkoop past bij uitvoering*. Open vragen:
+  besluiten en wat je in het team ziet (geen namen van zieken, niets
+  medisch), of het gesprek van de week en wat je in de markt hoorde (met
+  vaste marktthema's). Maandvragen over samen, ruimte en richting (één lijn,
+  mandaat, aan het bedrijf werken, afspraken nakomen, plus bezetting of het
+  aanbod); de terugblik vraagt ook het vertrouwen in de koers, het grootste
+  risico (met thema's) en waar je volgend kwartaal op inzet of hoe het team
+  groeit.
+- **Wie wie is** (`weekevaluatie_rollen`): per rol hooguit één collega, per
+  collega hooguit één rol. Vastleggen op de directiepagina, met het recht
+  `omzet`; een directeur leest alleen zijn eigen rij. Een open week krijgt de
+  vragen van de rol van nu; een ingevulde week bewaart zijn set in de
+  antwoorden (`vragenset`), zodat een gesloten week blijft zoals hij is.
+  Wisselen gaat door eerst alle rollen te wissen en dan opnieuw te zetten.
+- **Uit het systeem** (`directieFeiten` in
+  [`lib/weekevaluatieDirectie.ts`](src/lib/weekevaluatieDirectie.ts)): boven de
+  rolvragen staat wat de week feitelijk opleverde, zodat het formulier om
+  oordeel vraagt en niet om tellen. Commercieel: offertes verstuurd en
+  getekend, basiscontracten getekend, offertes die nu openstaan. Algemeen:
+  nieuwe klanten, klanten in inrichting en live (werkgevers: een concern telt
+  één keer), open actiepunten uit het CM-overleg. Met de ingelogde client
+  (`bellijst`, `overleg`); zonder die rechten staat er niets in plaats van
+  nullen die niet kloppen.
+- **De directiepagina** (`/admin/weekevaluatie/directie`, recht `omzet`):
+  *Op tafel* (`opTafel`: het beeld van het team wijkt twee punten of meer af,
+  het vertrouwen in de pijplijn zakt drie weken, veel vertrouwen zonder
+  handtekening, twee weken brandjes, zorgen over de uitvoering, verkoop en
+  uitvoering uit de pas, niet op één lijn, te weinig mandaat, afspraken die
+  niet gebeuren, twee zware weken, wat iemand nodig heeft, gemiste weken;
+  elke regel met naam, week en cijfers), de laatste week naast elkaar, twee
+  spiegels (het team volgens de algemeen directeur naast het weekcijfer dat
+  het team zichzelf gaf; het vertrouwen naast de getekende offertes per
+  week), het logboek, de markt geteld, de maandstellingen naast elkaar en de
+  koers en risico's.
+- **Het team zonder de directie.** In het kwartaaloverzicht gaan de
+  gemiddelden, thema's en de teamgrafiek over het team zonder de directeuren
+  (`teamEvaluaties`); ingevuld en de export tellen iedereen (de export met een
+  kolom *Vragen*). De directeuren staan er wel als collega, met een label en
+  hun eigen cijfers. Het dashboard, de kop van het formulier en de
+  vrijdagmail zeggen "acht cijfers" tegen de directie.
+
+Regels in `lib/weekevaluatieDirectie.ts` met unittests; browsertest
+`e2e/directie.cjs` (twee directeuren met de rol beheerder, zoals op productie,
+naast de super admin).
 
 ## Prognose
 

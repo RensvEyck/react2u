@@ -21,26 +21,67 @@ import { maandagVan, maandVanWeek, plusWeken, weekBereik, weekNummer } from "./u
  */
 export type Moment = "week" | "maand" | "kwartaal";
 
+/**
+ * Wie welke vragen krijgt (0077). Het team (de casemanagers en de rest van de
+ * collega's) en de twee directeuren delen de kern: energie, plezier, of het
+ * werk in de tijd paste, loskomen, het weekcijfer, de knelpunten, wat nodig
+ * is en de terugblik. Zo blijven ze in één trend te lezen. Wat alleen bij
+ * dossierwerk past (emotioneel te dragen, kennis van de wet) krijgen de
+ * directeuren niet; zij krijgen vragen over hun rol. Welke set iemand heeft
+ * legt het beheer vast in weekevaluatie_rollen; de set van een ingevulde week
+ * staat in de antwoorden zelf (`vragenset`), zodat een oude week leesbaar
+ * blijft als iemand van rol wisselt.
+ */
+export type Vragenset = "team" | "algemeen_directeur" | "commercieel_directeur";
+export type DirectieRol = Exclude<Vragenset, "team">;
+export const DIRECTIE_ROLLEN: DirectieRol[] = ["algemeen_directeur", "commercieel_directeur"];
+export const VRAGENSET_LABEL: Record<Vragenset, string> = {
+  team: "Collega",
+  algemeen_directeur: "Algemeen directeur",
+  commercieel_directeur: "Commercieel directeur",
+};
+
+export function isDirectieRol(s: unknown): s is DirectieRol {
+  return s === "algemeen_directeur" || s === "commercieel_directeur";
+}
+
+/** Een onbekende of lege waarde is het team. */
+export function leesVragenset(s: unknown): Vragenset {
+  return isDirectieRol(s) ? s : "team";
+}
+
+const IEDEREEN: Vragenset[] = ["team", "algemeen_directeur", "commercieel_directeur"];
+const TEAM: Vragenset[] = ["team"];
+const DIRECTIE: Vragenset[] = ["algemeen_directeur", "commercieel_directeur"];
+const AD: Vragenset[] = ["algemeen_directeur"];
+const CD: Vragenset[] = ["commercieel_directeur"];
+
 /** Waar een vraag over gaat; zo groepeert het formulier en het overzicht. */
-export type Thema = "werkgeluk" | "druk" | "kennis" | "totaal" | "toewijding" | "blijven";
+export type Thema = "werkgeluk" | "druk" | "kennis" | "directie" | "totaal" | "toewijding" | "koers" | "blijven";
 
 export const THEMA_LABEL: Record<Thema, string> = {
   werkgeluk: "Werkgeluk",
   druk: "Druk",
   kennis: "Kennis",
+  directie: "Als directeur",
   totaal: "Alles bij elkaar",
   toewijding: "Toewijding",
+  koers: "Koers",
   blijven: "Blijven",
 };
 
-export const WEEK_SCHALEN = ["energie", "plezier", "tijd", "emotie", "herstel", "kennis", "cijfer"] as const;
-export const MAAND_SCHALEN = ["trots", "inzet", "waardering", "ruimte", "geleerd", "steun"] as const;
-export const KWARTAAL_SCHALEN = ["blijven"] as const;
+export const WEEK_SCHALEN = [
+  "energie", "plezier", "tijd", "emotie", "herstel", "kennis", "focus", "grip", "teambeeld", "pijplijn", "aansluiting", "cijfer",
+] as const;
+export const MAAND_SCHALEN = [
+  "trots", "inzet", "waardering", "ruimte", "geleerd", "steun", "eenlijn", "mandaat", "aanhetbedrijf", "afspraken", "bezetting", "aanbod",
+] as const;
+export const KWARTAAL_SCHALEN = ["blijven", "koers"] as const;
 export type Schaal = (typeof WEEK_SCHALEN)[number] | (typeof MAAND_SCHALEN)[number] | (typeof KWARTAAL_SCHALEN)[number];
 
 export const TEKST_SLEUTELS = [
-  "cijfers_toelichting", "hoogtepunt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
-  "maand_toelichting", "blijven_waarom", "kwartaal_hoogtepunt", "kwartaal_anders",
+  "cijfers_toelichting", "hoogtepunt", "besluit", "teamsignaal", "deal", "markt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week", "melding",
+  "maand_toelichting", "blijven_waarom", "risico", "teamgroei", "marktkeuze", "kwartaal_hoogtepunt", "kwartaal_anders",
 ] as const;
 export type Tekstvraag = (typeof TEKST_SLEUTELS)[number];
 
@@ -48,7 +89,7 @@ export type Tekstvraag = (typeof TEKST_SLEUTELS)[number];
 export type Blok = "cijfers" | "woorden" | "melden" | "maand" | "terugblik";
 
 export type Keuze = { sleutel: string; label: string };
-export type KeuzeVeld = "knelpunt_themas" | "kennis_themas" | "melding_soort";
+export type KeuzeVeld = "knelpunt_themas" | "kennis_themas" | "melding_soort" | "markt_themas" | "risico_themas";
 
 /** Waar je tegenaan liep, als thema: per kwartaal te tellen. */
 export const KNELPUNT_THEMAS: Keuze[] = [
@@ -80,16 +121,49 @@ export const MELDING_SOORTEN: Keuze[] = [
   { sleutel: "anders", label: "Iets anders" },
 ];
 
-export const KEUZES: Record<KeuzeVeld, Keuze[]> = { knelpunt_themas: KNELPUNT_THEMAS, kennis_themas: KENNIS_THEMAS, melding_soort: MELDING_SOORTEN };
+/**
+ * Wat de commercieel directeur in de markt hoorde: per kwartaal geteld is dat
+ * de basis voor aanbod en prijzen. Ook wat aanspreekt, niet alleen bezwaren.
+ */
+export const MARKT_THEMAS: Keuze[] = [
+  { sleutel: "prijs", label: "Prijs" },
+  { sleutel: "concurrent", label: "Concurrent of huidige arbodienst" },
+  { sleutel: "contract", label: "Contract loopt nog" },
+  { sleutel: "dienst", label: "Dienst die we missen" },
+  { sleutel: "timing", label: "Timing of budget" },
+  { sleutel: "aanspreekt", label: "Wat aanspreekt" },
+  { sleutel: "anders", label: "Iets anders" },
+];
+
+/** Het grootste risico voor het komende kwartaal, als thema: over de kwartalen heen te volgen. */
+export const RISICO_THEMAS: Keuze[] = [
+  { sleutel: "klanten", label: "Klanten en omzet" },
+  { sleutel: "bezetting", label: "Bezetting en werkdruk" },
+  { sleutel: "kwaliteit", label: "Kwaliteit en termijnen" },
+  { sleutel: "regels", label: "Wet- en regelgeving" },
+  { sleutel: "concurrentie", label: "Concurrentie" },
+  { sleutel: "systemen", label: "Systemen en gegevens" },
+  { sleutel: "anders", label: "Iets anders" },
+];
+
+export const KEUZES: Record<KeuzeVeld, Keuze[]> = {
+  knelpunt_themas: KNELPUNT_THEMAS, kennis_themas: KENNIS_THEMAS, melding_soort: MELDING_SOORTEN, markt_themas: MARKT_THEMAS, risico_themas: RISICO_THEMAS,
+};
 
 /** Keuzes waarvan er maar één mag (rondjes in plaats van vinkjes). Bewaard als lijst met één element, net als de rest. */
 export const ENKELE_KEUZE: KeuzeVeld[] = ["melding_soort"];
 
-export type SchaalVraag = {
+type Basis = {
+  /** Wie deze vraag krijgt. */
+  voor: Vragenset[];
+  /** Een andere uitleg voor een set, zonder de vraag zelf te veranderen (dan breekt de trend niet). */
+  hintVoor?: Partial<Record<Vragenset, string>>;
+};
+export type SchaalVraag = Basis & {
   sleutel: Schaal; soort: "schaal"; moment: Moment; thema: Thema;
   label: string; kort: string; hint: string; laag: string; hoog: string;
 };
-export type TekstVraag = {
+export type TekstVraag = Basis & {
   sleutel: Tekstvraag; soort: "tekst"; moment: Moment; thema: Thema; blok: Blok;
   label: string; kort: string; hint: string; voorbeeld: string;
   /** Een rij keuzes erboven, die per kwartaal geteld worden. */
@@ -116,38 +190,62 @@ const EENS = { laag: "helemaal niet mee eens", hoog: "helemaal mee eens" };
  * jsonb op deze sleutels. Een sleutel hernoemen maakt oude antwoorden onvindbaar.
  */
 export const VRAGEN: Vraag[] = [
-  // Elke week: werkgeluk, druk en kennis, plus het cijfer.
-  { sleutel: "energie", soort: "schaal", moment: "week", thema: "werkgeluk", label: "Met hoeveel energie ging je deze week aan het werk?", kort: "Energie", hint: "Niet hoe druk het was, maar hoe je erin zat.", laag: "leeg", hoog: "vol energie" },
-  { sleutel: "plezier", soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", laag: "geen", hoog: "veel" },
-  { sleutel: "tijd", soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", laag: "veel te veel", hoog: "paste ruim" },
-  { sleutel: "emotie", soort: "schaal", moment: "week", thema: "druk", label: "Hoe goed kon je de emotionele kant van je werk dragen?", kort: "Emotioneel te dragen", hint: "Gesprekken met zieke werknemers en hun werkgevers kunnen zwaar zijn.", laag: "zwaar", hoog: "goed te dragen" },
-  { sleutel: "herstel", soort: "schaal", moment: "week", thema: "druk", label: "Lukte het je om na het werk los te komen?", kort: "Loskomen na het werk", hint: "'s Avonds en in het weekend: was je hoofd ook vrij?", laag: "helemaal niet", hoog: "helemaal" },
-  { sleutel: "kennis", soort: "schaal", moment: "week", thema: "kennis", label: "Kon je met je kennis uit de voeten bij wat er op je pad kwam?", kort: "Kennis", hint: "Wetgeving, re-integratie, gesprekken, systemen.", laag: "vaak niet", hoog: "altijd" },
-  { sleutel: "cijfer", soort: "schaal", moment: "week", thema: "totaal", label: "Welk cijfer geef je deze week?", kort: "Cijfer", hint: "Alles bij elkaar.", laag: "slechte week", hoog: "topweek" },
-  { sleutel: "cijfers_toelichting", soort: "tekst", moment: "week", thema: "totaal", blok: "cijfers", label: "Wil je iets toelichten bij je cijfers?", kort: "Toelichting bij de cijfers", hint: "Waarom je energie laag was, of wat de week zo goed maakte.", voorbeeld: "Bijvoorbeeld: maandag twee ziekmeldingen tegelijk, daarna ging het beter.", bespreekbaar: true },
-  { sleutel: "hoogtepunt", soort: "tekst", moment: "week", thema: "werkgeluk", blok: "woorden", label: "Wat was je hoogtepunt van de week?", kort: "Hoogtepunt", hint: "Groot of klein. Twee zinnen zijn genoeg.", voorbeeld: "Bijvoorbeeld: twee werknemers zijn weer gestart, en de werkgever belde zelf om te bedanken.", bespreekbaar: true },
-  { sleutel: "knelpunt", soort: "tekst", moment: "week", thema: "druk", blok: "woorden", label: "Waar liep je tegenaan?", kort: "Knelpunt", hint: "Kies wat erbij past en schrijf er een zin bij. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: de bedrijfsarts was pas donderdag beschikbaar, de werkgever belde drie keer.", keuzes: "knelpunt_themas", bespreekbaar: true },
-  { sleutel: "kennis_mist", soort: "tekst", moment: "week", thema: "kennis", blok: "woorden", label: "Welke kennis miste je?", kort: "Kennis gemist", hint: "Omdat je kennis een 6 of lager kreeg: waar zat het?", voorbeeld: "Bijvoorbeeld: wanneer een loonsanctie dreigt bij een te late eerstejaarsevaluatie.", keuzes: "kennis_themas", alleenAls: { schaal: "kennis", max: 6 }, bespreekbaar: true },
-  { sleutel: "beter", soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat kon beter?", kort: "Kon beter", hint: "Bij jezelf, in het team of in hoe we werken.", voorbeeld: "Bijvoorbeeld: ik heb te lang gewacht met terugbellen.", bespreekbaar: true },
-  { sleutel: "nodig", soort: "tekst", moment: "week", thema: "werkgeluk", blok: "woorden", label: "Wat heb je nodig?", kort: "Nodig", hint: "Van React2u of van je collega's.", voorbeeld: "Bijvoorbeeld: een uur samen door de spoor 2-dossiers.", bespreekbaar: true },
-  { sleutel: "volgende_week", soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat neem je mee naar volgende week?", kort: "Volgende week", hint: "Eén ding dat je anders doet, of juist weer zo.", voorbeeld: "Bijvoorbeeld: elke ochtend eerst de terugbelverzoeken.", bespreekbaar: true },
-  { sleutel: "melding", soort: "tekst", moment: "week", thema: "totaal", blok: "melden", label: "Wil je iets melden of delen?", kort: "Gemeld of gedeeld", hint: "Een zorg, een idee, een compliment voor een collega, een vraag: alles mag, ook als het niet over deze week gaat.", voorbeeld: "Bijvoorbeeld: Susanne nam deze week twee van mijn dossiers over toen ik vastliep. Dat mag gezien worden.", keuzes: "melding_soort", bespreekbaar: false },
+  // Elke week: werkgeluk, druk en kennis (of de rol), plus het cijfer.
+  { sleutel: "energie", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Met hoeveel energie ging je deze week aan het werk?", kort: "Energie", hint: "Niet hoe druk het was, maar hoe je erin zat.", laag: "leeg", hoog: "vol energie" },
+  { sleutel: "plezier", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "werkgeluk", label: "Hoeveel plezier had je in je werk?", kort: "Plezier", hint: "In het werk zelf: de gesprekken, de dossiers, de klanten.", hintVoor: { algemeen_directeur: "In het werk zelf: de mensen, de klanten, het bouwen aan React2u.", commercieel_directeur: "In het werk zelf: de gesprekken, de klanten, het bouwen aan React2u." }, laag: "geen", hoog: "veel" },
+  { sleutel: "tijd", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "druk", label: "Paste het werk in de tijd die je had?", kort: "Werk paste in de tijd", hint: "Dossiers, telefoontjes, deadlines: kon je het af zonder te jagen?", hintVoor: { algemeen_directeur: "Overleg, klanten, mails, besluiten: kon je het af zonder te jagen?", commercieel_directeur: "Afspraken, offertes, mails, overleg: kon je het af zonder te jagen?" }, laag: "veel te veel", hoog: "paste ruim" },
+  { sleutel: "emotie", voor: TEAM, soort: "schaal", moment: "week", thema: "druk", label: "Hoe goed kon je de emotionele kant van je werk dragen?", kort: "Emotioneel te dragen", hint: "Gesprekken met zieke werknemers en hun werkgevers kunnen zwaar zijn.", laag: "zwaar", hoog: "goed te dragen" },
+  { sleutel: "herstel", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "druk", label: "Lukte het je om na het werk los te komen?", kort: "Loskomen na het werk", hint: "'s Avonds en in het weekend: was je hoofd ook vrij?", laag: "helemaal niet", hoog: "helemaal" },
+  { sleutel: "kennis", voor: TEAM, soort: "schaal", moment: "week", thema: "kennis", label: "Kon je met je kennis uit de voeten bij wat er op je pad kwam?", kort: "Kennis", hint: "Wetgeving, re-integratie, gesprekken, systemen.", laag: "vaak niet", hoog: "altijd" },
+  { sleutel: "focus", voor: DIRECTIE, soort: "schaal", moment: "week", thema: "directie", label: "Kwam je toe aan het werk waar alleen jij voor bent?", kort: "Toe aan je eigen werk", hint: "Het werk dat bij je rol hoort, in plaats van brandjes die een ander ook kan blussen.", hintVoor: { algemeen_directeur: "Koers, mensen en besluiten, in plaats van brandjes die een ander ook kan blussen.", commercieel_directeur: "Verkopen: bellen, afspraken, offertes nabellen, in plaats van brandjes die een ander ook kan blussen." }, laag: "alleen brandjes", hoog: "volop" },
+  { sleutel: "grip", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zeker ben je dat er deze week niets is blijven liggen?", kort: "Grip op de uitvoering", hint: "Termijnen, terugbelverzoeken, klantvragen, rapportages.", laag: "flinke zorgen", hoog: "alles in de hand" },
+  { sleutel: "teambeeld", voor: AD, soort: "schaal", moment: "week", thema: "directie", label: "Hoe zat het team er deze week bij, volgens jou?", kort: "Het team, volgens jou", hint: "Jouw inschatting; het overzicht zet die naast wat het team zelf invult.", laag: "zwaar", hoog: "goed" },
+  { sleutel: "pijplijn", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Hoeveel vertrouwen heb je dat wat nu openstaat ook tekent?", kort: "Vertrouwen in de pijplijn", hint: "Offertes, gesprekken, afspraken. Je gevoel; het overzicht zet het naast wat er werkelijk tekent.", laag: "weinig", hoog: "veel" },
+  { sleutel: "aansluiting", voor: CD, soort: "schaal", moment: "week", thema: "directie", label: "Past wat we verkopen bij wat het team kan waarmaken?", kort: "Verkoop past bij uitvoering", hint: "Beloftes, startdata en capaciteit: kan de uitvoering het aan?", laag: "botst", hoog: "sluit naadloos" },
+  { sleutel: "cijfer", voor: IEDEREEN, soort: "schaal", moment: "week", thema: "totaal", label: "Welk cijfer geef je deze week?", kort: "Cijfer", hint: "Alles bij elkaar.", laag: "slechte week", hoog: "topweek" },
+  { sleutel: "cijfers_toelichting", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "cijfers", label: "Wil je iets toelichten bij je cijfers?", kort: "Toelichting bij de cijfers", hint: "Waarom je energie laag was, of wat de week zo goed maakte.", voorbeeld: "Bijvoorbeeld: maandag twee ziekmeldingen tegelijk, daarna ging het beter.", bespreekbaar: true },
+  { sleutel: "hoogtepunt", voor: TEAM, soort: "tekst", moment: "week", thema: "werkgeluk", blok: "woorden", label: "Wat was je hoogtepunt van de week?", kort: "Hoogtepunt", hint: "Groot of klein. Twee zinnen zijn genoeg.", voorbeeld: "Bijvoorbeeld: twee werknemers zijn weer gestart, en de werkgever belde zelf om te bedanken.", bespreekbaar: true },
+  { sleutel: "besluit", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Welk besluit nam je deze week, en welk schuif je nog voor je uit?", kort: "Besluiten", hint: "Ook een besluit om iets níet te doen telt. Wat blijft liggen, komt op tafel.", voorbeeld: "Bijvoorbeeld: genomen: nieuwe klanten krijgen voortaan een vaste intake. Ligt nog: hoe we de klanten in het zuiden verdelen.", bespreekbaar: true },
+  { sleutel: "teamsignaal", voor: AD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat zie je in het team dat nog niet in de cijfers staat?", kort: "Wat je ziet in het team", hint: "Spanning, groei, iemand die opbloeit of stilvalt. Geen namen van zieke werknemers en geen medische details.", voorbeeld: "Bijvoorbeeld: de intakes gaan steeds zelfstandiger; de planning op dinsdag loopt telkens vast.", bespreekbaar: true },
+  { sleutel: "deal", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Welk gesprek bracht je deze week het verst, en wat maakte het verschil?", kort: "Gesprek van de week", hint: "Groot of klein: het gesprek waar je van leerde wat werkt.", voorbeeld: "Bijvoorbeeld: een bouwbedrijf wil overstappen zodra we een startdatum noemen; de rekenhulp gaf de doorslag.", bespreekbaar: true },
+  { sleutel: "markt", voor: CD, soort: "tekst", moment: "week", thema: "directie", blok: "woorden", label: "Wat hoorde je in de markt?", kort: "Uit de markt", hint: "Bezwaren, vragen, wat concurrenten doen, en wat juist goed valt. Per kwartaal geteld is dit de basis voor aanbod en prijzen.", voorbeeld: "Bijvoorbeeld: twee werkgevers vonden de opzegtermijn bij hun arbodienst een drempel om over te stappen.", keuzes: "markt_themas", bespreekbaar: true },
+  { sleutel: "knelpunt", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "druk", blok: "woorden", label: "Waar liep je tegenaan?", kort: "Knelpunt", hint: "Kies wat erbij past en schrijf er een zin bij. Niets? Laat het leeg.", voorbeeld: "Bijvoorbeeld: de bedrijfsarts was pas donderdag beschikbaar, de werkgever belde drie keer.", keuzes: "knelpunt_themas", bespreekbaar: true },
+  { sleutel: "kennis_mist", voor: TEAM, soort: "tekst", moment: "week", thema: "kennis", blok: "woorden", label: "Welke kennis miste je?", kort: "Kennis gemist", hint: "Omdat je kennis een 6 of lager kreeg: waar zat het?", voorbeeld: "Bijvoorbeeld: wanneer een loonsanctie dreigt bij een te late eerstejaarsevaluatie.", keuzes: "kennis_themas", alleenAls: { schaal: "kennis", max: 6 }, bespreekbaar: true },
+  { sleutel: "beter", voor: TEAM, soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat kon beter?", kort: "Kon beter", hint: "Bij jezelf, in het team of in hoe we werken.", voorbeeld: "Bijvoorbeeld: ik heb te lang gewacht met terugbellen.", bespreekbaar: true },
+  { sleutel: "nodig", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "werkgeluk", blok: "woorden", label: "Wat heb je nodig?", kort: "Nodig", hint: "Van React2u of van je collega's.", hintVoor: { algemeen_directeur: "Van de bestuurder, van je mededirecteur of van het team.", commercieel_directeur: "Van de bestuurder, van je mededirecteur of van het team." }, voorbeeld: "Bijvoorbeeld: een uur samen door de spoor 2-dossiers.", bespreekbaar: true },
+  { sleutel: "volgende_week", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "woorden", label: "Wat neem je mee naar volgende week?", kort: "Volgende week", hint: "Eén ding dat je anders doet, of juist weer zo.", voorbeeld: "Bijvoorbeeld: elke ochtend eerst de terugbelverzoeken.", bespreekbaar: true },
+  { sleutel: "melding", voor: IEDEREEN, soort: "tekst", moment: "week", thema: "totaal", blok: "melden", label: "Wil je iets melden of delen?", kort: "Gemeld of gedeeld", hint: "Een zorg, een idee, een compliment voor een collega, een vraag: alles mag, ook als het niet over deze week gaat.", voorbeeld: "Bijvoorbeeld: Susanne nam deze week twee van mijn dossiers over toen ik vastliep. Dat mag gezien worden.", keuzes: "melding_soort", bespreekbaar: false },
 
-  // De laatste week van de maand: toewijding en wat werkgeluk voedt.
-  { sleutel: "trots", soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik ben trots op het werk dat ik bij React2u doe.", kort: "Trots op het werk", hint: "", ...EENS },
-  { sleutel: "inzet", soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik zet me graag extra in als een werknemer of klant dat nodig heeft.", kort: "Extra inzet", hint: "", ...EENS },
-  { sleutel: "waardering", soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik voel me gewaardeerd voor wat ik doe.", kort: "Gewaardeerd", hint: "", ...EENS },
-  { sleutel: "ruimte", soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik heb ruimte om mijn dossiers op mijn eigen manier aan te pakken.", kort: "Eigen ruimte", hint: "", ...EENS },
-  { sleutel: "geleerd", soort: "schaal", moment: "maand", thema: "kennis", label: "Ik heb deze maand iets geleerd waar ik beter van werd.", kort: "Geleerd", hint: "", ...EENS },
-  { sleutel: "steun", soort: "schaal", moment: "maand", thema: "druk", label: "Ik krijg steun van collega's als het zwaar is.", kort: "Steun van collega's", hint: "", ...EENS },
-  { sleutel: "maand_toelichting", soort: "tekst", moment: "maand", thema: "toewijding", blok: "maand", label: "Wil je iets toelichten bij de maandvragen?", kort: "Toelichting maandvragen", hint: "Waarom je je wel of niet gewaardeerd voelt, wat je leerde, wie je steunde.", voorbeeld: "Bijvoorbeeld: ik leerde veel van het meelopen met de bedrijfsarts.", bespreekbaar: true },
+  // De laatste week van de maand: toewijding en wat werkgeluk voedt; voor de directie: samen, ruimte en richting.
+  { sleutel: "trots", voor: IEDEREEN, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik ben trots op het werk dat ik bij React2u doe.", kort: "Trots op het werk", hint: "", ...EENS },
+  { sleutel: "inzet", voor: TEAM, soort: "schaal", moment: "maand", thema: "toewijding", label: "Ik zet me graag extra in als een werknemer of klant dat nodig heeft.", kort: "Extra inzet", hint: "", ...EENS },
+  { sleutel: "waardering", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik voel me gewaardeerd voor wat ik doe.", kort: "Gewaardeerd", hint: "", ...EENS },
+  { sleutel: "ruimte", voor: TEAM, soort: "schaal", moment: "maand", thema: "werkgeluk", label: "Ik heb ruimte om mijn dossiers op mijn eigen manier aan te pakken.", kort: "Eigen ruimte", hint: "", ...EENS },
+  { sleutel: "geleerd", voor: TEAM, soort: "schaal", moment: "maand", thema: "kennis", label: "Ik heb deze maand iets geleerd waar ik beter van werd.", kort: "Geleerd", hint: "", ...EENS },
+  { sleutel: "steun", voor: TEAM, soort: "schaal", moment: "maand", thema: "druk", label: "Ik krijg steun van collega's als het zwaar is.", kort: "Steun van collega's", hint: "", ...EENS },
+  { sleutel: "eenlijn", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Mijn mededirecteur en ik trekken dezelfde kant op.", kort: "Eén lijn met je mededirecteur", hint: "", ...EENS },
+  { sleutel: "mandaat", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Ik heb de ruimte om te beslissen wat bij mijn rol hoort.", kort: "Ruimte om te beslissen", hint: "", ...EENS },
+  { sleutel: "aanhetbedrijf", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Ik heb deze maand aan React2u gewerkt, niet alleen erin.", kort: "Aan het bedrijf gewerkt", hint: "", ...EENS },
+  { sleutel: "afspraken", voor: DIRECTIE, soort: "schaal", moment: "maand", thema: "directie", label: "Wat we als directie afspreken, gebeurt ook.", kort: "Afspraken worden nagekomen", hint: "", ...EENS },
+  { sleutel: "bezetting", voor: AD, soort: "schaal", moment: "maand", thema: "directie", label: "Het team kan het huidige aantal klanten goed aan.", kort: "Team kan de klanten aan", hint: "", ...EENS },
+  { sleutel: "aanbod", voor: CD, soort: "schaal", moment: "maand", thema: "directie", label: "Ons aanbod en onze prijzen zijn goed uit te leggen aan werkgevers.", kort: "Aanbod goed uit te leggen", hint: "", ...EENS },
+  { sleutel: "maand_toelichting", voor: IEDEREEN, soort: "tekst", moment: "maand", thema: "toewijding", blok: "maand", label: "Wil je iets toelichten bij de maandvragen?", kort: "Toelichting maandvragen", hint: "Waarom je je wel of niet gewaardeerd voelt, wat je leerde, wie je steunde.", hintVoor: { algemeen_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde.", commercieel_directeur: "Waar jullie elkaar vinden of juist niet, wat je meer ruimte zou geven, waar je aan bouwde." }, voorbeeld: "Bijvoorbeeld: ik leerde veel van het meelopen met de bedrijfsarts.", bespreekbaar: true },
 
-  // De laatste week van het kwartaal: de terugblik voor de meeting.
-  { sleutel: "blijven", soort: "schaal", moment: "kwartaal", thema: "blijven", label: "Hoe zeker zie je jezelf over een jaar nog bij React2u?", kort: "Over een jaar nog hier", hint: "Eerlijk is fijner dan wenselijk: dit is voor het gesprek.", laag: "zeker niet", hoog: "zeker wel" },
-  { sleutel: "blijven_waarom", soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", bespreekbaar: true },
-  { sleutel: "kwartaal_hoogtepunt", soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", bespreekbaar: true },
-  { sleutel: "kwartaal_anders", soort: "tekst", moment: "kwartaal", thema: "totaal", blok: "terugblik", label: "Wat moet volgend kwartaal anders, bij jou en bij React2u?", kort: "Volgend kwartaal anders", hint: "Eén ding bij jezelf, één ding bij ons is genoeg.", voorbeeld: "Bijvoorbeeld: ik plan mijn belmomenten vaster; wij spreken af wie de nieuwe klanten intakt.", bespreekbaar: true },
+  // De laatste week van het kwartaal: de terugblik voor de meeting, in de volgorde van het formulier.
+  { sleutel: "blijven", voor: IEDEREEN, soort: "schaal", moment: "kwartaal", thema: "blijven", label: "Hoe zeker zie je jezelf over een jaar nog bij React2u?", kort: "Over een jaar nog hier", hint: "Eerlijk is fijner dan wenselijk: dit is voor het gesprek.", laag: "zeker niet", hoog: "zeker wel" },
+  { sleutel: "blijven_waarom", voor: IEDEREEN, soort: "tekst", moment: "kwartaal", thema: "blijven", blok: "terugblik", label: "Waarom?", kort: "Waarom", hint: "Wat houdt je hier, of wat zou je doen twijfelen?", voorbeeld: "Bijvoorbeeld: het team, de vrijheid in mijn dossiers, of juist de reistijd.", bespreekbaar: true },
+  { sleutel: "koers", voor: DIRECTIE, soort: "schaal", moment: "kwartaal", thema: "koers", label: "Hoe zeker ben je dat React2u dit jaar haalt wat we ons voornamen?", kort: "Vertrouwen in de koers", hint: "Klanten, omzet, kwaliteit: alles wat we aan het begin van het jaar afspraken.", laag: "weinig", hoog: "volledig" },
+  { sleutel: "risico", voor: DIRECTIE, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Wat is het grootste risico voor React2u het komende kwartaal, en wat doen we eraan?", kort: "Grootste risico", hint: "Kies het thema en schrijf er een zin bij: wat het is en wat de eerste stap is.", voorbeeld: "Bijvoorbeeld: drie grote klanten verlengen in maart; we plannen in januari met elk een evaluatie.", keuzes: "risico_themas", bespreekbaar: true },
+  { sleutel: "teamgroei", voor: AD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Waar groeit het team, en waar heeft het meer steun nodig?", kort: "Groei en steun in het team", hint: "Over ontwikkeling en werkdruk, niet over wie er ziek is.", voorbeeld: "Bijvoorbeeld: spoor 2 gaat zelfstandiger; bij de eerstejaarsevaluaties kan iedereen nog een opfrisser gebruiken.", bespreekbaar: true },
+  { sleutel: "marktkeuze", voor: CD, soort: "tekst", moment: "kwartaal", thema: "koers", blok: "terugblik", label: "Op welke werkgevers zet je volgend kwartaal in, en waarom?", kort: "Waar je op inzet", hint: "Een branche, een regio, een grootte, of partners.", voorbeeld: "Bijvoorbeeld: bouw en installatie in Brabant, 20 tot 100 man: daar tekenen we het snelst.", bespreekbaar: true },
+  { sleutel: "kwartaal_hoogtepunt", voor: IEDEREEN, soort: "tekst", moment: "kwartaal", thema: "werkgeluk", blok: "terugblik", label: "Wat was je hoogtepunt dit kwartaal?", kort: "Hoogtepunt van het kwartaal", hint: "Waar denk je aan terug?", voorbeeld: "Bijvoorbeeld: het dossier dat na acht maanden toch goed afliep.", bespreekbaar: true },
+  { sleutel: "kwartaal_anders", voor: IEDEREEN, soort: "tekst", moment: "kwartaal", thema: "totaal", blok: "terugblik", label: "Wat moet volgend kwartaal anders, bij jou en bij React2u?", kort: "Volgend kwartaal anders", hint: "Eén ding bij jezelf, één ding bij ons is genoeg.", voorbeeld: "Bijvoorbeeld: ik plan mijn belmomenten vaster; wij spreken af wie de nieuwe klanten intakt.", bespreekbaar: true },
 ];
+
+/** De uitleg bij een vraag voor deze set. */
+export function hintVan(v: Pick<Vraag, "hint" | "hintVoor">, set: Vragenset): string {
+  return v.hintVoor?.[set] ?? v.hint;
+}
 
 export const SCHALEN = VRAGEN.filter((v): v is SchaalVraag => v.soort === "schaal");
 export const TEKSTVRAGEN = VRAGEN.filter((v): v is TekstVraag => v.soort === "tekst");
@@ -175,8 +273,12 @@ export const MAX_DOELEN = 3;
 /* ---------- antwoorden ---------- */
 
 export type Antwoorden = Partial<Record<Schaal, number>> & Partial<Record<Tekstvraag, string>> & {
+  /** Welke vragen deze week gesteld zijn; zonder waarde het team. */
+  vragenset?: DirectieRol;
   knelpunt_themas?: string[];
   kennis_themas?: string[];
+  markt_themas?: string[];
+  risico_themas?: string[];
   /** Eén soort: zorg, idee, compliment, vraag of anders. */
   melding_soort?: string[];
   /** De collega wil de melding meteen naar Rens, niet pas in de kwartaalmeeting. */
@@ -228,12 +330,13 @@ export function wordtGevraagd(v: TekstVraag, a: Antwoorden): boolean {
  */
 export function leesAntwoorden(
   invoer: Record<string, string[] | undefined>,
-  context: { week: string; doelen: Pick<Doel, "id">[] },
+  context: { week: string; doelen: Pick<Doel, "id">[]; vragenset?: Vragenset },
 ): { antwoorden: Antwoorden; fouten: string[] } {
   const een = (k: string) => invoer[k]?.[0];
-  const antwoorden: Antwoorden = {};
+  const set = context.vragenset ?? "team";
+  const antwoorden: Antwoorden = set === "team" ? {} : { vragenset: set };
   const fouten: string[] = [];
-  const vragen = vragenVoorWeek(context.week);
+  const vragen = vragenVoorWeek(context.week, set);
   for (const v of vragen) {
     if (v.soort !== "schaal") continue;
     const n = cijfer(een(v.sleutel));
@@ -277,6 +380,7 @@ export function normaliseerAntwoorden(ruw: unknown): Antwoorden {
   const a: Antwoorden = {};
   if (!ruw || typeof ruw !== "object") return a;
   const o = ruw as Record<string, unknown>;
+  if (isDirectieRol(o.vragenset)) a.vragenset = o.vragenset;
   for (const v of VRAGEN) {
     const w = o[v.sleutel];
     if (v.soort === "schaal") {
@@ -374,10 +478,45 @@ export function momenten(week: string): Moment[] {
   return ["week", ...(isMaandEinde(week) ? (["maand"] as const) : []), ...(isKwartaalEinde(week) ? (["kwartaal"] as const) : [])];
 }
 
-export function vragenVoorWeek(week: string): Vraag[] {
+export function vragenVoorWeek(week: string, set: Vragenset = "team"): Vraag[] {
   const m = momenten(week);
-  return VRAGEN.filter((v) => m.includes(v.moment));
+  return VRAGEN.filter((v) => m.includes(v.moment) && v.voor.includes(set));
 }
+
+/** De vragenset van een ingevulde week. */
+export function vragensetVan(a: Pick<Antwoorden, "vragenset"> | null | undefined): Vragenset {
+  return a?.vragenset ?? "team";
+}
+
+/** De schalen van een set op een moment, in de volgorde van het formulier. */
+export function schalenVoor(set: Vragenset, moment: Moment): SchaalVraag[] {
+  return SCHALEN.filter((s) => s.moment === moment && s.voor.includes(set));
+}
+
+/** De open vragen van een set in een blok. */
+export function tekstvragenVoor(set: Vragenset, blok: Blok): TekstVraag[] {
+  return TEKSTVRAGEN.filter((t) => t.blok === blok && t.voor.includes(set));
+}
+
+const TELWOORD = ["nul", "een", "twee", "drie", "vier", "vijf", "zes", "zeven", "acht", "negen", "tien", "elf", "twaalf"];
+
+/** "zeven", "acht"; boven de twaalf het getal. */
+export function telwoord(n: number): string {
+  return TELWOORD[n] ?? String(n);
+}
+
+/** "Zeven cijfers" voor het team, "Acht cijfers" voor de directie: hoeveel er elke week gevraagd worden. */
+export function cijfersZin(set: Vragenset): string {
+  const w = telwoord(schalenVoor(set, "week").length);
+  return `${w[0].toUpperCase()}${w.slice(1)} cijfers`;
+}
+
+/** De drie lijnen in "Jouw laatste twaalf weken": het werkgeluk en wat bij de rol het meest zegt. */
+export const GRAFIEK_SCHALEN: Record<Vragenset, Schaal[]> = {
+  team: ["energie", "tijd", "kennis"],
+  algemeen_directeur: ["energie", "focus", "grip"],
+  commercieel_directeur: ["energie", "focus", "pijplijn"],
+};
 
 /* ---------- kwartalen ---------- */
 
@@ -673,16 +812,20 @@ export function meldingMail(naam: string, week: string, soort: string | null, te
 export type MaandRij = { sleutel: Schaal; label: string; kort: string; thema: Thema; waarden: (number | null)[] };
 
 /** De maandvragen van één collega per maand van het kwartaal (uit de laatste week van elke maand). */
-export function maandOverzicht(evaluaties: Pick<Evaluatie, "week" | "antwoorden">[], k: Kwartaal): { maanden: string[]; rijen: MaandRij[]; ingevuld: number } {
+export function maandOverzicht(
+  evaluaties: Pick<Evaluatie, "week" | "antwoorden">[],
+  k: Kwartaal,
+  set: Vragenset = "team",
+): { maanden: string[]; rijen: MaandRij[]; ingevuld: number } {
   const maanden = maandenInKwartaal(k);
+  const schalen = schalenVoor(set, "maand");
   const perMaand = new Map<string, Antwoorden>();
   for (const e of evaluaties) {
     if (!isMaandEinde(e.week)) continue;
-    if (MAAND_SCHALEN.some((s) => typeof e.antwoorden[s] === "number")) perMaand.set(maandVanWeek(e.week), e.antwoorden);
+    if (schalen.some((s) => typeof e.antwoorden[s.sleutel] === "number")) perMaand.set(maandVanWeek(e.week), e.antwoorden);
   }
-  const rijen = MAAND_SCHALEN.map((s) => {
-    const v = vraag(s);
-    return { sleutel: s, label: v.label, kort: v.kort, thema: v.thema, waarden: maanden.map((m) => perMaand.get(m)?.[s] ?? null) };
+  const rijen = schalen.map((v) => {
+    return { sleutel: v.sleutel, label: v.label, kort: v.kort, thema: v.thema, waarden: maanden.map((m) => perMaand.get(m)?.[v.sleutel] ?? null) };
   });
   return { maanden, rijen, ingevuld: maanden.filter((m) => perMaand.has(m)).length };
 }
@@ -780,18 +923,19 @@ export const WAARVOOR =
   "Je antwoorden zijn om inzicht te houden en samen te blijven verbeteren, nooit voor beoordeling of salaris. We vragen naar je werk, niet naar je gezondheid.";
 
 /** De vriendelijke mail van vrijdagmiddag. Kort: het invullen zelf duurt twee minuten. */
-export function herinnering(voornaam: string | null, week: string, open: { vorigeWeekOok: boolean }): Herinnering {
+export function herinnering(voornaam: string | null, week: string, open: { vorigeWeekOok: boolean }, set: Vragenset = "team"): Herinnering {
   const nr = weekNummer(week).week;
+  const maand = telwoord(schalenVoor(set, "maand").length);
   const extra = isKwartaalEinde(week)
-    ? "Het is de laatste week van het kwartaal: er staan ook zes maandvragen en een korte terugblik in, die neem je mee naar de kwartaalmeeting."
+    ? `Het is de laatste week van het kwartaal: er staan ook ${maand} maandvragen en een korte terugblik in, die neem je mee naar de kwartaalmeeting.`
     : isMaandEinde(week)
-      ? "Het is de laatste week van de maand: er staan ook zes korte maandvragen in."
+      ? `Het is de laatste week van de maand: er staan ook ${maand} korte maandvragen in.`
       : null;
   return {
     onderwerp: `Hoe was je week ${nr}?`,
     aanhef: `Hoi${voornaam ? ` ${voornaam}` : ""},`,
     alineas: [
-      `Het is vrijdagmiddag: tijd voor je weekevaluatie van week ${nr} (${weekBereik(week)}). Zeven cijfers en een paar zinnen, dat is twee minuten werk. Je kunt hem tot en met zondag ${weekBereikDag(sluitOp(week))} nog aanpassen.`,
+      `Het is vrijdagmiddag: tijd voor je weekevaluatie van week ${nr} (${weekBereik(week)}). ${cijfersZin(set)} en een paar zinnen, dat is twee minuten werk. Je kunt hem tot en met zondag ${weekBereikDag(sluitOp(week))} nog aanpassen.`,
       ...(extra ? [extra] : []),
       open.vorigeWeekOok ? "Vorige week staat ook nog open; die kun je in hetzelfde scherm invullen." : WAARVOOR,
       "Fijn weekend!",
@@ -819,6 +963,8 @@ export type ExportInvoer = {
   uren: Map<string, { declarabel: number; afwezig: number }>;
   /** De doelen van het kwartaal, voor de kolom met voortgang. */
   doelen: Doel[];
+  /** De huidige vragenset per user_id (0077), voor de weken die nog niet ingevuld zijn. */
+  vragensets?: Map<string, Vragenset>;
   vandaag: string;
 };
 
@@ -826,14 +972,16 @@ const WEEK_VRAGEN = SCHALEN.filter((s) => s.moment === "week");
 const MAAND_VRAGEN = SCHALEN.filter((s) => s.moment === "maand");
 
 export const EXPORT_KOP = [
-  "Collega", "E-mail", "Jaar", "Week", "Periode", "Status",
+  "Collega", "E-mail", "Jaar", "Week", "Periode", "Status", "Vragen",
   ...WEEK_VRAGEN.map((s) => s.kort),
   "Toelichting bij de cijfers",
-  "Hoogtepunt", "Knelpunt", "Knelpuntthema's", "Kennis gemist", "Kennisthema's", "Kon beter", "Nodig", "Volgende week",
+  "Hoogtepunt", "Besluiten", "Wat je ziet in het team", "Gesprek van de week", "Uit de markt", "Marktthema's",
+  "Knelpunt", "Knelpuntthema's", "Kennis gemist", "Kennisthema's", "Kon beter", "Nodig", "Volgende week",
   "Soort melding", "Gemeld of gedeeld", "Meteen doorgestuurd",
   "Voortgang doelen", "Te bespreken",
   ...MAAND_VRAGEN.map((s) => s.kort), "Toelichting maandvragen",
-  "Over een jaar nog hier", "Waarom", "Hoogtepunt van het kwartaal", "Volgend kwartaal anders",
+  "Over een jaar nog hier", "Waarom", "Vertrouwen in de koers", "Grootste risico", "Risicothema's", "Groei en steun in het team", "Waar je op inzet",
+  "Hoogtepunt van het kwartaal", "Volgend kwartaal anders",
   "Twee zware weken", "Declarabele uren", "Uren afwezig", "Ingevuld op",
 ];
 
@@ -860,12 +1008,16 @@ export function exportRijen(i: ExportInvoer): string[][] {
       const u = i.uren.get(`${d.user_id}|${w}`);
       const s = sig.get(`${d.user_id}|${w}`);
       const { jaar, week } = weekNummer(w);
+      const set = e ? vragensetVan(a) : (i.vragensets?.get(d.user_id) ?? "team");
       rijen.push([
         naam, d.email, String(jaar), String(week), weekBereik(w),
         e ? "ingevuld" : stand === "open" ? "nog open" : "gemist",
+        VRAGENSET_LABEL[set],
         ...WEEK_VRAGEN.map((v) => getal(a[v.sleutel])),
         a.cijfers_toelichting || "",
-        a.hoogtepunt || "", a.knelpunt || "",
+        a.hoogtepunt || "", a.besluit || "", a.teamsignaal || "", a.deal || "", a.markt || "",
+        (a.markt_themas ?? []).map((t) => keuzeLabel("markt_themas", t)).join(", "),
+        a.knelpunt || "",
         (a.knelpunt_themas ?? []).map((t) => keuzeLabel("knelpunt_themas", t)).join(", "),
         a.kennis_mist || "",
         (a.kennis_themas ?? []).map((t) => keuzeLabel("kennis_themas", t)).join(", "),
@@ -876,7 +1028,9 @@ export function exportRijen(i: ExportInvoer): string[][] {
         Object.entries(a.doelen ?? {}).filter(([id]) => doelTitel.has(id)).map(([id, v]) => `${doelTitel.get(id)}: ${v.cijfer}${v.tekst ? ` (${v.tekst})` : ""}`).join("; "),
         (a.bespreken ?? []).map((k) => vraag(k).kort).join(", "),
         ...MAAND_VRAGEN.map((v) => getal(a[v.sleutel])), a.maand_toelichting || "",
-        getal(a.blijven), a.blijven_waarom || "", a.kwartaal_hoogtepunt || "", a.kwartaal_anders || "",
+        getal(a.blijven), a.blijven_waarom || "",
+        getal(a.koers), a.risico || "", (a.risico_themas ?? []).map((t) => keuzeLabel("risico_themas", t)).join(", "), a.teamgroei || "", a.marktkeuze || "",
+        a.kwartaal_hoogtepunt || "", a.kwartaal_anders || "",
         s ? schalenZin(s.schalen) : "",
         u ? getal(u.declarabel) : "", u ? getal(u.afwezig) : "",
         e ? e.updated_at.slice(0, 10) : "",

@@ -24,7 +24,8 @@ import { haalVerkoop, verkoopOverzicht } from "@/lib/opvolgenDb";
 import VerkoopBlok from "@/components/admin/VerkoopBlok";
 import { datumOver } from "@/lib/offertes";
 import {
-  kwartaalSleutel, kwartaalVanWeek, normaliseerAntwoorden, openWeken, schalenZin, sluitOp, verloop, VERLOOP_SCHALEN, weekBereikDag, weekKort, wekenInKwartaal,
+  cijfersZin, kwartaalSleutel, kwartaalVanWeek, leesVragenset, normaliseerAntwoorden, openWeken, schalenZin, sluitOp, verloop, VERLOOP_SCHALEN, weekBereikDag,
+  weekKort, wekenInKwartaal,
 } from "@/lib/weekevaluatie";
 import MijnVerloop from "@/components/admin/MijnVerloop";
 import { InwerkreisKaart } from "@/components/admin/inwerk/Reis";
@@ -208,6 +209,10 @@ export default async function AdminDashboard() {
   // Zonder de tabel (vóór 0044) is er een fout en geen data; dan tonen we niets.
   const evalIngevuld = new Set((((evalRes as { data?: { week: string }[] | null }).data) || []).map((r) => r.week));
   const evalOpen = can("weekevaluatie") && !(evalRes as { error?: unknown }).error ? openEvalWeken.filter((w) => !evalIngevuld.has(w)) : [];
+  // De directie krijgt acht cijfers in plaats van zeven (0077); vóór de migratie is iedereen het team.
+  const eigenSet = evalOpen.length
+    ? leesVragenset(((await sb.from("weekevaluatie_rollen").select("rol").eq("user_id", admin.userId).maybeSingle()).data as { rol?: string } | null)?.rol)
+    : "team";
   const team = await teamRes;
   const zwareWeken = team?.signalen ?? [];
   const inwerk = await inwerkRes;
@@ -274,7 +279,7 @@ export default async function AdminDashboard() {
                 ? `Je weekevaluatie van week ${weekNummer(evalOpen[0]).week} staat nog open`
                 : `Je weekevaluaties van week ${evalOpen.map((w) => weekNummer(w).week).join(" en ")} staan nog open`}
             </span>
-            <span className="block text-[12.5px] text-black/45">Zeven cijfers en een paar zinnen. Week {weekNummer(evalOpen[0]).week} kun je nog aanpassen tot en met zondag {weekBereikDag(sluitOp(evalOpen[0]))}.</span>
+            <span className="block text-[12.5px] text-black/45">{cijfersZin(eigenSet)} en een paar zinnen. Week {weekNummer(evalOpen[0]).week} kun je nog aanpassen tot en met zondag {weekBereikDag(sluitOp(evalOpen[0]))}.</span>
           </span>
           <span className="abtn !py-2 text-[13.5px]">Invullen</span>
         </Link>

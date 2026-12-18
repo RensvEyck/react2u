@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALLE_SCHALEN, bespreekpunten, cijferTekst, deelname, deelnemers, doelenVan, doelStanden, EXPORT_KOP, exportNaam, exportRijen, gemiddelde, gemiddelden,
+  ALLE_SCHALEN, bespreekpunten, cijfersZin, cijferTekst, GRAFIEK_SCHALEN, hintVan, leesVragenset, schalenVoor, tekstvragenVoor, deelname, deelnemers, doelenVan, doelStanden, EXPORT_KOP, exportNaam, exportRijen, gemiddelde, gemiddelden,
   herinnering, isKwartaalEinde, isMaandEinde, kwartaalLabel, kwartaalSleutel, kwartaalVanDatum, kwartaalVanWeek, leesAntwoorden, leesKwartaal,
   maandenInKwartaal, maandOverzicht, magWijzigen, meldingen, meldingInhoud, meldingMail, momenten, normaliseerAntwoorden, openWeken, perWeek,
-  plusKwartalen, SCHALEN, schalenZin, signaal, signaalMail, signalen, sluitOp, teksten, telKeuzes, TEKSTVRAGEN, teltVoor, trend, trendTekst, VRAGEN,
+  plusKwartalen, schalenZin, signaal, signaalMail, signalen, sluitOp, teksten, telKeuzes, TEKSTVRAGEN, teltVoor, trend, trendTekst, VRAGEN,
   verloop, VERLOOP_SCHALEN,
   vragenVoorWeek, weekStand, weekTitel, wekenInKwartaal, wieHerinneren, wieVuldeIn, zwaarsteWeken, type Antwoorden, type Deelnemer, type Doel, type Evaluatie,
 } from "./weekevaluatie";
@@ -27,17 +27,56 @@ const WEEK_53 = "2026-12-28";
 const DOEL = "11111111-2222-4333-8444-555555555555";
 
 describe("de vragen", () => {
-  it("heeft zeven weekschalen, zes maandvragen en een terugblik per kwartaal, elk met een unieke sleutel", () => {
-    expect(SCHALEN.filter((s) => s.moment === "week").map((s) => s.sleutel)).toEqual(["energie", "plezier", "tijd", "emotie", "herstel", "kennis", "cijfer"]);
-    expect(SCHALEN.filter((s) => s.moment === "maand").map((s) => s.sleutel)).toEqual(["trots", "inzet", "waardering", "ruimte", "geleerd", "steun"]);
-    expect(VRAGEN.filter((v) => v.moment === "kwartaal").map((v) => v.sleutel)).toEqual(["blijven", "blijven_waarom", "kwartaal_hoogtepunt", "kwartaal_anders"]);
+  const sleutels = (set: Parameters<typeof schalenVoor>[0], moment: Parameters<typeof schalenVoor>[1]) => schalenVoor(set, moment).map((s) => s.sleutel);
+  const kwartaal = (set: string) => VRAGEN.filter((v) => v.moment === "kwartaal" && v.voor.includes(set as never)).map((v) => v.sleutel);
+
+  it("heeft voor het team zeven weekschalen, zes maandvragen en een terugblik per kwartaal, elk met een unieke sleutel", () => {
+    expect(sleutels("team", "week")).toEqual(["energie", "plezier", "tijd", "emotie", "herstel", "kennis", "cijfer"]);
+    expect(sleutels("team", "maand")).toEqual(["trots", "inzet", "waardering", "ruimte", "geleerd", "steun"]);
+    expect(kwartaal("team")).toEqual(["blijven", "blijven_waarom", "kwartaal_hoogtepunt", "kwartaal_anders"]);
     expect(new Set(VRAGEN.map((v) => v.sleutel)).size).toBe(VRAGEN.length);
     // Alles mag mee naar de kwartaalmeeting, behalve de melding: die heeft een eigen plek op de agenda.
     expect(TEKSTVRAGEN.filter((t) => !t.bespreekbaar).map((t) => t.sleutel)).toEqual(["melding"]);
   });
 
+  it("geeft de directie acht weekcijfers over haar rol, met het werkgeluk en het weekcijfer gelijk aan het team", () => {
+    expect(sleutels("algemeen_directeur", "week")).toEqual(["energie", "plezier", "tijd", "herstel", "focus", "grip", "teambeeld", "cijfer"]);
+    expect(sleutels("commercieel_directeur", "week")).toEqual(["energie", "plezier", "tijd", "herstel", "focus", "pijplijn", "aansluiting", "cijfer"]);
+    expect(sleutels("algemeen_directeur", "maand")).toEqual(["trots", "eenlijn", "mandaat", "aanhetbedrijf", "afspraken", "bezetting"]);
+    expect(sleutels("commercieel_directeur", "maand")).toEqual(["trots", "eenlijn", "mandaat", "aanhetbedrijf", "afspraken", "aanbod"]);
+    expect(kwartaal("algemeen_directeur")).toEqual(["blijven", "blijven_waarom", "koers", "risico", "teamgroei", "kwartaal_hoogtepunt", "kwartaal_anders"]);
+    expect(kwartaal("commercieel_directeur")).toEqual(["blijven", "blijven_waarom", "koers", "risico", "marktkeuze", "kwartaal_hoogtepunt", "kwartaal_anders"]);
+    // Elke vraag is voor iemand, en gedeelde vragen houden één sleutel en één label, zodat de trends doorlopen.
+    for (const v of VRAGEN) expect(v.voor.length).toBeGreaterThan(0);
+    expect(cijfersZin("team")).toBe("Zeven cijfers");
+    expect(cijfersZin("algemeen_directeur")).toBe("Acht cijfers");
+    expect(cijfersZin("commercieel_directeur")).toBe("Acht cijfers");
+    for (const set of ["team", "algemeen_directeur", "commercieel_directeur"] as const) {
+      expect(GRAFIEK_SCHALEN[set].every((s) => sleutels(set, "week").includes(s))).toBe(true);
+    }
+  });
+
+  it("geeft een eigen uitleg per rol waar die verschilt, en anders de gewone", () => {
+    const focus = VRAGEN.find((v) => v.sleutel === "focus")!;
+    expect(hintVan(focus, "algemeen_directeur")).toContain("Koers");
+    expect(hintVan(focus, "commercieel_directeur")).toContain("offertes");
+    const energie = VRAGEN.find((v) => v.sleutel === "energie")!;
+    expect(hintVan(energie, "algemeen_directeur")).toBe(energie.hint);
+    expect(leesVragenset("algemeen_directeur")).toBe("algemeen_directeur");
+    expect(leesVragenset("baas")).toBe("team");
+    expect(leesVragenset(null)).toBe("team");
+  });
+
+  it("geeft per rol de open vragen die erbij horen", () => {
+    const woorden = (set: Parameters<typeof tekstvragenVoor>[0]) => tekstvragenVoor(set, "woorden").map((t) => t.sleutel);
+    expect(woorden("team")).toEqual(["hoogtepunt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week"]);
+    expect(woorden("algemeen_directeur")).toEqual(["besluit", "teamsignaal", "knelpunt", "nodig", "volgende_week"]);
+    expect(woorden("commercieel_directeur")).toEqual(["deal", "markt", "knelpunt", "nodig", "volgende_week"]);
+    expect(tekstvragenVoor("commercieel_directeur", "melden").map((t) => t.sleutel)).toEqual(["melding"]);
+  });
+
   it("heeft vrije velden bij de cijfers, in eigen woorden, bij de maandvragen en een veld om iets te melden", () => {
-    const per = (blok: string) => TEKSTVRAGEN.filter((t) => t.blok === blok).map((t) => t.sleutel);
+    const per = (blok: string) => TEKSTVRAGEN.filter((t) => t.blok === blok && t.voor.includes("team")).map((t) => t.sleutel);
     expect(per("cijfers")).toEqual(["cijfers_toelichting"]);
     expect(per("woorden")).toEqual(["hoogtepunt", "knelpunt", "kennis_mist", "beter", "nodig", "volgende_week"]);
     expect(per("melden")).toEqual(["melding"]);
@@ -46,7 +85,7 @@ describe("de vragen", () => {
   });
 
   it("vraagt niets over gezondheid", () => {
-    const alles = VRAGEN.map((v) => `${v.label} ${v.hint}`).join(" ").toLowerCase();
+    const alles = VRAGEN.map((v) => `${v.label} ${v.hint} ${Object.values(v.hintVoor ?? {}).join(" ")}`).join(" ").toLowerCase();
     for (const woord of ["klacht", "slaap", "ziek ben", "medicijn", "pijn"]) expect(alles).not.toContain(woord);
   });
 
@@ -62,11 +101,47 @@ describe("de vragen", () => {
     expect(momenten(WEEK_48)).toEqual(["week", "maand"]);
     expect(momenten(WEEK_53)).toEqual(["week", "maand", "kwartaal"]);
     expect(vragenVoorWeek(WEEK_47)).toHaveLength(15);
-    expect(vragenVoorWeek(WEEK_53)).toHaveLength(VRAGEN.length);
+    expect(vragenVoorWeek(WEEK_53)).toHaveLength(VRAGEN.filter((v) => v.voor.includes("team")).length);
+    for (const set of ["algemeen_directeur", "commercieel_directeur"] as const) {
+      expect(vragenVoorWeek(WEEK_47, set).every((v) => v.moment === "week" && v.voor.includes(set))).toBe(true);
+      expect(vragenVoorWeek(WEEK_53, set)).toHaveLength(VRAGEN.filter((v) => v.voor.includes(set)).length);
+    }
   });
 });
 
 describe("het formulier lezen", () => {
+  const AD_OK = { energie: "7", plezier: "8", tijd: "5", herstel: "6", focus: "4", grip: "8", teambeeld: "6", cijfer: "7" };
+
+  it("leest de vragen van de algemeen directeur en legt de set vast", () => {
+    const { antwoorden, fouten } = leesAntwoorden(
+      formulier({ ...AD_OK, emotie: "2", besluit: " Tweede casemanager aannemen ", teamsignaal: "Nadja stil", hoogtepunt: "niet gevraagd" }),
+      { week: WEEK_47, doelen: [], vragenset: "algemeen_directeur" },
+    );
+    expect(fouten).toEqual([]);
+    expect(antwoorden.vragenset).toBe("algemeen_directeur");
+    expect(antwoorden.focus).toBe(4);
+    expect(antwoorden.besluit).toBe("Tweede casemanager aannemen");
+    // Wat niet bij de rol hoort, wordt niet bewaard, ook als het meekomt.
+    expect(antwoorden.emotie).toBeUndefined();
+    expect(antwoorden.hoogtepunt).toBeUndefined();
+    // Zonder de eigen schalen geen opslaan.
+    expect(leesAntwoorden(formulier({ ...WEEK_OK }), { week: WEEK_47, doelen: [], vragenset: "algemeen_directeur" }).fouten).toEqual(
+      expect.arrayContaining(["focus", "grip", "teambeeld"]),
+    );
+  });
+
+  it("leest de marktthema's van de commercieel directeur en bewaart geen set voor het team", () => {
+    const { antwoorden, fouten } = leesAntwoorden(
+      formulier({ energie: "6", plezier: "7", tijd: "6", herstel: "6", focus: "7", pijplijn: "8", aansluiting: "5", cijfer: "7", markt: "Prijs te hoog", markt_themas: ["prijs", "onzin", "concurrent"] }),
+      { week: WEEK_47, doelen: [], vragenset: "commercieel_directeur" },
+    );
+    expect(fouten).toEqual([]);
+    expect(antwoorden.markt_themas).toEqual(["prijs", "concurrent"]);
+    expect(leesAntwoorden(formulier(WEEK_OK), { week: WEEK_47, doelen: [] }).antwoorden.vragenset).toBeUndefined();
+    expect(normaliseerAntwoorden({ vragenset: "commercieel_directeur", pijplijn: 8 }).vragenset).toBe("commercieel_directeur");
+    expect(normaliseerAntwoorden({ vragenset: "koning" }).vragenset).toBeUndefined();
+  });
+
   it("leest een gewone week: schalen verplicht, tekst bijgeknipt, leeg weggelaten", () => {
     const { antwoorden, fouten } = leesAntwoorden(formulier({ ...WEEK_OK, hoogtepunt: "  Twee gestart.  ", knelpunt: "", trots: "9" }), { week: WEEK_47, doelen: [] });
     expect(fouten).toEqual([]);
@@ -396,6 +471,9 @@ describe("wie doet mee en wie miste", () => {
     expect(herinnering(null, WEEK_47, { vorigeWeekOok: true }).alineas[1]).toContain("Vorige week staat ook nog open");
     expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }).alineas[1]).toContain("laatste week van de maand");
     expect(herinnering(null, WEEK_53, { vorigeWeekOok: false }).alineas[1]).toContain("laatste week van het kwartaal");
+    expect(h.alineas[0]).toContain("Zeven cijfers");
+    expect(herinnering("Cindy", WEEK_47, { vorigeWeekOok: false }, "algemeen_directeur").alineas[0]).toContain("Acht cijfers");
+    expect(herinnering(null, WEEK_48, { vorigeWeekOok: false }, "commercieel_directeur").alineas[1]).toContain("zes korte maandvragen");
   });
 });
 
@@ -420,6 +498,8 @@ describe("export", () => {
       vandaag: "2026-11-18",
     });
     const kol = (rij: string[], naam: string) => rij[EXPORT_KOP.indexOf(naam)];
+    expect(new Set(EXPORT_KOP).size).toBe(EXPORT_KOP.length);
+    expect(kol(rijen[1], "Vragen")).toBe("Collega");
     expect(rijen[0]).toEqual(EXPORT_KOP);
     expect(rijen).toHaveLength(5); // kop + week 44 tot en met 47 van Noor; Rens doet niet mee, week 48 is toekomst
     expect(kol(rijen[1], "Status")).toBe("gemist");
@@ -440,5 +520,26 @@ describe("export", () => {
     expect(kol(w46, "Twee zware weken")).toBe("energie en werk paste in de tijd");
     expect(kol(w46, "Declarabele uren")).toBe("27,5");
     expect(kol(rijen[4], "Status")).toBe("nog open");
+  });
+
+  it("zet bij de directie de set en haar eigen antwoorden in de rij, ook in een week die nog openstaat", () => {
+    const CINDY: Deelnemer = { user_id: "cindy", email: "cindy@react2u.test", rol: "beheerder", sinds: "2026-01-01" };
+    const rijen = exportRijen({
+      deelnemers: [CINDY],
+      evaluaties: [ev("cindy", "2026-11-09", { vragenset: "commercieel_directeur", pijplijn: 8, deal: "Bouwbedrijf tekent", markt: "Prijs", markt_themas: ["prijs"] })],
+      weken: ["2026-11-09", "2026-11-16"],
+      namen: new Map([["cindy", "Cindy"]]),
+      uren: new Map(),
+      doelen: [],
+      vragensets: new Map([["cindy", "commercieel_directeur"]]),
+      vandaag: "2026-11-18",
+    });
+    const kol = (rij: string[], naam: string) => rij[EXPORT_KOP.indexOf(naam)];
+    expect(kol(rijen[1], "Vragen")).toBe("Commercieel directeur");
+    expect(kol(rijen[1], "Vertrouwen in de pijplijn")).toBe("8");
+    expect(kol(rijen[1], "Gesprek van de week")).toBe("Bouwbedrijf tekent");
+    expect(kol(rijen[1], "Marktthema's")).toBe("Prijs");
+    expect(kol(rijen[2], "Status")).toBe("nog open");
+    expect(kol(rijen[2], "Vragen")).toBe("Commercieel directeur");
   });
 });

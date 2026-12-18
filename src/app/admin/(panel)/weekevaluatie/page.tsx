@@ -5,9 +5,11 @@ import { isMissingTable } from "@/lib/dbErrors";
 import { datumOver } from "@/lib/offertes";
 import { cel, maandagVan, plusWeken, type Medewerker, type UrenRij } from "@/lib/uren";
 import {
-  cijferTekst, doelenVan, heeftTekst, isKwartaalEinde, isMaandEinde, keuzeLabel, kwartaalLabel, kwartaalVanWeek, normaliseerAntwoorden, openWeken,
-  SCHALEN, TEKSTVRAGEN, WAARVOOR, weekKort, weekStand, weekTitel, type Doel, type Evaluatie,
+  cijfersZin, cijferTekst, doelenVan, GRAFIEK_SCHALEN, heeftTekst, isKwartaalEinde, isMaandEinde, keuzeLabel, kwartaalLabel, kwartaalVanWeek, leesVragenset,
+  normaliseerAntwoorden, openWeken, schalenVoor, TEKSTVRAGEN, vraag, vragensetVan, VRAGENSET_LABEL, WAARVOOR, weekKort, weekStand, weekTitel,
+  type Doel, type Evaluatie, type Vragenset,
 } from "@/lib/weekevaluatie";
+import { haalFeiten } from "@/lib/weekevaluatieDb";
 import { MigratieNodig } from "@/components/admin/Kerncijfer";
 import { inMijnReact2u } from "@/lib/weergave";
 import { KLEUR, Staven } from "@/components/admin/Grafiek";
@@ -22,7 +24,6 @@ import WeekevaluatieForm, { type UrenVanWeek } from "@/components/admin/Weekeval
  */
 
 const GESCHIEDENIS = 26;
-const WEEK_SCHALEN = SCHALEN.filter((s) => s.moment === "week");
 
 const MOMENT = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Amsterdam" });
 
@@ -37,12 +38,14 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
   const sinds = plusWeken(deze, -GESCHIEDENIS);
   const k = kwartaalVanWeek(gekozen);
 
-  const [e, m, d] = await Promise.all([
+  const [e, m, d, r] = await Promise.all([
     sb.from("weekevaluaties").select("*").eq("user_id", admin.userId).gte("week", sinds).order("week", { ascending: false }),
     // Vóór 0044 heeft medewerkers geen user_id; dan gewoon geen uren erbij.
     sb.from("medewerkers").select("*").eq("user_id", admin.userId).maybeSingle(),
     // Vóór 0045 bestaat de tabel niet: dan geen doelen.
     sb.from("weekevaluatie_doelen").select("*").eq("user_id", admin.userId).eq("jaar", k.jaar).eq("kwartaal", k.kwartaal),
+    // Vóór 0077 bestaat de tabel niet: dan is iedereen het team.
+    sb.from("weekevaluatie_rollen").select("rol").eq("user_id", admin.userId).maybeSingle(),
   ]);
   if (isMissingTable(e.error)) {
     return (
@@ -70,12 +73,17 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
   const stand = weekStand(gekozen, vandaag);
   const huidige = perWeek.get(gekozen) || null;
   const toekomst = stand === "toekomst";
+  // Een open week krijgt de vragen van de rol van nu; een gesloten week blijft zoals hij is ingevuld.
+  const mijnSet: Vragenset = leesVragenset(r.error ? null : (r.data as { rol?: string } | null)?.rol);
+  const set: Vragenset = stand === "open" ? mijnSet : vragensetVan(huidige?.antwoorden);
+  const feiten = stand === "open" && set !== "team" ? await haalFeiten(sb, set, gekozen, vandaag) : null;
 
   // De grafiek: de laatste twaalf weken tot en met deze week, op werkgeluk, druk en kennis.
   const grafiekWeken = Array.from({ length: 12 }, (_, i) => plusWeken(deze, i - 11));
+  const lijnen = GRAFIEK_SCHALEN[mijnSet];
   const grafiek = grafiekWeken.map((w) => {
     const a = perWeek.get(w)?.antwoorden || {};
-    return { key: w, label: weekKort(w), titel: weekTitel(w), waarden: { energie: a.energie || 0, tijd: a.tijd || 0, kennis: a.kennis || 0 } };
+    return { key: w, label: weekKort(w), titel: weekTitel(w), waarden: Object.fromEntries(lijnen.map((s) => [s, a[s] || 0])) };
   });
   const heeftGrafiek = evaluaties.some((x) => grafiekWeken.includes(x.week));
 
@@ -86,7 +94,7 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <Kop kanOverzicht={kanOverzicht} />
+      <Kop kanOverzicht={kanOverzicht} set={mijnSet} />
 
       <p className="flex items-start gap-2.5 rounded-2xl bg-[#eef0ff] px-4 py-3 text-[13.5px] leading-relaxed text-[#312e82]">
         <LuShieldCheck className="mt-0.5 shrink-0 text-[15px]" /> {WAARVOOR}
@@ -139,6 +147,8 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
             bijgewerkt={huidige ? MOMENT.format(new Date(huidige.updated_at)) : null}
             uren={urenVan(gekozen)}
             doelen={doelen.map(({ id, titel, toelichting }) => ({ id, titel, toelichting }))}
+            vragenset={set}
+            feiten={feiten}
           />
         )}
       </section>
@@ -156,15 +166,11 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
         <section className="acard p-6" aria-labelledby="grafiek-kop">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="grafiek-kop" className="font-heading text-[16px] font-bold text-[#312e82]">Jouw laatste twaalf weken</h2>
-            <p className="text-[12.5px] text-black/40">Energie, of het werk in de tijd paste, en je kennis. Een lege week is een week zonder evaluatie.</p>
+            <p className="text-[12.5px] text-black/40">{lijnen.map((s, i) => (i ? vraag(s).kort.toLowerCase() : vraag(s).kort)).join(", ").replace(/, ([^,]*)$/, " en $1")}. Een lege week is een week zonder evaluatie.</p>
           </div>
           <Staven
-            titel="Jouw energie, tijd en kennis per week, laatste twaalf weken"
-            reeksen={[
-              { key: "energie", label: "Energie", kleur: KLEUR.aqua },
-              { key: "tijd", label: "Werk paste in de tijd", kleur: KLEUR.geel },
-              { key: "kennis", label: "Kennis", kleur: KLEUR.violet },
-            ]}
+            titel={`Jouw ${lijnen.map((s) => vraag(s).kort.toLowerCase()).join(", ")} per week, laatste twaalf weken`}
+            reeksen={lijnen.map((s, i) => ({ key: s, label: vraag(s).kort, kleur: [KLEUR.aqua, KLEUR.geel, KLEUR.violet][i] }))}
             punten={grafiek}
             gestapeld={false}
             formaat={(n) => cijferTekst(n)}
@@ -198,7 +204,7 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 px-6 py-3 hover:bg-[#fafafd] [&::-webkit-details-marker]:hidden">
                       <span className="text-[14.5px] font-semibold text-[#1c1a4e]">{weekTitel(w)}</span>
                       <span className="flex flex-wrap gap-x-3 text-[12.5px] tabular-nums text-black/50">
-                        {WEEK_SCHALEN.map((s) => (
+                        {schalenVoor(vragensetVan(a), "week").map((s) => (
                           <span key={s.sleutel}>{s.kort.toLowerCase()} <span className="font-semibold text-[#1c1a4e]">{cijferTekst(a[s.sleutel])}</span></span>
                         ))}
                       </span>
@@ -228,12 +234,15 @@ export default async function Weekevaluatie({ searchParams }: { searchParams: Pr
   );
 }
 
-function Kop({ kanOverzicht = false }: { kanOverzicht?: boolean }) {
+function Kop({ kanOverzicht = false, set = "team" }: { kanOverzicht?: boolean; set?: Vragenset }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="font-heading text-[26px] font-bold text-[#312e82]">Mijn weekevaluatie</h1>
-        <p className="text-[14.5px] text-black/50">Zeven cijfers en zoveel woorden als je wilt, elke week. Tot het eind van de week erna kun je nog aanpassen.</p>
+        <p className="text-[14.5px] text-black/50">
+          {cijfersZin(set)} en zoveel woorden als je wilt, elke week. Tot het eind van de week erna kun je nog aanpassen.
+          {set !== "team" && <span className="ml-1.5 apill !py-0 align-middle !text-[11.5px] bg-[#eef0ff] text-[#312e82]">vragen voor de {VRAGENSET_LABEL[set].toLowerCase()}</span>}
+        </p>
       </div>
       {kanOverzicht && (
         <Link href="/admin/weekevaluatie/team" className="abtn-ghost !py-2 text-[13.5px]"><LuChartColumn className="text-[14px]" /> Kwartaaloverzicht</Link>
