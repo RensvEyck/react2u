@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casemanagersVan, CM_KLEUREN, KAART, kaartStand, OVERIG_KLEUR, plaatsSleutel, plekVan, straal, ZONDER_KLEUR, type KaartKlant } from "./kaart";
+import { casemanagersVan, CM_EIGEN, CM_KLEUREN, KAART, kaartStand, OVERIG_KLEUR, plaatsSleutel, plekVan, straal, ZONDER_KLEUR, type KaartKlant } from "./kaart";
 
 const klant = (o: Partial<KaartKlant>): KaartKlant => ({ id: o.bedrijf || "x", bedrijf: "x", status: "klant", casemanager: null, medewerkers: null, postcode: null, plaats: null, ...o });
 const gemeente = (i: number | undefined) => (i === undefined ? undefined : KAART.gemeenten[i].naam);
@@ -73,11 +73,23 @@ describe("de verdeling per casemanager", () => {
     expect(a.x !== b.x || a.y !== b.y).toBe(true);
   });
 
-  it("geeft de vierde casemanager geel en een ruit, een vijfde de kleur voor overige", () => {
-    const vijf = kaartStand(["A", "B", "C", "D", "E"].map((n) => klant({ bedrijf: n, casemanager: n, postcode: "5611" })));
-    expect(vijf.casemanagers.map((c) => c.kleur)).toEqual([...CM_KLEUREN, OVERIG_KLEUR]);
-    expect(vijf.casemanagers.map((c) => c.vorm)).toEqual(["stip", "stip", "stip", "ruit", "stip"]);
-    expect(vijf.punten.find((p) => p.klant.bedrijf === "D")?.vorm).toBe("ruit");
+  it("geeft zes casemanagers elk een eigen kleur en vorm: drie kleuren als stip, dan dezelfde drie als ruit", () => {
+    const zes = kaartStand(["A", "B", "C", "D", "E", "F"].map((n) => klant({ bedrijf: n, casemanager: n, postcode: "5611" })));
+    expect(zes.casemanagers.map((c) => c.kleur)).toEqual([...CM_KLEUREN, ...CM_KLEUREN]);
+    expect(zes.casemanagers.map((c) => c.vorm)).toEqual(["stip", "stip", "stip", "ruit", "ruit", "ruit"]);
+    expect(new Set(zes.casemanagers.map((c) => `${c.kleur}/${c.vorm}`)).size).toBe(CM_EIGEN);
+    expect(zes.punten.find((p) => p.klant.bedrijf === "D")?.vorm).toBe("ruit");
+    expect(zes.punten.find((p) => p.klant.bedrijf === "F")?.kleur).toBe(CM_KLEUREN[2]);
+  });
+
+  it("geeft een zevende en verder samen de kleur voor overige, als stip", () => {
+    const acht = kaartStand(["A", "B", "C", "D", "E", "F", "G", "H"].map((n) => klant({ bedrijf: n, casemanager: n, postcode: "5611" })));
+    expect(acht.casemanagers.slice(CM_EIGEN).map((c) => `${c.naam}:${c.kleur}:${c.vorm}`)).toEqual([`G:${OVERIG_KLEUR}:stip`, `H:${OVERIG_KLEUR}:stip`]);
+  });
+
+  it("houdt maar drie kleuren aan: meer halen op de kaart samen de toets voor kleurenblinden niet", () => {
+    expect(CM_KLEUREN).toHaveLength(3);
+    expect(CM_EIGEN).toBe(6);
   });
 });
 

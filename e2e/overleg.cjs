@@ -160,7 +160,11 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   const lotte = legendaNamen.findIndex((n) => n.startsWith("Lotte"));
   check(lotte >= 0 && ["Fleur", "Jasper", "Sanne"].every((n) => legendaNamen.indexOf(n) > lotte), `het team staat bovenaan, de namen van alleen stamkaarten erna (${legendaNamen.join(", ")})`);
   const vormen = await kaart.locator(".kaart-punt").evaluateAll((ps) => ps.map((x) => `${x.getAttribute("data-cm")}:${x.getAttribute("data-vorm")}:${x.tagName}`));
-  check(vormen.every((v) => (v.startsWith("3:") ? v.endsWith(":ruit:path") : v.includes(":stip:"))), "de vierde casemanager staat als ruit op de kaart, de rest als stip");
+  // Drie kleuren keer twee vormen: de vierde tot en met de zesde casemanager als ruit, de rest als stip.
+  const isRuit = (v) => { const cm = Number(v.split(":")[0]); return cm >= 3 && cm <= 5; };
+  check(vormen.every((v) => (isRuit(v) ? v.endsWith(":ruit:path") : v.includes(":stip:circle"))), `de vierde tot en met de zesde casemanager staan als ruit op de kaart, de rest als stip (${vormen.slice(0, 12).join(", ")})`);
+  const vlakVormen = await kaart.locator(".kaart-vlak").evaluateAll((ps) => ps.map((x) => `${x.getAttribute("data-cm")}:${x.getAttribute("data-vlak")}`));
+  check(vlakVormen.every((v) => (isRuit(v) ? v.endsWith(":gearceerd") : v.endsWith(":effen"))), "het werkgebied van een ruit is gearceerd, dat van een stip effen");
   if (legendaNamen[3] === "Sanne") {
     check(await kaart.locator(".kaart-punt[data-klant='Haven Logistiek'][data-vorm='ruit']").count() === 1, "Sanne is de vierde: haar klanten als ruit");
     check((await b.locator("#kaart-legenda button[data-cm-naam='Sanne']").innerText()).includes("ruit op de kaart"), "en dat staat er ook voor wie een schermlezer gebruikt");

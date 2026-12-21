@@ -358,10 +358,12 @@ dus een werknemer blijft in Mijn React2u). Op `/admin/overleg`:
   een deel van de naam hoort bij de collega met die voornaam, als die in het
   team uniek is (`casemanagersVan`). **Kleuren**: de eerste drie plekken van het
   palet halen samen de toets voor een kaart (`validate_palette.js --pairs
-  all`); geen vier kleuren halen die samen. De vierde casemanager krijgt geel
-  én een ruit in plaats van een stip (`vormVan`), en elke casemanager is uit
-  te lichten; een vijfde en verder delen de kleur "overige". De laag werkgebied kleurt elke
-  gemeente naar wie er de meeste klanten heeft. Wie nog niet op de kaart staat
+  all`); geen vier kleuren halen die samen. Daarom kleur én vorm (21 dec 2026,
+  zes casemanagers per 1 januari 2027): de eerste drie een kleur met een stip,
+  de vierde tot en met de zesde dezelfde drie kleuren met een ruit (`kleurVan`,
+  `vormVan`, `CM_EIGEN`), en elke casemanager is uit te lichten; een zevende en
+  verder delen de kleur "overige". De laag werkgebied kleurt elke gemeente naar
+  wie er de meeste klanten heeft: effen bij een stip, gearceerd bij een ruit. Wie nog niet op de kaart staat
   of geen casemanager heeft, staat eronder. De kaart zelf (342 gemeenten,
   4071 postcodes) komt uit open CBS-data via PDOK en staat in
   `src/lib/kaart/`; bij een herindeling opnieuw maken met
