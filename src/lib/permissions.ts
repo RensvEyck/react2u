@@ -14,7 +14,7 @@
 
 export const PERMISSIONS = [
   { key: "postvak", label: "Postvak IN", hint: "Berichten en sollicitaties lezen en afhandelen" },
-  { key: "bellijst", label: "Bellijst", hint: "Leads bellen, notities en status bijhouden" },
+  { key: "bellijst", label: "Bellijst", hint: "Leads bellen, notities en status bijhouden; geeft ook Documenten" },
   { key: "paginas", label: "Pagina's", hint: "Pagina's en blokken bewerken" },
   { key: "blog", label: "Blog", hint: "Artikelen schrijven en publiceren" },
   { key: "vacatures", label: "Vacatures", hint: "Vacatures plaatsen en sluiten" },
@@ -29,6 +29,7 @@ export const PERMISSIONS = [
   { key: "ideeen", label: "Ideeënbord", hint: "Ideeën en meldingen van collega's lezen, indienen, erop stemmen en reageren (sinds 0055)" },
   { key: "waarneming", label: "Waarneming", hint: "Zien wie wie waarneemt en je eigen afwezigheid plannen met een waarnemer (sinds 0060)" },
   { key: "persoonsgegevens_wissen", label: "Persoonsgegevens wissen", hint: "Bij koude acquisitie leads verwijderen en de gegevens van een contactpersoon wissen op verzoek (sinds 0068)" },
+  { key: "documenten", label: "Documenten", hint: "Offertes, contracten, onboarding, brochures en klantevaluaties maken, versturen en volgen, zonder bellijst of klantenbord (sinds 0078)" },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];
@@ -74,6 +75,19 @@ export function normalizePermissions(value: unknown): Permission[] {
   return ALL_PERMISSIONS.filter((p) => seen.has(p));
 }
 
+/**
+ * Rechten die uit een ander recht volgen. Wie de bellijst heeft, heeft ook de
+ * documenten: sales maakte ze altijd al, en het klantenbord, de stamkaart en
+ * het verkoopblok lezen ze mee. Het losse recht `documenten` (0078) is er voor
+ * collega's die wel documenten maken maar geen sales doen, zoals casemanagers.
+ * De policies kennen dezelfde regel: `mag_documenten()` in migratie 0078.
+ */
+export function metAfgeleideRechten(permissions: readonly Permission[]): Permission[] {
+  const alle = new Set<Permission>(permissions);
+  if (alle.has("bellijst")) alle.add("documenten");
+  return ALL_PERMISSIONS.filter((p) => alle.has(p));
+}
+
 export function labelFor(perm: Permission): string {
   return PERMISSIONS.find((p) => p.key === perm)?.label ?? perm;
 }
@@ -103,15 +117,16 @@ const PATH_PERMISSIONS: [string, Permission][] = [
   ["/admin/klantbestand", "bellijst"],
   ["/admin/verkoop", "bellijst"],
   ["/admin/partners", "bellijst"],
-  ["/admin/offertes", "bellijst"],
-  ["/admin/brochures", "bellijst"],
-  ["/admin/onboarding", "bellijst"],
-  ["/admin/onboardingvoorbeeld", "bellijst"],
-  ["/admin/offertevoorbeeld", "bellijst"],
-  ["/admin/contracten", "bellijst"],
-  ["/admin/contractvoorbeeld", "bellijst"],
-  ["/admin/documenten", "bellijst"],
-  ["/admin/evaluatievoorbeeld", "bellijst"],
+  // Documenten (0078): een eigen recht, zodat casemanagers erbij kunnen zonder bellijst en klantenbord.
+  ["/admin/offertes", "documenten"],
+  ["/admin/brochures", "documenten"],
+  ["/admin/onboarding", "documenten"],
+  ["/admin/onboardingvoorbeeld", "documenten"],
+  ["/admin/offertevoorbeeld", "documenten"],
+  ["/admin/contracten", "documenten"],
+  ["/admin/contractvoorbeeld", "documenten"],
+  ["/admin/documenten", "documenten"],
+  ["/admin/evaluatievoorbeeld", "documenten"],
   ["/admin/paginas", "paginas"],
   ["/admin/blog", "blog"],
   ["/admin/vacatures", "vacatures"],
@@ -145,18 +160,20 @@ export function permissionForPath(path: string): Permission | null {
  */
 export function firstAllowedPath(permissions: Permission[]): string {
   const match = PATH_PERMISSIONS.find(([, perm]) => permissions.includes(perm));
+  // De documentsoorten hebben samen één ingang.
+  if (match && match[1] === "documenten") return "/admin/documenten";
   return match ? match[0] : "/admin/account";
 }
 
 /**
  * Rechten voor collega's zonder beheertaak: de eigen weekevaluatie, het
- * CM-overleg (0053), het ideeënbord (0055) en de waarneming (0060). Wie geen ander recht heeft, krijgt het beheer als eigen
+ * CM-overleg (0053), het ideeënbord (0055), de waarneming (0060) en de documenten voor klanten (0078). Wie geen ander recht heeft, krijgt het beheer als eigen
  * plek, "Mijn React2u" (Rens, 19 nov 2026): zonder "Systeembeheer" bovenaan,
  * zonder Bekijk website en zonder het zoekpalet (⌘K), dat voor een paar
  * schermen alleen in de weg zit. Dit is vormgeving, geen
  * beveiliging: die blijft in requirePerm() en de RLS-policies.
  */
-export const EIGEN_RECHTEN: readonly Permission[] = ["weekevaluatie", "overleg", "ideeen", "waarneming"];
+export const EIGEN_RECHTEN: readonly Permission[] = ["weekevaluatie", "overleg", "ideeen", "waarneming", "documenten"];
 
 export function isMijnReact2u(permissions: readonly Permission[]): boolean {
   return permissions.every((p) => EIGEN_RECHTEN.includes(p));

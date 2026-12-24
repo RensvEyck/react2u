@@ -11,7 +11,7 @@ import { LuArrowLeft, LuInbox } from "react-icons/lu";
  * prospect al klaar; de afzender komt van je vorige offerte of brochure.
  */
 export default async function NieuweBrochure({ searchParams }: { searchParams: Promise<{ bericht?: string }> }) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const { bericht } = await searchParams;
   const [afzender, aanvraag] = await Promise.all([
     standaardAfzender(sb, user.id, admin.email),

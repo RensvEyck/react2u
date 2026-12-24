@@ -26,7 +26,7 @@ const FILTERS: { soort: ContractSoort | null; label: string }[] = [
 ];
 
 export default async function Contracten({ searchParams }: { searchParams: Promise<{ soort?: string }> }) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const filter = (await searchParams).soort;
   const gekozen: ContractSoort | null = filter === "reseller" || filter === "basiscontract" ? filter : null;
   const [{ data, error }, checklistRes] = await Promise.all([

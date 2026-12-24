@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function OnboardingWetenVoorbeeld({ params }: { params: Promise<{ id: string; onderwerp: string }> }) {
   const { id, onderwerp } = await params;
   if (!isWeten(onderwerp)) notFound();
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [{ data }, huis] = await Promise.all([sb.from("onboardings").select("*").eq("id", id).maybeSingle(), offerteHuisstijl()]);
   if (!data) notFound();
   const o = data as Onboarding;

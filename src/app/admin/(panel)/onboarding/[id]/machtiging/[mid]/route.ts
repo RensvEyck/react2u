@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Eén getekende machtiging als pdf, voor het beheer (0038). Alleen met het salesrecht. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; mid: string }> }) {
   const { id, mid } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [{ data: o }, { data: m }, { contact }] = await Promise.all([
     sb.from("onboardings").select("nummer, bedrijf, contactpersoon, email, antwoorden").eq("id", id).maybeSingle(),
     sb.from("onboarding_machtigingen").select("*").eq("id", mid).eq("onboarding_id", id).maybeSingle(),

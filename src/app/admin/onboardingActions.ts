@@ -49,7 +49,7 @@ async function laad(sb: Sb, id: string): Promise<Onboarding | null> {
 
 /** Nieuwe onboarding of wijzigen, met de keuze per document (mee_<sleutel>, invul_<sleutel>). */
 export async function saveOnboarding(_prev: OnboardingFormState, fd: FormData): Promise<OnboardingFormState> {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const id = String(fd.get("id") || "");
   const keuze = keuzeUit(fd.getAll("mee").map(String), fd.getAll("invul").map(String));
   const rij = {
@@ -90,7 +90,7 @@ export async function saveOnboarding(_prev: OnboardingFormState, fd: FormData): 
 
 /** Mailen naar de klant (of een herinnering). Eerst de mail, dan de status. */
 export async function verstuurOnboarding(id: string, _prev: VersturenState, fd: FormData): Promise<VersturenState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) return { fout: "Deze onboarding bestaat niet meer." };
   if (o.status === "ingetrokken") return { fout: "Deze onboarding is ingetrokken. Heropen hem eerst." };
@@ -140,7 +140,7 @@ export async function verstuurOnboarding(id: string, _prev: VersturenState, fd: 
 
 /** De link zelf gestuurd: de onboarding gaat open zonder mail van het systeem. */
 export async function markeerOnboardingVerstuurd(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o || o.status !== "concept") redirect(`/admin/onboarding/${id}`);
   if (controleerOnboarding(o).length) redirect(`/admin/onboarding/${id}?fout=onboarding-onvolledig`);
@@ -152,7 +152,7 @@ export async function markeerOnboardingVerstuurd(id: string) {
 }
 
 export async function trekOnboardingIn(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("onboardings").update({ status: "ingetrokken" }).eq("id", id).in("status", ["concept", "verstuurd", "afgerond"]);
   if (error) redirect(`/admin/onboarding/${id}?fout=opslaan`);
   await log(sb, id, "ingetrokken", admin.email);
@@ -161,7 +161,7 @@ export async function trekOnboardingIn(id: string) {
 }
 
 export async function heropenOnboarding(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o || o.status !== "ingetrokken") redirect(`/admin/onboarding/${id}`);
   const status: OnboardingStatus = o.afgerond_at ? "afgerond" : o.verstuurd_at ? "verstuurd" : "concept";
@@ -174,7 +174,7 @@ export async function heropenOnboarding(id: string) {
 
 /** Een afgeronde onboarding weer openzetten, bijvoorbeeld als er een document bij komt. */
 export async function zetOnboardingOpen(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("onboardings").update({ status: "verstuurd", afgerond_at: null }).eq("id", id).eq("status", "afgerond");
   if (error) redirect(`/admin/onboarding/${id}?fout=opslaan`);
   await log(sb, id, "heropend", admin.email);
@@ -183,7 +183,7 @@ export async function zetOnboardingOpen(id: string) {
 }
 
 export async function verwijderOnboarding(id: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("onboardings").delete().eq("id", id);
   if (error) redirect(`/admin/onboarding/${id}?fout=opslaan`);
   ververs();
@@ -191,7 +191,7 @@ export async function verwijderOnboarding(id: string) {
 }
 
 export async function nieuweOnboardingLink(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("onboardings").update({ token: randomBytes(32).toString("hex") }).eq("id", id);
   if (error) redirect(`/admin/onboarding/${id}?fout=opslaan`);
   await log(sb, id, "gewijzigd", admin.email, { link: "vernieuwd" });
@@ -200,7 +200,7 @@ export async function nieuweOnboardingLink(id: string) {
 }
 
 export async function saveOnboardingNotitie(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   await sb.from("onboardings").update({ notitie: tekst(fd, "notitie", 5000) }).eq("id", id);
   ververs(id);
   redirect(`/admin/onboarding/${id}?opgeslagen=notitie`);
@@ -211,7 +211,7 @@ export async function saveOnboardingNotitie(id: string, fd: FormData) {
  * wat er na de documenten van de klant nog moet gebeuren voordat hij live is.
  */
 export async function wisselTaak(id: string, taak: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o || !isTaak(taak)) redirect(`/admin/onboarding/${id}`);
   const wasKlaar = Boolean(o.taken?.[taak]);
@@ -245,7 +245,7 @@ export async function wisselTaak(id: string, taak: string) {
 
 /** Het blok "in te vullen door React2u": contractsoort en debiteurnummer. */
 export async function saveOnboardingIntern(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("onboardings").update({ contractsoort: tekst(fd, "contractsoort"), debiteurnummer: tekst(fd, "debiteurnummer", 60), casemanager: tekst(fd, "casemanager") }).eq("id", id);
   if (error) redirect(`/admin/onboarding/${id}?fout=opslaan`);
   ververs(id);
@@ -258,7 +258,7 @@ export async function saveOnboardingIntern(id: string, fd: FormData) {
  * ziet het document daarna als afgehandeld, niet weer als open.
  */
 export async function wisWerknemers(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o?.antwoorden?.werknemers) redirect(`/admin/onboarding/${id}`);
   const aantal = Array.isArray((o.antwoorden.werknemers.data as { rijen?: unknown[] })?.rijen)
@@ -285,7 +285,7 @@ const afzenderVan = (o: Onboarding) => ({ naam: o.afzender_naam, functie: o.afze
 
 /** De vorige arbodienst van de klant: React2u vult hem in, hij komt op elke machtiging en in de opdracht. */
 export async function saveVorigeArbodienst(id: string, fd: FormData) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const velden = schoonVelden(MACHTIGING, Object.fromEntries(fd.entries()) as Record<string, unknown>);
   const fouten = controleerVelden(MACHTIGING, velden);
   if (Object.keys(fouten).length) redirect(`/admin/onboarding/${id}?tab=werknemer&fout=arbodienst`);
@@ -302,7 +302,7 @@ export async function saveVorigeArbodienst(id: string, fd: FormData) {
  * klant, Next mailt hem. Dezelfde naam en e-mail nog eens is een herinnering.
  */
 export async function nodigMachtigingUitBeheer(id: string, invoer: { naam: string; email: string }): Promise<BeheerState> {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) return { ok: false, fout: "Deze onboarding bestaat niet meer." };
   if (o.status === "concept") return { ok: false, fout: "Verstuur de onboarding eerst; daarna kunnen werknemers tekenen." };
@@ -334,7 +334,7 @@ export async function nodigMachtigingUitBeheer(id: string, invoer: { naam: strin
 
 /** Een uitnodiging weghalen, zolang er niet getekend is. */
 export async function verwijderMachtigingBeheer(id: string, mid: string): Promise<BeheerState> {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) return { ok: false, fout: "Deze onboarding bestaat niet meer." };
   const { data, error } = await sb.rpc("onboarding_machtiging_verwijderen", { p_token: o.token, p_id: mid });
@@ -352,7 +352,7 @@ export async function verwijderMachtigingBeheer(id: string, mid: string): Promis
  * arbodienst, met de werkgever en medisch@react2u.nl erbij.
  */
 export async function verstuurOverdrachtBeheer(id: string, aan?: string): Promise<BeheerState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) return { ok: false, fout: "Deze onboarding bestaat niet meer." };
   if (!o.vorige_arbodienst) return mfout("arbodienst");

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** Dezelfde pdf als de klant krijgt, vanuit het beheer (recht `bellijst`), ook van een concept. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data } = await sb.from("evaluaties").select("*").eq("id", id).maybeSingle();
   const e = data as Evaluatie | null;
   if (!e) notFound();

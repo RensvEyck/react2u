@@ -39,7 +39,7 @@ function zin(g: BrochureGebeurtenis): string {
 
 export default async function BrochureAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [brochureRes, tijdlijnRes] = await Promise.all([
     sb.from("brochures").select("*").eq("id", id).maybeSingle(),
     sb.from("brochure_gebeurtenissen").select("*").eq("brochure_id", id).order("at", { ascending: false }).limit(200),

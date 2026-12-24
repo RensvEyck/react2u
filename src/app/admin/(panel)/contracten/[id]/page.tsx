@@ -55,7 +55,7 @@ function zin(g: ContractGebeurtenis): string {
 
 export default async function ContractAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [contractRes, tijdlijnRes, checklistRes, offertes, partners] = await Promise.all([
     sb.from("contracten").select("*").eq("id", id).maybeSingle(),
     sb.from("contract_gebeurtenissen").select("*").eq("contract_id", id).order("at", { ascending: false }).limit(200),

@@ -16,7 +16,7 @@ import { LuArrowLeft, LuFilePenLine, LuHandshake } from "react-icons/lu";
  * de percentages van die partner staan dan al klaar.
  */
 export default async function NieuwContract({ searchParams }: { searchParams: Promise<{ offerte?: string; soort?: string; partner?: string }> }) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const { offerte, soort, partner } = await searchParams;
   const uuid = (v?: string) => Boolean(v && /^[0-9a-f-]{36}$/.test(v));
   const reseller = soort === "reseller" || uuid(partner);

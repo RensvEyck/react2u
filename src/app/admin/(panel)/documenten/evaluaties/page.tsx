@@ -24,7 +24,7 @@ const KOLOMMEN = "id, nummer, status, bedrijf, contactpersoon, email, bezoek_dat
 type Rij = Pick<Evaluatie, "id" | "nummer" | "status" | "bedrijf" | "contactpersoon" | "email" | "bezoek_datum" | "antwoorden" | "ingevuld_at" | "ingevuld_door" | "afzender_naam" | "created_at" | "verstuurd_at" | "bekeken_at" | "laatst_bekeken_at" | "aantal_bekeken">;
 
 export default async function Evaluaties({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string }> }) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { filter = "alle", q = "" } = await searchParams;
   const { data, error } = await sb.from("evaluaties").select(KOLOMMEN).order("created_at", { ascending: false }).limit(300);
   const tabel = !error || !isMissingTable(error);

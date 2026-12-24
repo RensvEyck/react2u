@@ -84,7 +84,7 @@ async function opdrachtnemer() {
  * looptijd en geen offerte, wel een partner.
  */
 export async function saveContract(_prev: ContractFormState, fd: FormData): Promise<ContractFormState> {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const id = String(fd.get("id") || "");
   const oud = id ? await laad(sb, id) : null;
   if (id && !oud) return { fout: "Dit contract bestaat niet meer." };
@@ -164,7 +164,7 @@ export async function saveContract(_prev: ContractFormState, fd: FormData): Prom
  * gegevens van React2u worden bij het versturen nog eens ververst.
  */
 export async function verstuurContract(id: string, _prev: VersturenState, fd: FormData): Promise<VersturenState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const c = await laad(sb, id);
   if (!c) return { fout: "Dit contract bestaat niet meer." };
   if (c.status === "getekend") return { fout: "Dit contract is al getekend." };
@@ -215,7 +215,7 @@ export async function verstuurContract(id: string, _prev: VersturenState, fd: Fo
 
 /** De link zelf gestuurd (WhatsApp, eigen mail): het contract gaat open zonder dat het systeem mailt. */
 export async function markeerContractVerstuurd(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const c = await laad(sb, id);
   if (!c || c.status !== "concept") redirect(`/admin/contracten/${id}`);
   const on = await opdrachtnemer();
@@ -229,7 +229,7 @@ export async function markeerContractVerstuurd(id: string) {
 
 /** Intrekken: de link toont daarna alleen nog dat het contract niet meer geldt, met de contactgegevens. */
 export async function trekContractIn(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("contracten").update({ status: "ingetrokken" }).eq("id", id).in("status", ["concept", "verstuurd"]);
   if (error) redirect(`/admin/contracten/${id}?fout=opslaan`);
   await log(sb, id, "ingetrokken", admin.email);
@@ -239,7 +239,7 @@ export async function trekContractIn(id: string) {
 
 /** Na een intrekking weer openzetten. */
 export async function heropenContract(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const c = await laad(sb, id);
   if (!c || c.status !== "ingetrokken") redirect(`/admin/contracten/${id}`);
   const status: ContractStatus = c.verstuurd_at ? "verstuurd" : "concept";
@@ -251,7 +251,7 @@ export async function heropenContract(id: string) {
 }
 
 export async function verwijderContract(id: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("contracten").delete().eq("id", id);
   if (error) redirect(`/admin/contracten/${id}?fout=opslaan`);
   ververs();
@@ -260,7 +260,7 @@ export async function verwijderContract(id: string) {
 
 /** Een nieuwe link, als de oude bij de verkeerde terecht is gekomen. De oude werkt meteen niet meer. */
 export async function nieuweContractLink(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("contracten").update({ token: randomBytes(32).toString("hex") }).eq("id", id).neq("status", "getekend");
   if (error) redirect(`/admin/contracten/${id}?fout=opslaan`);
   await log(sb, id, "gewijzigd", admin.email, { link: "vernieuwd" });
@@ -270,7 +270,7 @@ export async function nieuweContractLink(id: string) {
 
 /** De interne notitie; de klant ziet hem nooit. Blijft bewerkbaar, ook na ondertekening. */
 export async function saveContractNotitie(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   await sb.from("contracten").update({ notitie: tekst(fd, "notitie", 5000) }).eq("id", id);
   ververs(id);
   redirect(`/admin/contracten/${id}?opgeslagen=notitie`);

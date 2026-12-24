@@ -54,7 +54,7 @@ function ververs(id?: string) {
  * alles in de editor staan; bij succes naar de offerte zelf.
  */
 export async function saveOfferte(_prev: OfferteFormState, fd: FormData): Promise<OfferteFormState> {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const id = String(fd.get("id") || "");
   let regels: unknown = [];
   let vervolg: unknown = [];
@@ -142,7 +142,7 @@ async function laad(sb: Sb, id: string): Promise<Offerte | null> {
  * (markeerVerstuurd).
  */
 export async function verstuurOfferte(id: string, _prev: VersturenState, fd: FormData): Promise<VersturenState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) return { fout: "Deze offerte bestaat niet meer." };
   if (o.status === "getekend" || o.status === "afgewezen") return { fout: "Deze offerte is al afgerond." };
@@ -189,7 +189,7 @@ export async function verstuurOfferte(id: string, _prev: VersturenState, fd: For
 
 /** De link zelf gestuurd (WhatsApp, eigen mail): de offerte gaat open voor de klant zonder dat het systeem mailt. */
 export async function markeerVerstuurd(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o || o.status !== "concept") redirect(`/admin/offertes/${id}`);
   const fouten = controleer({ ...o, email: o.email || "zelf@verstuurd.nl", regels: normaliseerRegels(o.regels) });
@@ -203,7 +203,7 @@ export async function markeerVerstuurd(id: string) {
 
 /** Intrekken: de link toont daarna alleen nog dat de offerte niet meer geldt, met de contactgegevens. */
 export async function trekOfferteIn(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("offertes").update({ status: "ingetrokken" }).eq("id", id).in("status", ["concept", "verstuurd"]);
   if (error) redirect(`/admin/offertes/${id}?fout=opslaan`);
   await log(sb, id, "ingetrokken", admin.email);
@@ -213,7 +213,7 @@ export async function trekOfferteIn(id: string) {
 
 /** Na een afwijzing of intrekking weer openzetten; een afwijzing verdwijnt dan (de tijdlijn houdt hem). */
 export async function heropenOfferte(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o || (o.status !== "afgewezen" && o.status !== "ingetrokken")) redirect(`/admin/offertes/${id}`);
   const status = o.verstuurd_at ? "verstuurd" : "concept";
@@ -226,7 +226,7 @@ export async function heropenOfferte(id: string) {
 
 /** Een kopie als nieuw concept, met een eigen nummer en link. Handig voor een aangepaste versie of een vergelijkbare klant. */
 export async function dupliceerOfferte(id: string) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) redirect("/admin/offertes");
   const bron = o.status === "getekend" && o.getekend_inhoud ? { ...o, regels: o.getekend_inhoud.regels } : o;
@@ -251,7 +251,7 @@ export async function dupliceerOfferte(id: string) {
 
 /** Verwijderen kan zolang hij niet getekend is; een getekende offerte weigert de database. */
 export async function verwijderOfferte(id: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("offertes").delete().eq("id", id);
   if (error) redirect(`/admin/offertes/${id}?fout=${error.hint === "offerte-getekend" ? "offerte-getekend" : "opslaan"}`);
   ververs();
@@ -260,7 +260,7 @@ export async function verwijderOfferte(id: string) {
 
 /** Een nieuwe link, als de oude bij de verkeerde terecht is gekomen. De oude werkt meteen niet meer. */
 export async function nieuweOfferteLink(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("offertes").update({ token: randomBytes(32).toString("hex") }).eq("id", id).neq("status", "getekend");
   if (error) redirect(`/admin/offertes/${id}?fout=opslaan`);
   await log(sb, id, "gewijzigd", admin.email, { link: "vernieuwd" });
@@ -273,7 +273,7 @@ export async function nieuweOfferteLink(id: string) {
  * ondertekening (offerte_bewaken laat ze vrij, 0049). De klant ziet ze nooit.
  */
 export async function saveOfferteNotitie(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const ingang = String(fd.get("ingangsdatum") || "");
   const update: Record<string, unknown> = { notitie: tekst(fd, "notitie", 5000) };
   if (fd.has("ingangsdatum")) update.ingangsdatum = /^\d{4}-\d{2}-\d{2}$/.test(ingang) ? ingang : null;
@@ -293,7 +293,7 @@ export async function saveOfferteNotitie(id: string, fd: FormData) {
  * mee; de aanhef wel, dus gebruik daar {contactpersoon} in plaats van een naam.
  */
 export async function bewaarAlsSjabloon(id: string, fd: FormData) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const o = await laad(sb, id);
   if (!o) redirect("/admin/offertes");
   const keuze = String(fd.get("sjabloon") || "");
@@ -337,7 +337,7 @@ export async function bewaarAlsSjabloon(id: string, fd: FormData) {
 
 /** Een aangepast standaardsjabloon terug naar de versie uit de code, of een eigen sjabloon verwijderen. */
 export async function verwijderSjabloon(sleutel: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const isStandaard = STANDAARD_SJABLONEN.some((s) => s.sleutel === sleutel);
   await sb.from("offerte_sjablonen").delete().eq("sleutel", sleutel);
   revalidatePath("/admin/offertes/sjablonen");

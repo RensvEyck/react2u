@@ -111,6 +111,14 @@ intikt — maar beide zijn comfort. Wie de anon-sleutel uit zijn browser haalt
 praat rechtstreeks met de API, en dáár is `has_perm()` de grens. Voeg een nieuw
 scherm dus nooit toe zonder bijbehorende policy.
 
+**Documenten is een eigen recht** (`documenten`, migratie 0078): offertes,
+contracten, onboarding, brochures en klantevaluaties, zonder bellijst,
+klantenbord, stamkaart of partners. Bedoeld voor casemanagers (rol
+`werknemer`). Wie `bellijst` heeft, heeft de documenten erbij: in de database
+via `mag_documenten()`, in de app via `metAfgeleideRechten()` in
+`requireAdmin()`. Een nieuwe documenttabel krijgt dus `mag_documenten()` in
+zijn policy, niet `has_perm('bellijst')`.
+
 Te controleren zonder de app: zet in SQL `request.jwt.claims` op de gebruiker
 die je wilt simuleren en tel de rijen. Een redacteur hoort 0 leads te zien.
 

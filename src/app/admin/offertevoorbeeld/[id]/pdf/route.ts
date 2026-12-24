@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data } = await sb.from("offertes").select("token, status").eq("id", id).maybeSingle();
   const rij = data as { token: string; status: string } | null;
   if (!rij || rij.status !== "getekend") notFound();

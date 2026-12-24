@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ContractVoorbeeld({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [{ data }, { data: checklist }, huis] = await Promise.all([
     sb.from("contracten").select("*").eq("id", id).maybeSingle(),
     sb.from("contract_checklists").select("*").eq("contract_id", id).maybeSingle(),

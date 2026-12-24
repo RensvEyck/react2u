@@ -45,7 +45,7 @@ async function laad(sb: Sb, id: string): Promise<Brochure | null> {
 
 /** Nieuwe brochure of wijzigen. Bij een fout komt de melding terug en blijft alles staan; bij succes naar de brochure zelf. */
 export async function saveBrochure(_prev: BrochureFormState, fd: FormData): Promise<BrochureFormState> {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const id = String(fd.get("id") || "");
   const rij = {
     bedrijf: tekst(fd, "bedrijf") || "",
@@ -86,7 +86,7 @@ export async function saveBrochure(_prev: BrochureFormState, fd: FormData): Prom
  * zegt de melding waarom.
  */
 export async function verstuurBrochure(id: string, _prev: VersturenState, fd: FormData): Promise<VersturenState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const b = await laad(sb, id);
   if (!b) return { fout: "Deze brochure bestaat niet meer." };
   if (b.status === "ingetrokken") return { fout: "Deze brochure is ingetrokken. Heropen hem eerst." };
@@ -130,7 +130,7 @@ export async function verstuurBrochure(id: string, _prev: VersturenState, fd: Fo
 
 /** De link zelf gestuurd (WhatsApp, eigen mail): de brochure gaat open zonder dat het systeem mailt. */
 export async function markeerBrochureVerstuurd(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const b = await laad(sb, id);
   if (!b || b.status !== "concept") redirect(`/admin/brochures/${id}`);
   if (controleerBrochure(b).length) redirect(`/admin/brochures/${id}?fout=brochure-onvolledig`);
@@ -143,7 +143,7 @@ export async function markeerBrochureVerstuurd(id: string) {
 
 /** Intrekken: de link toont daarna alleen nog dat de brochure niet meer beschikbaar is, met de contactgegevens. */
 export async function trekBrochureIn(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("brochures").update({ status: "ingetrokken" }).eq("id", id).in("status", ["concept", "verstuurd"]);
   if (error) redirect(`/admin/brochures/${id}?fout=opslaan`);
   await log(sb, id, "ingetrokken", admin.email);
@@ -153,7 +153,7 @@ export async function trekBrochureIn(id: string) {
 
 /** Na een intrekking weer openzetten. */
 export async function heropenBrochure(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const b = await laad(sb, id);
   if (!b || b.status !== "ingetrokken") redirect(`/admin/brochures/${id}`);
   const status: BrochureStatus = b.verstuurd_at ? "verstuurd" : "concept";
@@ -165,7 +165,7 @@ export async function heropenBrochure(id: string) {
 }
 
 export async function verwijderBrochure(id: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("brochures").delete().eq("id", id);
   if (error) redirect(`/admin/brochures/${id}?fout=opslaan`);
   ververs();
@@ -174,7 +174,7 @@ export async function verwijderBrochure(id: string) {
 
 /** Een nieuwe link, als de oude bij de verkeerde terecht is gekomen. De oude werkt meteen niet meer. */
 export async function nieuweBrochureLink(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("brochures").update({ token: randomBytes(32).toString("hex") }).eq("id", id);
   if (error) redirect(`/admin/brochures/${id}?fout=opslaan`);
   await log(sb, id, "gewijzigd", admin.email, { link: "vernieuwd" });
@@ -184,7 +184,7 @@ export async function nieuweBrochureLink(id: string) {
 
 /** De interne notitie; de prospect ziet hem nooit. */
 export async function saveBrochureNotitie(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   await sb.from("brochures").update({ notitie: tekst(fd, "notitie", 5000) }).eq("id", id);
   ververs(id);
   redirect(`/admin/brochures/${id}?opgeslagen=notitie`);
