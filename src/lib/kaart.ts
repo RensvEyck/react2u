@@ -19,23 +19,31 @@ import postcodes from "./kaart/postcodes.json";
  * nog geen klanten heeft, staat er ook (Rens, 23 nov 2026: een casemanager
  * zonder klanten ontbrak op de kaart, terwijl ze wel bij Medewerkers stond).
  *
- * Kleuren per casemanager, in de volgorde van het team: de eerste drie
- * plekken van het geteste palet zijn ook voor kleurenblinden onderling te
- * onderscheiden als alles door elkaar op de kaart staat. Geen vier kleuren
- * halen die toets samen (scripts/validate_palette.js, --pairs all), dus de
- * vierde casemanager krijgt geel én een ruit in plaats van een stip, en elke
- * casemanager is uit te lichten (KaartLagen). Een vijfde en verder krijgen
- * samen één kleur ("overige"); de lijst ernaast noemt ze wel bij naam.
+ * Kleuren en vormen per casemanager, in de volgorde van het team. Op een kaart
+ * kan elke klant naast elke andere staan, en dan zijn maar drie kleuren ook
+ * voor kleurenblinden onderling te onderscheiden: geen vier halen die toets
+ * samen (scripts/validate_palette.js, --pairs all). Daarom kleur én vorm
+ * (Rens, 21 dec 2026: zes casemanagers per 1 januari 2027): de eerste drie
+ * krijgen elk een kleur met een stip, de vierde tot en met de zesde dezelfde
+ * drie kleuren met een ruit, en in het werkgebied een gearceerd vlak in plaats
+ * van een effen vlak. Elke casemanager is uit te lichten (KaartLagen). Een
+ * zevende en verder krijgen samen één kleur ("overige"); de lijst ernaast
+ * noemt ze wel bij naam.
  */
 
 export type Gemeente = { code: string; naam: string; d: string; x: number; y: number };
 export const KAART = nederland as { breedte: number; hoogte: number; gemeenten: Gemeente[] };
 const PC4 = postcodes as unknown as Record<string, [number, number, number]>;
 
-export const CM_KLEUREN = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"] as const;
-/** De vorm van een klant op de kaart: een ruit voor de vierde casemanager (geel ligt dicht bij oranje), anders een stip. */
+/** De drie kleuren die op de kaart samen de toets halen (alle paren, ook voor kleurenblinden). */
+export const CM_KLEUREN = ["#2a78d6", "#eb6834", "#1baf7a"] as const;
+/** Zoveel casemanagers krijgen een eigen combinatie van kleur en vorm: drie kleuren keer stip en ruit. */
+export const CM_EIGEN = CM_KLEUREN.length * 2;
+/** De vorm van een klant op de kaart: een stip voor de eerste drie casemanagers, een ruit voor de volgende drie. */
 export type Vorm = "stip" | "ruit";
-export const vormVan = (cm: number): Vorm => (cm === 3 ? "ruit" : "stip");
+export const vormVan = (cm: number): Vorm => (cm >= CM_KLEUREN.length && cm < CM_EIGEN ? "ruit" : "stip");
+/** De kleur van een casemanager: de drie kleuren twee keer (met stip, dan met ruit), daarna de kleur voor overige. */
+export const kleurVan = (cm: number): string => (cm >= 0 && cm < CM_EIGEN ? CM_KLEUREN[cm % CM_KLEUREN.length] : OVERIG_KLEUR);
 export const OVERIG_KLEUR = "#8d89a6";
 export const ZONDER_KLEUR = "#c4c1d4";
 
@@ -157,8 +165,7 @@ export function casemanagersVan(klanten: Pick<KaartKlant, "casemanager">[], team
 
 export function kaartStand(klanten: KaartKlant[], team: TeamLid[] = []): KaartStand {
   const { lijst, van } = casemanagersVan(klanten, team);
-  const kleur = (i: number) => (i < CM_KLEUREN.length ? CM_KLEUREN[i] : OVERIG_KLEUR);
-  const casemanagers: CmStand[] = lijst.map((c, i) => ({ ...c, kleur: kleur(i), vorm: vormVan(i), klanten: 0, werknemers: 0, gemeenten: 0, opKaart: 0 }));
+  const casemanagers: CmStand[] = lijst.map((c, i) => ({ ...c, kleur: kleurVan(i), vorm: vormVan(i), klanten: 0, werknemers: 0, gemeenten: 0, opKaart: 0 }));
 
   const punten: KaartPunt[] = [];
   const zonderPlek: KaartKlant[] = [];
