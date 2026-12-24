@@ -25,7 +25,7 @@ const FILTERS: { key: string; label: string; past: (m: MRij) => boolean }[] = [
 ];
 
 export default async function WerknemersVanKlanten({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string }> }) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { filter = "alle", q = "" } = await searchParams;
   const mRes = await sb.from("onboarding_machtigingen")
     .select("id, onboarding_id, naam, email, status, uitgenodigd_at, herinnerd_at, bekeken_at, getekend_at, overdracht_at, getekend_ip, onboardings(nummer, bedrijf, status)")

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** De opdracht tot overdracht als pdf (0039): de brief namens de werkgever met alle getekende machtigingen erachter. */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data: o } = await sb.from("onboardings").select("token, bedrijf").eq("id", id).maybeSingle();
   const ob = o as Pick<Onboarding, "token" | "bedrijf"> | null;
   if (!ob) return new NextResponse("Onbekende onboarding.", { status: 404 });

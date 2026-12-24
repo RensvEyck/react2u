@@ -46,7 +46,7 @@ const ANTWOORD_ICOON = { ja: LuCircleCheck, nee: LuCircleX, nvt: LuCircleMinus }
 
 export default async function EvaluatieAdmin({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [res, tijdlijnRes] = await Promise.all([
     sb.from("evaluaties").select("*").eq("id", id).maybeSingle(),
     sb.from("evaluatie_gebeurtenissen").select("*").eq("evaluatie_id", id).order("at", { ascending: false }).limit(200),

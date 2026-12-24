@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "./supabase/server";
 import { ADMIN_PAD_HEADER, terugQuery } from "./terug";
-import { normalizePermissions, type Permission } from "./permissions";
+import { metAfgeleideRechten, normalizePermissions, type Permission } from "./permissions";
 
 export type CurrentAdmin = {
   userId: string;
@@ -67,7 +67,8 @@ export async function requireAdmin() {
     roleId: role?.id || "",
     roleKey: role?.key || "",
     roleLabel: role?.label || "Onbekend",
-    permissions: normalizePermissions(role?.permissions),
+    // Met wat eruit volgt: de bellijst geeft ook de documenten (zie metAfgeleideRechten).
+    permissions: metAfgeleideRechten(normalizePermissions(role?.permissions)),
   };
 
   return { sb, user, admin };

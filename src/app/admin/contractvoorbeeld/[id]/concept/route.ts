@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data } = await sb.from("contracten").select("*").eq("id", id).maybeSingle();
   const c = data as Contract | null;
   if (!c) notFound();

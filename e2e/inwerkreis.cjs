@@ -164,7 +164,7 @@ insert into public.medewerkers (naam, functie, user_id) values ('${NIEUW.naam}',
   await inloggen(n, NIEUW.email, NIEUW.wachtwoord, geheimNieuw);
   await n.goto(`${BASIS}/admin`);
   const menu = await n.locator("aside nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  check(JSON.stringify(menu) === JSON.stringify(["/admin", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/inwerkreis", "/admin/weten"]), `menu: Dashboard, Weekevaluatie, CM-overleg, Ideeënbord, Waarneming, Inwerkreis, Goed om te weten (${menu.join(", ")})`);
+  check(JSON.stringify(menu) === JSON.stringify(["/admin", "/admin/documenten", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/inwerkreis", "/admin/weten"]), `menu: Dashboard, Documenten (0078), Weekevaluatie, CM-overleg, Ideeënbord, Waarneming, Inwerkreis, Goed om te weten (${menu.join(", ")})`);
   check(await n.locator("#goed-om-te-weten a[href='/admin/weten']").count(), "dashboard: de kaart Goed om te weten");
   check((await n.locator("aside").first().innerText()).includes("Mijn React2u"), "Mijn React2u bovenaan");
   const kaart = (await n.locator("#mijn-inwerkreis").innerText()).replace(/\s+/g, " ");

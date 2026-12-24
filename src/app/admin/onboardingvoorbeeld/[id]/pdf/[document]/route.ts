@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request, { params }: { params: Promise<{ id: string; document: string }> }) {
   const { id, document } = await params;
   if (!isDocument(document) || document === "werknemers") notFound();
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data } = await sb.from("onboardings").select("*").eq("id", id).maybeSingle();
   const o = data as Onboarding | null;
   if (!o) notFound();

@@ -35,7 +35,7 @@ function relatief(iso: string | null): string {
 }
 
 export default async function OffertesAdmin({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string; vorm?: string }> }) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { filter = "alle", q = "", vorm: vormFilter } = await searchParams;
   const lees = (kolommen: string) => sb.from("offertes").select(kolommen).order("created_at", { ascending: false }).limit(1000);
   let { data, error } = await lees(`${KOLOMMEN}, vorm, betreft`);

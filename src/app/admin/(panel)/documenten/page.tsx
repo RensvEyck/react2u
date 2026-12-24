@@ -43,7 +43,9 @@ const EXTRA: Partial<Record<DocSoort, { label: string; href: string }>> = {
 const ZICHTBAAR_UIT = 8;
 
 export default async function Documenten() {
-  const { sb } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
+  // Partners horen bij sales: wie alleen de documenten heeft (een casemanager), kan daar niet bij.
+  const metPartners = admin.permissions.includes("bellijst");
   const resultaten = await Promise.all(
     DOC_VOLGORDE.map(async (soort) => {
       const { tabel, kolommen } = TABEL[soort];
@@ -151,6 +153,7 @@ export default async function Documenten() {
             </article>
           );
         })}
+        {metPartners && (
         <article className="flex flex-col gap-3 rounded-[16px] border border-dashed border-black/[0.12] p-5" data-soort="reseller">
           <div className="flex items-start gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-black/[0.04] text-[20px] text-black/50"><LuHandshake /></span>
@@ -163,6 +166,7 @@ export default async function Documenten() {
             <Link href="/admin/partners" className="abtn-ghost !px-3.5 !py-2 text-[13.5px]">Naar partners <LuArrowRight /></Link>
           </div>
         </article>
+        )}
       </section>
     </div>
   );

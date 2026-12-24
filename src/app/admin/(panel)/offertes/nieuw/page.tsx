@@ -19,7 +19,7 @@ export default async function NieuweOfferte({
 }: {
   searchParams: Promise<{ bericht?: string; start?: string; sjabloon?: string; brochure?: string; acquisitie?: string }>;
 }) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const { bericht, start, sjabloon, brochure, acquisitie } = await searchParams;
   const catalogus = await laadCatalogus(sb);
   const [{ sjablonen }, afzender, aanvraag] = await Promise.all([

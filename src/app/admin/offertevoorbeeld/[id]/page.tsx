@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function OfferteVoorbeeld({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [{ data }, huisstijl] = await Promise.all([sb.from("offertes").select("*").eq("id", id).maybeSingle(), offerteHuisstijl()]);
   if (!data) notFound();
   const o = data as Offerte;

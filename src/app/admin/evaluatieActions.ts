@@ -48,7 +48,7 @@ async function laad(sb: Sb, id: string): Promise<Evaluatie | null> {
 
 /** Nieuwe evaluatie of wijzigen: de klant, het bezoek, het persoonlijke woord en de afzender. */
 export async function saveEvaluatie(_prev: EvaluatieFormState, fd: FormData): Promise<EvaluatieFormState> {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const id = String(fd.get("id") || "");
   const datum = tekst(fd, "bezoek_datum", 10);
   const rij = {
@@ -89,7 +89,7 @@ export async function saveEvaluatie(_prev: EvaluatieFormState, fd: FormData): Pr
 
 /** Mailen naar de klant (of een herinnering). Eerst de mail, dan de status. */
 export async function verstuurEvaluatie(id: string, _prev: VersturenState, fd: FormData): Promise<VersturenState> {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const e = await laad(sb, id);
   if (!e) return { fout: "Deze evaluatie bestaat niet meer." };
   if (e.status === "ingetrokken") return { fout: "Deze evaluatie is ingetrokken. Heropen hem eerst." };
@@ -133,7 +133,7 @@ export async function verstuurEvaluatie(id: string, _prev: VersturenState, fd: F
 
 /** De link zelf gestuurd: de evaluatie gaat open zonder mail van het systeem. */
 export async function markeerEvaluatieVerstuurd(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const e = await laad(sb, id);
   if (!e || e.status !== "concept") redirect(`${BASIS}/${id}`);
   if (controleerEvaluatie(e).length) redirect(`${BASIS}/${id}?fout=evaluatie-onvolledig`);
@@ -145,7 +145,7 @@ export async function markeerEvaluatieVerstuurd(id: string) {
 }
 
 export async function trekEvaluatieIn(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("evaluaties").update({ status: "ingetrokken" }).eq("id", id).in("status", ["concept", "verstuurd", "ingevuld"]);
   if (error) redirect(`${BASIS}/${id}?fout=opslaan`);
   await log(sb, id, "ingetrokken", admin.email);
@@ -154,7 +154,7 @@ export async function trekEvaluatieIn(id: string) {
 }
 
 export async function heropenEvaluatie(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const e = await laad(sb, id);
   if (!e || e.status !== "ingetrokken") redirect(`${BASIS}/${id}`);
   const status: EvaluatieStatus = e.ingevuld_at ? "ingevuld" : e.verstuurd_at ? "verstuurd" : "concept";
@@ -166,7 +166,7 @@ export async function heropenEvaluatie(id: string) {
 }
 
 export async function verwijderEvaluatie(id: string) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { error } = await sb.from("evaluaties").delete().eq("id", id);
   if (error) redirect(`${BASIS}/${id}?fout=opslaan`);
   ververs();
@@ -174,7 +174,7 @@ export async function verwijderEvaluatie(id: string) {
 }
 
 export async function nieuweEvaluatieLink(id: string) {
-  const { sb, admin } = await requirePerm("bellijst");
+  const { sb, admin } = await requirePerm("documenten");
   const { error } = await sb.from("evaluaties").update({ token: randomBytes(32).toString("hex") }).eq("id", id);
   if (error) redirect(`${BASIS}/${id}?fout=opslaan`);
   await log(sb, id, "gewijzigd", admin.email, { link: "vernieuwd" });
@@ -183,7 +183,7 @@ export async function nieuweEvaluatieLink(id: string) {
 }
 
 export async function saveEvaluatieNotitie(id: string, fd: FormData) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   await sb.from("evaluaties").update({ notitie: tekst(fd, "notitie", 5000) }).eq("id", id);
   ververs(id);
   redirect(`${BASIS}/${id}?opgeslagen=notitie`);

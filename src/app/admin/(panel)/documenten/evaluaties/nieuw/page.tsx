@@ -12,7 +12,7 @@ import { LuArrowLeft, LuLayoutGrid } from "react-icons/lu";
  * staan de gegevens van de klant al klaar.
  */
 export default async function NieuweEvaluatie({ searchParams }: { searchParams: Promise<{ klant?: string }> }) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const { klant } = await searchParams;
   const [afzender, kaart] = await Promise.all([
     standaardAfzender(sb, user.id, admin.email),

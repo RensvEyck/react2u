@@ -12,7 +12,7 @@ import { LuArrowLeft, LuScrollText } from "react-icons/lu";
  * van de klant al klaar.
  */
 export default async function NieuweOnboarding({ searchParams }: { searchParams: Promise<{ contract?: string }> }) {
-  const { sb, user, admin } = await requirePerm("bellijst");
+  const { sb, user, admin } = await requirePerm("documenten");
   const { contract } = await searchParams;
   const [afzender, uitContract] = await Promise.all([
     standaardAfzender(sb, user.id, admin.email),

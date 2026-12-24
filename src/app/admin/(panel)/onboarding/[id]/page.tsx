@@ -108,7 +108,7 @@ export default async function OnboardingAdmin({ params, searchParams }: { params
   // De splitsing (Rens, 16 nov 2026): "klant" is de onboarding van de klant zelf, "werknemers" zijn de mensen van de klant
   // (het werknemersbestand voor XpertSuite en de machtigingen die zij tekenen).
   const tab = (await searchParams).tab === "werknemer" ? "werknemer" : "werkgever";
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const [res, tijdlijnRes, machtigingenRes] = await Promise.all([
     sb.from("onboardings").select("*").eq("id", id).maybeSingle(),
     sb.from("onboarding_gebeurtenissen").select("*").eq("onboarding_id", id).order("at", { ascending: false }).limit(200),

@@ -15,7 +15,7 @@ import { LuArrowLeft, LuPlus, LuRotateCcw, LuTrash2, LuDatabase, LuInfo } from "
  */
 
 export default async function OfferteSjablonen() {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { sjablonen, tabel } = await laadSjablonen(sb);
 
   return (

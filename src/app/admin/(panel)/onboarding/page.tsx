@@ -41,7 +41,7 @@ function Balk({ klaar, totaal, kleur }: { klaar: number; totaal: number; kleur: 
 }
 
 export default async function Onboardings({ searchParams }: { searchParams: Promise<{ filter?: string; q?: string }> }) {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { filter = "alle", q = "" } = await searchParams;
   const { data, error } = await sb.from("onboardings").select(KOLOMMEN).order("created_at", { ascending: false }).limit(300);
   const tabel = !error || !isMissingTable(error);

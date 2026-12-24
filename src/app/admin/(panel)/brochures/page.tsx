@@ -11,7 +11,7 @@ import { LuBookOpen, LuChevronRight, LuDatabase, LuEye, LuPlus } from "react-ico
  * alleen het persoonlijke woord en de afzender.
  */
 export default async function Brochures() {
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data, error } = await sb.from("brochures").select("*").order("created_at", { ascending: false }).limit(300);
   const tabel = !error || (error.code !== "PGRST205" && error.code !== "42P01");
   const alle = ((data as Brochure[] | null) || []).map((b) => ({ b, w: brochureWeergave(b) }));

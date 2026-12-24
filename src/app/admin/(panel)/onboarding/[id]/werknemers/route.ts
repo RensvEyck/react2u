@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { sb } = await requirePerm("bellijst");
+  const { sb } = await requirePerm("documenten");
   const { data } = await sb.from("onboardings").select("nummer, bedrijf, debiteurnummer, antwoorden").eq("id", id).maybeSingle();
   const o = data as Pick<Onboarding, "nummer" | "bedrijf" | "debiteurnummer" | "antwoorden"> | null;
   return (o && werknemersbestand(o)) || new NextResponse("Geen werknemersbestand.", { status: 404 });
