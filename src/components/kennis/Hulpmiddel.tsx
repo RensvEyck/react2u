@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LuCalendarCheck, LuListChecks, LuShieldAlert } from "react-icons/lu";
+import { LuCalendarCheck, LuLink, LuListChecks, LuShieldAlert } from "react-icons/lu";
 import { outfit } from "@/components/blocks/HomeVerhaal";
 import { NAVY, BODY, MUTE, LINE, SOFT, LAV, kop, BREED, Eyebrow, Kruimels, Pijl } from "@/components/blocks/Gedeeld";
 import { GidsKaart } from "@/components/blocks/Gids";
@@ -7,6 +7,7 @@ import { DIENST_KLEUR, DIENST_TINT, gidsVoor, type GidsDienst } from "@/lib/gids
 import { DIENSTEN } from "@/lib/organisatie";
 import { HULPMIDDELEN, type Hulpmiddel } from "@/lib/kennis";
 import { inkt } from "@/lib/kleur";
+import { voordeurBij } from "@/lib/voordeuren";
 
 /*
  * De vaste onderdelen van een hulpmiddelpagina in de kennisbank: de kop met
@@ -59,6 +60,10 @@ export function HulpmiddelKop({ h, children }: { h: Hulpmiddel; children?: React
 /** De voet: de gids die erbij hoort, de andere hulpmiddelen en de dienst. */
 export function HulpmiddelVoet({ h, dienst }: { h: Hulpmiddel; dienst: GidsDienst }) {
   const gids = gidsVoor(h.gids);
+  // De voordeur die op dit hulpmiddel landt (lib/voordeuren.ts): de naam
+  // noemen maakt hem "waar" voor wie via die naam kwam, en makkelijk door te
+  // geven. Geen link: die zou alleen maar terug naar deze pagina sturen.
+  const voordeur = voordeurBij(`/kennis/${h.slug}`);
   const andere = HULPMIDDELEN.filter((x) => x.slug !== h.slug);
   const d = DIENSTEN[dienst];
   const c = DIENST_KLEUR[dienst];
@@ -71,6 +76,12 @@ export function HulpmiddelVoet({ h, dienst }: { h: Hulpmiddel; dienst: GidsDiens
             <Eyebrow kleur="#007A6D">Verder lezen</Eyebrow>
             <h2 className={`${kop} m-0 text-[30px] leading-[1.1] tracking-[-0.8px] md:text-[38px]`} style={{ color: NAVY }}>De uitleg achter dit hulpmiddel</h2>
             <p className="m-0 text-[16px] leading-[1.65]" style={{ color: BODY }}>De gids legt de regels uit; de andere hulpmiddelen helpen je het dossier op orde te houden.</p>
+            {voordeur && (
+              <p className="m-0 flex items-start gap-2.5 text-[14.5px] leading-[1.6]" style={{ color: MUTE }}>
+                <LuLink aria-hidden size={16} className="mt-1 shrink-0" />
+                <span>Dit hulpmiddel is ook te vinden op <strong className="font-bold" style={{ color: NAVY }}>{voordeur.host}</strong>, een adres om door te geven.</span>
+              </p>
+            )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-8 lg:grid-cols-3">
             {gids && <div className="flex sm:col-span-2 lg:col-span-1"><GidsKaart gids={gids} compact /></div>}
