@@ -92,7 +92,7 @@ insert into public.admins (user_id, email, role_id, invited_at) select '${LOTTE.
 insert into public.medewerkers (naam, functie, user_id) values ('${LOTTE.naam}', 'Casemanager Verzuim', '${LOTTE.id}');
 insert into public.klanten (bedrijf, status, casemanager, medewerkers, bezoek_postcode, bezoek_plaats) values
 ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
-  check(sql("select permissions::text from public.roles where key = 'werknemer'") === "{weekevaluatie,overleg,ideeen,waarneming}", "de rol werknemer heeft het recht overleg (en sinds 0055 het ideeënbord, sinds 0060 de waarneming)");
+  check(sql("select permissions::text from public.roles where key = 'werknemer'") === "{weekevaluatie,overleg,ideeen,waarneming,documenten}", "de rol werknemer heeft het recht overleg (en sinds 0055 het ideeënbord, sinds 0060 de waarneming, sinds 0078 de documenten)");
   check(sql("select 'overleg' = any(permissions) from public.roles where key = 'superadmin'") === "t" && sql("select 'overleg' = any(permissions) from public.roles where key = 'beheerder'") === "t", "de super admin en de beheerder ook");
   check(sql("select coalesce('overleg' = any(permissions), false) from public.roles where key = 'redacteur'") === "f", "de redacteur niet");
   check(!mag(() => sql("set role anon; select count(*) from public.cm_overleggen")), "anon leest geen overleggen");
@@ -185,7 +185,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   await inloggen(w, LOTTE.email, LOTTE.wachtwoord, geheimLotte);
   await w.goto(`${BASIS}/admin`);
   const menu = await w.locator("aside nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  check(JSON.stringify(menu) === JSON.stringify(["/admin", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/weten"]), `menu: Dashboard, Weekevaluatie, CM-overleg, Ideeënbord, Waarneming, Goed om te weten (${menu.join(", ")})`);
+  check(JSON.stringify(menu) === JSON.stringify(["/admin", "/admin/documenten", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/weten"]), `menu: Dashboard, Documenten (0078), Weekevaluatie, CM-overleg, Ideeënbord, Waarneming, Goed om te weten (${menu.join(", ")})`);
   check((await w.locator("aside").first().innerText()).includes("Mijn React2u"), "nog steeds Mijn React2u");
   const kaartje = (await w.locator("#cm-overleg").innerText()).replace(/\s+/g, " ");
   check(kaartje.includes("6 punten op de agenda") && /dinsdag/i.test(kaartje), `het dashboard toont het volgende overleg (${kaartje.slice(0, 120)})`);
@@ -418,7 +418,7 @@ ${KLANTEN.map((k) => `(${k.map(lit).join(", ")})`).join(",\n")};`);
   check((await b.locator("aside").first().innerText()).includes("Mijn React2u") && !(await b.locator("aside").first().innerText()).includes("SYSTEEMBEHEER"), "de zijbalk zegt Mijn React2u");
   check(await b.locator("aside svg[viewBox='0 0 125 76.303']").first().isVisible(), "met het logo boven Mijn React2u");
   const menuMijn = await b.locator("aside nav a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  check(JSON.stringify(menuMijn) === JSON.stringify(["/admin", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/weten"]), `in Mijn React2u het menu van een werknemer, met Goed om te weten (${menuMijn.join(", ")})`);
+  check(JSON.stringify(menuMijn) === JSON.stringify(["/admin", "/admin/documenten", "/admin/weekevaluatie", "/admin/overleg", "/admin/ideeen", "/admin/waarneming", "/admin/weten"]), `in Mijn React2u het menu van een werknemer, met Goed om te weten (${menuMijn.join(", ")})`);
   check(!(await b.locator('button[aria-label="Zoeken (⌘K)"]').count()) && await b.locator("#cm-overleg").count(), "zonder zoekveld, met het overleg op het dashboard");
   check(!(await b.locator('main a[href="/admin/postvak-in"], main a[href="/admin/bellijst"]').count()), "zonder de beheeronderdelen op het dashboard");
   await b.goto(`${BASIS}/admin/overleg`);
